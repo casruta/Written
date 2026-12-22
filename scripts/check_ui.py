@@ -151,6 +151,20 @@ def tool(p, button, menu=None):
     p.locator(button).click()
 
 
+def check_margins(p):
+    original = p.viewport_size
+    cases = [(390, 6), (440, 6), (441, 8), (480, 8), (1000, 11), (1440, 15.84), (1920, 17)]
+    for width, expected in cases:
+        p.set_viewport_size({"width": width, "height": 570})
+        left, right = p.locator(".tiptap").evaluate("""el => {
+          const page = el.closest('#page').getBoundingClientRect()
+          const text = el.getBoundingClientRect()
+          return [text.left - page.left, page.right - text.right]
+        }""")
+        assert max(abs(left - expected), abs(right - expected)) < 0.05, (width, left, right)
+    p.set_viewport_size(original)
+
+
 def check_layout(p):
     for width in [480, 520, 620, 660, 661, 720, 805, 806, 880, 970, 971, 1024, 1120, 1440, 1920]:
         p.set_viewport_size({"width": width, "height": 570})
@@ -197,6 +211,7 @@ def desktop_test(b):
     p, errors = render(ctx)
     loc = p.locator
     check_layout(p)
+    check_margins(p)
     expect(loc("html")).to_have_attribute("data-mode", "dark")
     expect(loc("html")).to_have_attribute("data-columns", "1")
     expect(
@@ -205,7 +220,7 @@ def desktop_test(b):
         )
     ).to_have_count(0)
     box = loc(".tiptap").bounding_box()
-    assert box["x"] <= 30 and box["width"] > 1050 and box["y"] < 60, box
+    assert box["x"] <= 13 and box["width"] > 1080 and box["y"] < 60, box
     expect(loc("body")).to_have_css("background-color", "rgb(22, 22, 22)")
     expect(loc(".tiptap")).to_have_css("color", "rgb(241, 241, 241)")
     expect(loc(".tiptap")).to_have_css("font-size", "16px")
@@ -244,6 +259,7 @@ def desktop_test(b):
     expect(loc("html")).to_have_attribute("data-columns", "2")
     expect(loc(".tiptap")).to_have_css("column-count", "2")
     expect(loc(".tiptap h1")).to_have_css("column-span", "all")
+    check_margins(p)
     p.keyboard.press("Control+z")
     expect(loc("html")).to_have_attribute("data-columns", "1")
     assert loc(".tiptap").inner_text() == original

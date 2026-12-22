@@ -59,7 +59,7 @@
   --surface: #fff;
   --shadow: 0 16px 52px -14px #0002, 0 3px 9px -3px #0001;
   --bar: 42px;
-  --edge: clamp(16px, 2.2vw, 34px);
+  --edge: clamp(8px, 1.1vw, 17px);
 }
 :root[data-template='essay'],
 button[data-template='essay'] {
@@ -236,7 +236,7 @@ button > * {
   align-items: center;
   justify-content: space-between;
   background: var(--paper);
-  padding-left: calc(var(--edge) - 7px);
+  padding-left: max(0px, var(--edge) - 7px);
   gap: clamp(24px, 6vw, 110px);
   --wails-draggable: drag;
   transition: opacity 0.12s;
@@ -328,7 +328,7 @@ button > * {
   flex: none;
   gap: 4px;
   color: var(--muted);
-  padding-right: calc(var(--edge) - 7px);
+  padding-right: max(0px, var(--edge) - 7px);
 }
 .desktop .right {
   padding-right: 0;
@@ -812,13 +812,14 @@ button.primary:hover:not(:disabled) {
 }
 @media (max-width: 440px) {
   :root {
-    --edge: 12px;
+    --edge: 6px;
   }
   #bar {
     gap: 6px;
   }
   .file {
     min-width: 54px;
+    padding-left: var(--edge);
   }
   .desktop #filename,
   .desktop #edited {
