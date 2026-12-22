@@ -668,6 +668,26 @@ def verbatim_export_test(b):
     )
 
 
+def immediate_paste_test(b):
+    ctx = b.new_context(reduced_motion="reduce")
+    p, errors = render(ctx)
+    p.keyboard.type("keep replace keep")
+    # Select and paste in one task, before the editor hears about the selection.
+    p.locator(".tiptap").evaluate(
+        """el=>{
+        const text=el.querySelector('p').firstChild
+        getSelection().setBaseAndExtent(text,5,text,12)
+        const d=new DataTransfer()
+        d.setData('text/plain','pasted')
+        el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:d}))
+    }"""
+    )
+    expect(p.locator(".tiptap")).to_have_text("keep pasted keep")
+    assert not errors, errors
+    print("Paste replaces the visible selection immediately.", flush=True)
+    ctx.close()
+
+
 def screenshot_test(b):
     ctx = b.new_context(viewport={"width": 960, "height": 750}, reduced_motion="reduce")
     p, errors = render(ctx)
@@ -880,6 +900,7 @@ if __name__ == "__main__":
         long_document_test(browser)
         literal_test(browser)
         verbatim_export_test(browser)
+        immediate_paste_test(browser)
         screenshot_test(browser)
         previous_test(browser)
         portable_test(browser)

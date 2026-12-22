@@ -1,4 +1,4 @@
-# Written 1.2.5
+# Written 1.2.6
 
 Written is a portable Windows writing app built with Go, Wails and a local Tiptap editor. See [Getting started](../Getting%20started.txt) for controls, file formats, compatibility and privacy.
 
@@ -43,6 +43,8 @@ On Windows, run the native tests after building.
 ```sh
 go test -tags desktop,production,wv2runtime.browser ./...
 ```
+
+GitHub Actions runs the build, the interface test and the native Windows tests on every push. It also opens the x64 app on Windows, types a draft and checks that the draft survives a restart. Each run keeps `dist/release` and the screenshots as downloads.
 
 For hardware validation, launch on both Windows architectures, check maximize, restore and snapping, try Alt + F4, reopen a draft, use the native Save dialogs for all three formats and verify the PDF fallback with the deployed WebView2 runtime. Save a fresh Word document, take an area screenshot and verify the PNG next to the document. Repeat with an opened Markdown file, different scaling factors and a scrolled two-column article.
 
