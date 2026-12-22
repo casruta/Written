@@ -182,6 +182,7 @@ def source():
         ".gitignore",
         ".gitattributes",
         "docs/development.md",
+        "docs/banner.svg",
         "docs/download.svg",
         "ui/build.mjs",
         "ui/package.json",

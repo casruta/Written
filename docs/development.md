@@ -1,4 +1,4 @@
-# Written 1.2
+# Written 1.2.1
 
 Written is a portable Windows writing app built with Go, Wails and a local Tiptap editor. See [Getting started](../Getting%20started.txt) for controls, file formats, compatibility and privacy.
 
