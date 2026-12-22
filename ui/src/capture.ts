@@ -126,6 +126,7 @@ async function renderRegion(box: Rect) {
   const root = document.documentElement
   const editor = byId('editor')
   const bounds = editor.getBoundingClientRect()
+  const visibleTop = byId('scroll').getBoundingClientRect().top
   const surface = document.createElement('div')
   surface.className = 'surface'
   Object.assign(surface.dataset, root.dataset)
@@ -154,13 +155,14 @@ async function renderRegion(box: Rect) {
       }
     }
   }
-  styles.textContent = css.join('\n') + '\n.surface .is-empty::before{display:none!important}'
+  styles.textContent = css.join('\n')
   const copy = editor.cloneNode(true) as HTMLElement
   Object.assign(copy.style, {
     position: 'absolute',
     left: bounds.left + 'px',
     top: bounds.top + 'px',
     width: bounds.width + 'px',
+    clipPath: 'inset(' + Math.max(0, visibleTop - bounds.top) + 'px 0 0)',
   })
   const original = getComputedStyle(editor.querySelector('.tiptap')!)
   const content = copy.querySelector<HTMLElement>('.tiptap')!

@@ -48,33 +48,26 @@
   --ink: #000;
   --text: #333;
   --muted: #666;
-  --faint: #888;
   --line: #ccc;
   --hover: #f8f8f8;
   --brand: #333;
-  --tint: #f8f8f8;
   --selection: #333;
   --selection-ink: #fff;
   --alert: #000;
   --surface: #fff;
   --shadow: 0 16px 52px -14px #0002, 0 3px 9px -3px #0001;
-  --bar: 42px;
+  --measure: 700px;
+  --clearance: 52px;
   --edge: clamp(24px, 3.3vw, 51px);
-  --page-top: calc(var(--bar) + 36px);
+  --page-top: clamp(78px, 12.5vh, 110px);
 }
-:root[data-template='essay'],
-button[data-template='essay'] {
+:root[data-template='essay'] {
   --heading: 'IBM Plex Sans', sans-serif;
   --body: 'IBM Plex Serif', serif;
 }
-:root[data-template='brief'],
-button[data-template='brief'] {
+:root[data-template='brief'] {
   --heading: 'IBM Plex Serif', serif;
   --body: 'IBM Plex Sans', sans-serif;
-}
-button[data-template='mono'] {
-  --heading: var(--mono);
-  --body: var(--mono);
 }
 :root[data-mode='dark'] {
   color-scheme: dark;
@@ -82,11 +75,9 @@ button[data-template='mono'] {
   --ink: #f1f1f1;
   --text: #dcdcdc;
   --muted: #b4b4b4;
-  --faint: #999;
   --line: #5c5c5c;
   --hover: #212121;
   --brand: #dcdcdc;
-  --tint: #212121;
   --selection: #dcdcdc;
   --selection-ink: #000;
   --alert: #f1f1f1;
@@ -145,19 +136,12 @@ button:disabled {
 }
 button[aria-pressed='true'],
 button[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--selection);
-  color: var(--selection-ink);
+  background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+  color: var(--ink);
 }
 button:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
-}
-svg {
-  width: 17px;
-  height: 17px;
-  display: block;
-  flex: none;
-  pointer-events: none;
 }
 button > * {
   pointer-events: none;
@@ -228,206 +212,157 @@ button > * {
     visibility: hidden;
   }
 }
-#bar {
-  height: var(--bar);
+/* One fixed control in the left margin. Opening it never moves the text. */
+#controls {
+  --inset: clamp(10px, 1.4vw, 24px);
+  --menu-top: clamp(14px, 100vh - 696px, var(--page-top) - 5px);
   position: fixed;
-  inset: 0 0 auto;
   z-index: 3;
+  left: var(--inset);
+  top: var(--menu-top);
+  color: var(--muted);
+}
+#menu-button {
+  height: 36px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+#menu {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  width: min(100vw - 2 * var(--inset), clamp(188px, (100vw - var(--measure)) / 2 - 32px, 222px));
+  max-height: calc(100vh - var(--menu-top) - 52px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  padding: 6px;
+  font-size: 12px;
+  animation: roll-down 165ms ease-out;
+}
+@keyframes roll-down {
+  from {
+    clip-path: inset(0 0 100% 0 round 10px);
+    opacity: 0;
+  }
+  to {
+    clip-path: inset(0 round 10px);
+    opacity: 1;
+  }
+}
+.details {
+  color: var(--muted);
+  padding: 5px 8px 4px;
+  font-size: 11px;
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  gap: 2px 10px;
+  flex-wrap: wrap;
   justify-content: space-between;
-  background: var(--paper);
-  padding-left: max(0px, var(--edge) - 7px);
-  gap: clamp(24px, 6vw, 110px);
-  --wails-draggable: drag;
-  transition: opacity 0.12s;
-}
-.writing #bar {
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0.16s,
-    visibility 0s 0.16s;
-}
-#bar button {
-  --wails-draggable: no-drag;
-}
-.left,
-.right,
-#layout,
-.caption {
-  display: flex;
-  align-items: center;
-}
-.left {
-  min-width: 0;
-  gap: 12px;
-}
-.file {
-  min-width: 72px;
-  flex: 0 1 auto;
-  height: 33px;
-  font-weight: 470;
-  gap: 9px;
-}
-.mark {
-  width: 22px;
-  height: 22px;
-  flex: none;
 }
 #filename {
+  width: 100%;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--ink);
+  font-size: 13px;
+  font-weight: 540;
 }
-#edited {
-  height: 5px;
-  width: 5px;
-  background: var(--brand);
-  border-radius: 100%;
-  flex: none;
-}
-.file svg,
-#block svg:last-child {
-  width: 13px;
-  height: 13px;
-  color: var(--muted);
-}
-#save,
-#count {
-  white-space: nowrap;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-#count {
-  padding-left: 14px;
-  border-left: 1px solid var(--line);
-  font-variant-numeric: tabular-nums;
-}
-#save {
-  gap: 5px;
-  flex: none;
-}
-#save svg {
-  width: 14px;
-  height: 14px;
-}
-#save[data-state='blank'],
-#save[data-state='pending'] svg,
-#save[data-state='error'] svg {
-  display: none;
+#filename[data-dirty]::before {
+  content: '• ';
 }
 #save[data-state='error'] {
-  color: var(--selection-ink);
-  background: var(--selection);
-  display: inline-flex;
+  font-weight: 700;
 }
-.right {
-  align-self: stretch;
-  flex: none;
-  gap: 4px;
-  color: var(--muted);
-  padding-right: max(0px, var(--edge) - 7px);
+#menu [role='group'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  margin-top: 5px;
+  padding-top: 5px;
+  gap: 1px;
 }
-.desktop .right {
-  padding-right: 0;
-}
-.right button:not(.caption button) {
+#menu button {
+  justify-content: flex-start;
   height: 29px;
+  padding-inline: 8px;
+  border-radius: 5px;
+  white-space: nowrap;
 }
-#block {
-  min-width: 102px;
-  justify-content: space-between;
+#menu [data-act='clear'],
+#menu [data-act='close'] {
+  grid-column: 1 / -1;
 }
-#block svg:first-child {
-  display: none;
+#menu #files {
+  grid-template-columns: 1fr;
 }
-#bar [data-act='bold'] svg {
-  stroke-width: 2.45;
+#menu #view {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.divider {
-  width: 1px;
-  height: 14px;
-  background: var(--line);
-  margin: 0 6px;
+#menu #view button {
+  justify-content: center;
+  padding-inline: 2px;
 }
-#layout {
-  gap: 2px;
+#menu kbd {
+  margin-left: auto;
+  font: 400 10px/1.3 var(--ui);
+  letter-spacing: -0.03em;
+  color: var(--muted);
 }
-#layout svg {
-  width: 17px;
-  height: 17px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 1.7;
-  fill: none;
+@media (max-width: 1199px) {
+  #menu kbd {
+    display: none;
+  }
+  #menu button {
+    padding-inline: 5px;
+  }
 }
-#bar button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--ink) 11%, var(--paper));
-  color: var(--ink);
+@media (max-width: 860px) {
+  #controls {
+    --menu-top: 14px;
+  }
 }
-#appearance {
-  margin-left: 4px;
+@media (max-height: 860px) {
+  #menu button {
+    height: 26px;
+  }
 }
-.caption {
-  height: 100%;
-  margin-left: 12px;
-}
-.caption button {
-  width: 42px;
-  height: 100%;
-  border-radius: 0;
-}
-.caption svg {
-  stroke: currentColor;
-  stroke-width: 1;
-  fill: none;
-  width: 12px;
-  height: 12px;
-}
-.caption button:last-child:hover {
-  background: var(--selection);
-  color: var(--selection-ink);
-}
-#max .restore,
-#max.full .max {
-  display: none;
-}
-#max.full .restore {
-  display: block;
+.desktop #drag {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--clearance);
+  --wails-draggable: drag;
+  cursor: default;
 }
 
+/* Keep scrolled lines clear of the window drag area and the button
+   when the window is too narrow for a full side margin. */
 #scroll {
   position: absolute;
-  inset: 0;
+  inset: var(--clearance) 0 0;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   scroll-padding-block: 12vh;
-  scrollbar-color: transparent transparent;
-  scrollbar-width: thin;
-}
-#scroll:hover {
-  scrollbar-color: var(--line) transparent;
+  scrollbar-width: none;
 }
 #page {
   min-height: 100%;
   cursor: text;
-  padding-block: var(--page-top) 46vh;
+  padding-block: calc(var(--page-top) - var(--clearance)) 46vh;
 }
 #editor {
   font-size: var(--size);
   user-select: text;
 }
 @media screen {
-  /* Keep scrollbars inside the margins without shifting the writing area. */
-  #scroll {
-    scrollbar-gutter: stable both-edges;
+  #scroll::-webkit-scrollbar {
+    display: none;
   }
   #editor {
-    max-width: calc(100vw - 2 * var(--edge));
+    max-width: min(var(--measure), 100vw - 2 * var(--edge));
     margin-inline: auto;
   }
 }
@@ -560,20 +495,10 @@ button > * {
 .tiptap > :last-child {
   margin-bottom: 0;
 }
-.tiptap .is-empty::before {
-  content: attr(data-placeholder);
-  float: left;
-  height: 0;
-  color: var(--faint);
-  pointer-events: none;
-}
-.tiptap .is-empty:first-child::before {
-  color: color-mix(in srgb, var(--faint) 86%, var(--paper));
-}
 .tiptap .ProseMirror-selectednode {
   outline: 2px solid var(--brand);
 }
-.popover,
+#menu,
 dialog {
   background: var(--surface);
   color: var(--text);
@@ -581,38 +506,6 @@ dialog {
   border: 1px solid var(--line);
   border-radius: 13px;
 }
-.popover {
-  position: fixed;
-  z-index: 10;
-  top: calc(var(--bar) - 3px);
-  overflow: auto;
-  max-height: calc(100vh - var(--bar) - 10px);
-}
-.menu {
-  width: 277px;
-  padding: 6px;
-}
-.menu button {
-  width: 100%;
-  padding: 0 10px;
-  gap: 12px;
-  justify-content: flex-start;
-  min-height: 34px;
-  text-align: left;
-  font-weight: 460;
-}
-.menu button svg {
-  color: var(--muted);
-  width: 16px;
-  height: 16px;
-}
-hr {
-  height: 1px;
-  border: 0;
-  background: var(--line);
-  margin: 5px 4px;
-}
-kbd,
 dd {
   font: 450 11.5px/1.3 var(--ui);
   letter-spacing: -0.01em;
@@ -620,42 +513,9 @@ dd {
   margin-left: auto;
   white-space: nowrap;
 }
-#styles button[aria-pressed='true'] kbd {
-  color: inherit;
-}
-
-#styles {
-  width: 286px;
-}
-#styles button[data-act='title'] {
-  font-size: 19px;
-  font-weight: 580;
-}
-#styles button[data-act='heading'] {
-  font-size: 16px;
-  font-weight: 570;
-}
-#styles button[data-act='subheading'] {
-  font-size: 14px;
-  font-weight: 550;
-}
-.menu [aria-pressed='true'] svg,
-.menu [aria-pressed='true'] kbd {
-  color: inherit;
-}
-#view {
-  width: 166px;
-}
-#view button[data-template] {
-  height: 39px;
-  font-family: var(--body);
-  font-size: 15px;
-  font-weight: 400;
-}
-#view button[data-template] span {
-  width: 31px;
-  font: 700 19px/1 var(--heading);
-  letter-spacing: -0.04em;
+.mark {
+  width: 22px;
+  height: 22px;
 }
 dialog {
   padding: 24px;
@@ -757,8 +617,6 @@ button.primary:hover:not(:disabled) {
   font-size: 12px;
   font-weight: 510;
   line-height: 1.55;
-}
-#toast {
   bottom: 22px;
   left: 50%;
   transform: translateX(-50%);
@@ -768,88 +626,16 @@ button.primary:hover:not(:disabled) {
   pointer-events: none;
 }
 
-@media (max-width: 970px) {
-  #count {
-    display: none;
-  }
-  .left {
-    gap: 4px;
-  }
-}
-@media (max-width: 805px) {
-  #block {
-    min-width: 0;
-  }
-  #block svg:first-child {
-    display: block;
-  }
-  #block-name,
-  #block svg:last-child {
-    display: none;
-  }
-  .right {
-    gap: 2px;
-  }
-  .caption {
-    margin-left: 4px;
-  }
-  .caption button {
-    width: 35px;
-  }
-}
-@media (max-width: 660px) {
-  #save:not([data-state='error']) {
-    display: none;
-  }
-  #save[data-state='error'] {
-    position: fixed;
-    left: 12px;
-    bottom: 14px;
-  }
-  #bar {
-    gap: 12px;
-  }
-  .right {
-    gap: 0;
-  }
-  .caption button {
-    width: 31px;
-  }
-  .divider {
-    margin: 0 3px;
-  }
-  .file {
-    gap: 7px;
-  }
-}
 @media (max-width: 440px) {
   :root {
     --edge: 18px;
-  }
-  #bar {
-    gap: 6px;
-  }
-  .file {
-    min-width: 54px;
-  }
-  .desktop #filename,
-  .desktop #edited {
-    display: none;
-  }
-  #block {
-    padding: 0 4px;
-  }
-  .caption button {
-    width: 27px;
-    min-width: 26px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   #intro {
     display: none;
   }
-  *,
-  .writing #bar {
+  * {
     transition: none !important;
     animation: none !important;
   }
@@ -874,9 +660,9 @@ button.primary:hover:not(:disabled) {
     color-scheme: light;
   }
   #intro,
-  #bar,
+  #controls,
+  #drag,
   #toast,
-  .popover,
   dialog {
     display: none !important;
   }
@@ -904,22 +690,17 @@ button.primary:hover:not(:disabled) {
   }
   .tiptap {
     caret-color: transparent;
-  }
-  .tiptap {
     line-height: 1.45;
   }
   :root[data-columns='2'] .tiptap {
     column-gap: 0.25in;
   }
-  .is-empty::before {
-    display: none;
-  }
-  .tiptap > h1:first-child.is-empty {
+  .tiptap > h1:first-child:is(:empty, :has(> br:only-child)) {
     display: none;
   }
 }
 
-.capturing :is(#bar, #toast) {
+.capturing :is(#controls, #toast) {
   visibility: hidden;
 }
 #grab {
@@ -963,10 +744,6 @@ button.primary:hover:not(:disabled) {
   transform: none;
 }
 @media (max-height: 455px) {
-  #files button {
-    min-height: 30px;
-    height: 30px;
-  }
   #help .hint {
     margin-top: 6px;
     padding-top: 6px;
