@@ -160,7 +160,7 @@ def check_margins(p):
           const page = el.closest('#page').getBoundingClientRect()
           const text = el.getBoundingClientRect()
           const toolbar = document.querySelector('#bar').getBoundingClientRect()
-          return [text.left - page.left, page.right - text.right, text.top - page.top - toolbar.height]
+          return [text.left, innerWidth - text.right, text.top - page.top - toolbar.height]
         }""")
         assert max(abs(left - expected), abs(right - expected)) < 0.05, (width, left, right)
         assert top == 36, (width, top)
@@ -481,6 +481,7 @@ def long_document_test(b):
           [...document.querySelectorAll('.tiptap p')].some(e=>e.getBoundingClientRect().left>innerWidth/2)]
     }""")
     assert cols[3] <= cols[2] and cols[-1], cols
+    check_margins(p)
     p.set_viewport_size({"width": 490, "height": 500})
     for key in (
         "Control+=",
@@ -841,7 +842,10 @@ def portable_test(b):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=BROWSER, headless=True)
+        # Keep native scrollbars enabled to exercise the margins on long pages.
+        browser = pw.chromium.launch(
+            executable_path=BROWSER, headless=True, ignore_default_args=["--hide-scrollbars"]
+        )
         desktop_test(browser)
         long_document_test(browser)
         literal_test(browser)

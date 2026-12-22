@@ -415,11 +415,21 @@ button > * {
 #page {
   min-height: 100%;
   cursor: text;
-  padding: var(--page-top) var(--edge) 46vh;
+  padding-block: var(--page-top) 46vh;
 }
 #editor {
   font-size: var(--size);
   user-select: text;
+}
+@media screen {
+  /* Keep scrollbars inside the margins without shifting the writing area. */
+  #scroll {
+    scrollbar-gutter: stable both-edges;
+  }
+  #editor {
+    max-width: calc(100vw - 2 * var(--edge));
+    margin-inline: auto;
+  }
 }
 .tiptap {
   font-family: var(--body);
