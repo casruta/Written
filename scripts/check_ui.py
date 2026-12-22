@@ -188,11 +188,18 @@ def check_layout(p):
         p.mouse.move(width / 2, 4)
         expect(p.locator("button:visible")).to_have_count(1)
         expect(toggle).to_have_attribute("aria-expanded", "false")
-        assert toggle.bounding_box()["x"] < 30
         text = p.locator(".tiptap").bounding_box()
+        button = toggle.bounding_box()
+        # Center the button between the left window edge and the first letter.
+        expected = max(10, (text["x"] - button["width"]) / 2)
+        assert abs(button["x"] - expected) < 0.05, (width, button, text)
         toggle.click()
         expect(toggle).to_have_attribute("aria-expanded", "true")
         assert text == p.locator(".tiptap").bounding_box()
+        assert button == toggle.bounding_box()
+        if width >= 1120:
+            box = menu.bounding_box()
+            assert abs(box["x"] * 2 + box["width"] - text["x"]) < 0.05
         for group in ("files", "styles", "layout", "view", "caption"):
             expect(p.locator("#" + group)).to_be_visible()
         assert menu.evaluate("""el => {

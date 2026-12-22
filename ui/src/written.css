@@ -214,24 +214,28 @@ button > * {
 }
 /* One fixed control in the left margin. Opening it never moves the text. */
 #controls {
-  --inset: clamp(10px, 1.4vw, 24px);
+  --side-margin: calc((100vw - var(--measure)) / 2);
   --menu-top: clamp(14px, 100vh - 696px, var(--page-top) - 5px);
-  position: fixed;
-  z-index: 3;
-  left: var(--inset);
-  top: var(--menu-top);
   color: var(--muted);
 }
+#menu-button,
+#menu {
+  position: fixed;
+  z-index: 3;
+  width: var(--width);
+  /* Center each in the left margin, keeping both reachable in a small window. */
+  left: max(10px, (var(--side-margin) - var(--width)) / 2);
+}
 #menu-button {
+  --width: 52px;
+  top: var(--menu-top);
   height: 36px;
-  padding-inline: 10px;
+  padding: 0;
   font-size: 13px;
 }
 #menu {
-  position: absolute;
-  top: 40px;
-  left: 0;
-  width: min(100vw - 2 * var(--inset), clamp(188px, (100vw - var(--measure)) / 2 - 32px, 222px));
+  --width: min(100vw - 20px, clamp(188px, var(--side-margin) - 32px, 222px));
+  top: calc(var(--menu-top) + 40px);
   max-height: calc(100vh - var(--menu-top) - 52px);
   overflow-y: auto;
   overscroll-behavior: contain;
