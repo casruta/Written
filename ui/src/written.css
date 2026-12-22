@@ -414,16 +414,28 @@ button > * {
 #page {
   min-height: 100%;
   cursor: text;
-  padding: calc(var(--bar) + 12px) var(--edge) 46vh;
+  padding: calc(var(--bar) + 12px) clamp(16px, 4vw, 32px) 46vh;
 }
 #editor {
   font-size: var(--size);
   user-select: text;
 }
+@media screen {
+  #scroll {
+    scrollbar-gutter: stable both-edges;
+  }
+  #editor {
+    max-width: 700px;
+    margin-inline: auto;
+  }
+  :root[data-columns='2'] #editor {
+    max-width: 1120px;
+  }
+}
 .tiptap {
   font-family: var(--body);
   color: var(--ink);
-  text-align: center;
+  text-align: left;
   outline: none;
   user-select: text;
   white-space: pre-wrap;
@@ -518,14 +530,8 @@ button > * {
 .tiptap strong {
   font-weight: 700;
 }
-.tiptap :is(blockquote, ol, ul),
-.tiptap .is-empty:not([data-placeholder='']) {
-  width: fit-content;
-  max-width: 100%;
-  margin-inline: auto;
-}
 .tiptap blockquote {
-  margin-block: 1.1em;
+  margin: 1.1em 0;
   padding-inline: 1.1em;
   border-inline: 2px solid transparent;
   border-inline-start-color: var(--line);
@@ -534,7 +540,6 @@ button > * {
 .tiptap ol,
 .tiptap ul {
   margin-block: 0.45em 1em;
-  text-align: start;
   padding-inline-start: 1.48em;
 }
 .tiptap li {
@@ -556,10 +561,6 @@ button > * {
 }
 .tiptap > :last-child {
   margin-bottom: 0;
-}
-/* Center the prompt as a unit, keeping the caret beside its first letter. */
-.tiptap .is-empty:not([data-placeholder='']) {
-  text-align: start;
 }
 .tiptap .is-empty::before {
   content: attr(data-placeholder);

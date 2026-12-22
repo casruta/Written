@@ -71,12 +71,12 @@ function escape(s: string) {
     .replaceAll('\r', '&#13;')
 }
 
-type WordLayout = 'centered' | 'legacy'
+type WordLayout = 'left' | 'center' | 'legacy'
 function styles(doc: Node, layout: WordLayout) {
   const pair = templates[templateKey(doc.attrs?.template)]
   // Headings, quotes and list items inherit the alignment from Normal.
-  // Supporting the earlier stylesheet keeps older Written documents editable.
-  const centered = layout === 'centered'
+  // Reproduce earlier stylesheets only when recognizing a document on open.
+  const legacy = layout === 'legacy'
   const fonts = (face: string) =>
     '<w:rFonts w:ascii="' + face + '" w:hAnsi="' + face + '" w:cs="' + face + '"/>'
   const font = fonts(pair.body)
@@ -85,7 +85,7 @@ function styles(doc: Node, layout: WordLayout) {
   const base =
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>' +
     '<w:pPr><w:spacing w:after="160" w:line="288" w:lineRule="auto"/>' +
-    (centered ? '<w:jc w:val="center"/>' : '') +
+    (legacy ? '' : '<w:jc w:val="' + layout + '"/>') +
     '</w:pPr><w:rPr>' +
     font +
     '<w:noProof/><w:sz w:val="22"/></w:rPr></w:style>'
@@ -112,7 +112,7 @@ function styles(doc: Node, layout: WordLayout) {
   const quote =
     '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/>' +
     '<w:next w:val="Normal"/><w:qFormat/><w:pPr>' +
-    (centered ? '<w:ind w:left="240" w:right="240"/>' : '<w:ind w:left="360" w:right="120"/>') +
+    (legacy ? '<w:ind w:left="360" w:right="120"/>' : '<w:ind w:left="240" w:right="240"/>') +
     '</w:pPr></w:style>'
   return xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + '</w:styles>'
 }
@@ -263,7 +263,7 @@ function documentBody(doc: Node) {
   return { body, nums: numbering(lists) }
 }
 
-export function parts(doc: Node, layout: WordLayout = 'centered'): Record<string, string> {
+export function parts(doc: Node, layout: WordLayout = 'left'): Record<string, string> {
   const { body, nums } = documentBody(doc)
   return {
     '[Content_Types].xml': contentTypes,

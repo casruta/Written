@@ -138,14 +138,6 @@ type flow struct {
 	advance advanceFunc
 }
 
-func (f *flow) lineWidth(l line) float64 {
-	width := 0.0
-	for _, g := range l.chars {
-		width += f.advance(g, l.size != bodySize)
-	}
-	return width * l.size
-}
-
 func (f *flow) block(n node, listIndent, quoteInset float64, marker string, depth int) error {
 	if depth > 30 || len(f.lines) > 150000 {
 		return errLarge
@@ -162,7 +154,6 @@ func (f *flow) block(n node, listIndent, quoteInset float64, marker string, dept
 		}
 		return nil
 	case "bulletList", "orderedList":
-		first := len(f.lines)
 		start := max(1, n.Attrs.Start)
 		for i, item := range n.Content {
 			if item.Type != "listItem" {
@@ -178,19 +169,6 @@ func (f *flow) block(n node, listIndent, quoteInset float64, marker string, dept
 					return err
 				}
 				label = ""
-			}
-		}
-		// Move the whole list together so markers and continuation lines
-		// stay aligned, including nested lists.
-		if listIndent == 0 {
-			rows := f.lines[first:]
-			right := 0.0
-			for _, row := range rows {
-				right = max(right, row.indent+f.lineWidth(row))
-			}
-			offset := max(0, (f.width-quoteInset-right)/2)
-			for i := range rows {
-				rows[i].indent += offset
 			}
 		}
 		return nil
@@ -228,9 +206,6 @@ func (f *flow) block(n node, listIndent, quoteInset float64, marker string, dept
 		// Avoid a heading alone or a single orphan line at a column boundary.
 		keep := heading || len(rows) > 1 && (i == 0 || i == len(rows)-2)
 		l := line{row, size, leading, before, listIndent + quoteInset, marker, quoteInset > 0, keep}
-		if listIndent == 0 {
-			l.indent = max(quoteInset, (f.width-f.lineWidth(l))/2)
-		}
 		f.lines = append(f.lines, l)
 	}
 	return nil
