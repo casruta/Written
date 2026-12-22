@@ -12,13 +12,15 @@ python scripts/build.py
 
 The script installs locked dependencies, checks the TypeScript types, runs tests, generates icons, verifies Go modules and builds both Windows targets. The editor and PDF renderer use the same pinned Fira Code, IBM Plex Sans and IBM Plex Serif packages. Written uses the installed WebView2 runtime and runs with ordinary user privileges. These builds are unsigned.
 
-The build checks the Windows GUI headers, CPU architecture, embedded resources and ZIP contents. The files for GitHub Releases are in `dist/release`. The README links directly to `Written.exe` in the latest published release. Keep that name for the x64 build. The ARM64 build is `Written-ARM64.exe`. Each Windows ZIP contains the corresponding executable, instructions, Apache 2.0 license, third-party notices and optional fonts for Word. Both executables embed the license and notices.
+The build checks the Windows GUI headers, CPU architecture, embedded resources and ZIP contents. The files for distribution are in `dist/release`. Each Windows ZIP contains the corresponding executable, instructions, Apache 2.0 license, third-party notices and optional fonts for Word. Both executables embed the license and notices.
 
 Verify the four downloads against the release checksum file before publishing.
 
 ```sh
 (cd dist/release && sha256sum -c SHA256SUMS.txt)
 ```
+
+The README links to `Written.exe` at the root of the `downloads` branch. Keep the x64 build under that name and the ARM64 build under `Written-ARM64.exe`. Publish both executables, both ZIPs, `SHA256SUMS.txt` and the project license together on that branch. Tag the corresponding source commit on `main`. In each release, link to the files by their exact `downloads` commit so older releases keep their original builds. Verify the public downloads against the checksums.
 
 To regenerate the desktop icon after editing its SVG, use Inkscape.
 
