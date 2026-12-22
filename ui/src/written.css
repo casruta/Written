@@ -412,10 +412,15 @@ button > * {
   scrollbar-color: var(--line) transparent;
 }
 #page {
-  --page-margin: calc(var(--bar) + 12px);
+  --writing-width: 700px;
+  /* Match the top margin to the space on each side of the centered text. */
+  --page-margin: max(var(--bar) + 12px, (100vw - var(--writing-width)) / 2);
   min-height: 100%;
   cursor: text;
   padding-block: var(--page-margin) 46vh;
+}
+:root[data-columns='2'] #page {
+  --writing-width: 1120px;
 }
 #editor {
   font-size: var(--size);

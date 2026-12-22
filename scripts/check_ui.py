@@ -153,14 +153,16 @@ def tool(p, button, menu=None):
 
 def check_margins(p):
     original = p.viewport_size
-    for width in [390, 480, 660, 740, 780, 1000, 1120, 1236, 1365, 1440, 1920, 2560]:
-        p.set_viewport_size({"width": width, "height": 570})
-        top, left, right = p.locator(".tiptap").evaluate("""el => {
+    limit = 1120 if p.locator("html").get_attribute("data-columns") == "2" else 700
+    for width in [390, 480, 660, 807, 808, 809, 1120, 1227, 1228, 1236, 1365, 1440, 1920, 2560]:
+        p.set_viewport_size({"width": width, "height": max(570, round(width * 9 / 16))})
+        top, left, right, size = p.locator(".tiptap").evaluate("""el => {
           const text = el.getBoundingClientRect()
           const page = el.closest('#page').getBoundingClientRect()
-          return [text.top - page.top, text.left, innerWidth - text.right]
+          return [text.top - page.top, text.left, innerWidth - text.right, text.width]
         }""")
-        assert top == left == right == 54, (width, top, left, right)
+        assert size == min(limit, width - 2 * 54), (width, size)
+        assert top == left == right, (width, top, left, right)
     p.set_viewport_size(original)
 
 
@@ -252,7 +254,7 @@ def desktop_test(b):
         )
     ).to_have_count(0)
     box = loc(".tiptap").bounding_box()
-    assert box["x"] == box["y"] == 54, box
+    assert box["x"] == box["y"] == 210 and box["width"] == 700, box
     expect(loc(".tiptap")).to_have_css("text-align", "left")
     assert loc(".tiptap .is-empty").bounding_box()["x"] == box["x"]
     expect(loc("body")).to_have_css("background-color", "rgb(22, 22, 22)")
@@ -473,6 +475,32 @@ def desktop_test(b):
     print("Failed recovery warning, cancelled close, final flush and exit passed.", flush=True)
     assert not errors, errors
     ctx.close()
+
+
+def first_line_test(b):
+    ctx = b.new_context(viewport={"width": 2560, "height": 1440}, reduced_motion="reduce")
+    p, errors = render(ctx)
+
+    def first_line():
+        # Wait for the editor's scroll and resize handlers before measuring.
+        p.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        return p.locator(".tiptap p").first.bounding_box()
+
+    assert first_line()["y"] == 930
+    p.keyboard.insert_text("First line")
+    assert first_line()["y"] == 930
+    p.set_viewport_size({"width": 1920, "height": 570})
+    line = first_line()
+    assert 42 < line["y"] < 570 - line["height"], line
+    p.keyboard.press("Control+Shift+2")
+    assert first_line()["y"] == 400
+    p.set_viewport_size({"width": 1236, "height": 911})
+    p.keyboard.press("Control+Shift+1")
+    line = first_line()
+    assert line["x"] == line["y"] == 268 and line["width"] == 700, line
+    assert not errors, errors
+    ctx.close()
+    print("The first line stayed visible through typing, resizing and column changes.", flush=True)
 
 
 def long_document_test(b):
@@ -866,6 +894,7 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=BROWSER, headless=True)
         desktop_test(browser)
+        first_line_test(browser)
         long_document_test(browser)
         literal_test(browser)
         verbatim_export_test(browser)
