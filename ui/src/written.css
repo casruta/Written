@@ -412,9 +412,10 @@ button > * {
   scrollbar-color: var(--line) transparent;
 }
 #page {
+  --page-margin: calc(var(--bar) + 12px);
   min-height: 100%;
   cursor: text;
-  padding: calc(var(--bar) + 12px) clamp(16px, 4vw, 32px) 46vh;
+  padding-block: var(--page-margin) 46vh;
 }
 #editor {
   font-size: var(--size);
@@ -425,11 +426,9 @@ button > * {
     scrollbar-gutter: stable both-edges;
   }
   #editor {
-    max-width: 700px;
+    /* Measure from the window edges so the scrollbar stays inside the margin. */
+    max-width: calc(100vw - 2 * var(--page-margin));
     margin-inline: auto;
-  }
-  :root[data-columns='2'] #editor {
-    max-width: 1120px;
   }
 }
 .tiptap {

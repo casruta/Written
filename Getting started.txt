@@ -37,9 +37,9 @@ Mono     Fira Code for headings and text. Useful for aligned numbers.
 Essay    IBM Plex Sans headings with IBM Plex Serif text.
 Brief    IBM Plex Serif headings with IBM Plex Sans text.
 
-The writing area sits in the middle of the window. Titles, headings
-and paragraphs line up along its left edge. The area narrows with
-the window. Lists and quotes keep their indents.
+The writing area stays centered as you resize the window, with equal
+space at the top and on both sides. Titles, headings and paragraphs
+line up along its left edge. Lists and quotes keep their indents.
 
 The two icons next to the theme switch between one and two columns.
 Text flows down the left column and continues on the right. Each

@@ -153,16 +153,14 @@ def tool(p, button, menu=None):
 
 def check_margins(p):
     original = p.viewport_size
-    limit = 1120 if p.locator("html").get_attribute("data-columns") == "2" else 700
-    for width in [390, 480, 660, 740, 780, 1000, 1120, 1236, 1440, 1920, 2560]:
+    for width in [390, 480, 660, 740, 780, 1000, 1120, 1236, 1365, 1440, 1920, 2560]:
         p.set_viewport_size({"width": width, "height": 570})
-        left, right, size, page = p.locator(".tiptap").evaluate("""el => {
+        top, left, right = p.locator(".tiptap").evaluate("""el => {
           const text = el.getBoundingClientRect()
-          return [text.left, innerWidth - text.right, text.width, el.closest('#page').clientWidth]
+          const page = el.closest('#page').getBoundingClientRect()
+          return [text.top - page.top, text.left, innerWidth - text.right]
         }""")
-        inset = min(32, max(16, width * 0.04))
-        assert abs(size - min(limit, page - 2 * inset)) < 0.05, (width, size, page)
-        assert abs(left - right) < 0.05, (width, left, right)
+        assert top == left == right == 54, (width, top, left, right)
     p.set_viewport_size(original)
 
 
@@ -254,7 +252,7 @@ def desktop_test(b):
         )
     ).to_have_count(0)
     box = loc(".tiptap").bounding_box()
-    assert box["x"] == 210 and box["width"] == 700 and box["y"] < 60, box
+    assert box["x"] == box["y"] == 54, box
     expect(loc(".tiptap")).to_have_css("text-align", "left")
     assert loc(".tiptap .is-empty").bounding_box()["x"] == box["x"]
     expect(loc("body")).to_have_css("background-color", "rgb(22, 22, 22)")
@@ -630,6 +628,8 @@ def verbatim_export_test(b):
     assert l(".tiptap p").evaluate("el=>el.innerText") == first + "\n" + second
     # A pasted form feed is legal in plain text and invalid in XML 1.0.
     p.keyboard.press("Control+End")
+    # Let the browser deliver selectionchange before dispatching a synthetic paste.
+    p.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
     extra = "a\x0cb"
     l(".tiptap").evaluate(
         """(el,raw)=>{
@@ -841,6 +841,7 @@ def previous_test(b):
 def portable_test(b):
     ctx = b.new_context(accept_downloads=True)
     p, errors = render(ctx, False)
+    check_margins(p)
     p.keyboard.insert_text("A portable page")
     p.keyboard.press("Enter")
     p.keyboard.insert_text("Outside the window")
