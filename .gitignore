@@ -1,0 +1,12 @@
+ui/node_modules/
+ui/public/
+dist/
+build/bundle-inputs.json
+*.syso
+*.exe
+__pycache__/
+.ruff_cache/
+.env
+.env.*
+*.tmp
+Resume.dat*

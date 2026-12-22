@@ -1,0 +1,126 @@
+WRITTEN 1.2
+A quiet writing app for Windows
+
+OPEN
+
+Save Written.exe to your desktop and double-click it. If you downloaded
+the ZIP, extract it first. Use x64 for Intel and AMD PCs, or ARM64 for
+Windows on ARM. Only the executable is needed to run Written.
+
+This portable build is unsigned. Windows may show an unknown publisher
+warning. Follow your device’s security policy. Windows 11 and most
+Windows 10 PCs include Microsoft Edge WebView2. If yours needs it, the
+Evergreen Runtime is available from Microsoft at
+https://developer.microsoft.com/microsoft-edge/webview2/
+
+WRITE
+
+Type immediately. Your first keystroke skips the heartbeat and goes
+straight into your document. Turning off Windows animation effects
+also skips the introduction.
+
+New documents begin as a plain paragraph in Fira Code. Written turns
+off automatic spelling corrections, suggestions, capitalization and
+formatting. It keeps your punctuation, spacing and blank lines. Pasting
+uses plain text. A system keyboard or other typing utility may have
+its own settings.
+
+The controls disappear while you type. Move to the top edge or press
+F10 to reveal them. Open the file menu with the W or Alt + F. The
+paragraph menu offers headings, lists and quotes. Press Esc to
+return to your writing.
+
+Open the half-filled circle for Type and theme. Choose a template
+for the whole document. Your words and punctuation stay the same.
+
+Mono     Fira Code for headings and text. Useful for aligned numbers.
+Essay    IBM Plex Sans headings with IBM Plex Serif text.
+Brief    IBM Plex Serif headings with IBM Plex Sans text.
+
+The two icons next to the theme switch between one and two columns.
+Text flows down the left and continues on the right in one document.
+For a title across both columns, format the first line as Title.
+Use Undo if you want to reverse a layout change.
+
+SAVE
+
+Word (.docx)      Ctrl + S          Save an editable Word document
+Word copy         Ctrl + Shift + S  Choose a separate Word file
+PDF (.pdf)        Ctrl + Shift + P  Save a searchable, printable copy
+Markdown (.md)    Ctrl + Shift + M  Save the text in reading order
+
+For a new Word or Markdown file, select a parent folder and enter a
+name. Saving River.docx on the Desktop creates Desktop\River\River.docx.
+If River already exists, choose that folder or use another name.
+Written leaves existing documents where they are.
+
+Word and PDF use US Letter pages with half-inch margins and retain
+the template and column choice. PDFs embed the fonts. If a character
+needs system fonts, Written offers Microsoft Print to PDF instead.
+To see the same fonts in Microsoft Word, install the optional fonts
+in the ZIP. Written already includes them.
+
+Markdown keeps typed punctuation as entered. Enter and Shift + Enter
+each produce one line break in the source file. If you manually apply
+formatting, the Markdown copy includes the matching markers. If a pasted
+control character cannot be saved in Word, Written warns you before
+writing the file. You can keep that text by saving a Markdown copy.
+
+PDF and Markdown are copies. Markdown stores no template or column
+settings. Ctrl + S continues to save your editable Word document.
+
+SCREENSHOTS
+
+Press Ctrl + Shift + 4 or choose Screenshot from the W menu. Drag over
+part of the page and release to save a PNG. The size shown while
+dragging is the image size in pixels. Press Enter for the entire
+visible writing area or Esc to cancel. Controls and the cursor stay
+out of the picture.
+
+Pictures get a timestamped name like Written 2026-02-03 04.05.06.png.
+The name leaves out your document title. Pictures go beside your Word
+document. If you opened text or saved only Markdown, they go beside it
+until you save a Word document. An unsaved draft prompts you to save
+first. Taking a picture does not update an existing document.
+
+Written only saves pictures you take with this command. It does not
+watch your clipboard or Windows screenshots, or upload anything.
+If you choose a shared or synced folder, its usual sharing rules
+apply to pictures as well as documents.
+
+MORE SHORTCUTS
+
+Ctrl + N             New document
+Ctrl + O             Open Word, Markdown or text
+Ctrl + Shift + 1     One column
+Ctrl + Shift + 2     Two columns
+Ctrl + Alt + 1       Title
+Ctrl + Alt + 0       Plain paragraph
+Ctrl + B             Bold
+Ctrl + Z / Y         Undo or redo
+Ctrl + minus / plus  Zoom the view
+Ctrl + 0             Reset zoom
+Ctrl + P             Print
+F1                   Keyboard shortcuts
+Alt + F4             Close Written
+
+KEEP YOUR WORK
+
+Written keeps one recovery draft, including the cursor and layout.
+It saves after a short pause and every three seconds during continuous
+typing. “Draft saved” refers to this recovery copy. Save a separate
+Word document for each piece you want to keep.
+
+The draft in %LOCALAPPDATA%\Written\Resume.dat is protected with the
+current Windows account. Your separate files are ordinary unencrypted
+documents. Written opens earlier styled drafts as copies and keeps the
+original Word file intact. If no Written draft exists, it can copy a
+previous Linen recovery draft from the same Windows account.
+
+Other Word files open as copies. Text, bold, simple headings, lists and
+quotes are supported. Images, comments, tables, footnotes and complex
+layouts may be omitted or flattened. Markdown and text open as literal
+text copies. The input limit is 24 MB.
+
+To remove Written, save your draft, close the app and delete the
+executable. Removing the local Written folder also removes recovery data.
