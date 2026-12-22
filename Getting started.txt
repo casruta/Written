@@ -134,9 +134,9 @@ executable. Removing the local Written folder also removes recovery data.
 
 LICENSE
 
-You can download and use Written at no charge. Please share the
-official download link. The license restricts modification and
-redistribution of the app. You keep your rights in your writing.
+Written is licensed under the Apache License, Version 2.0. You can use,
+modify and redistribute it under the terms of that license. You keep
+your rights in your writing.
 
-See LICENSE and Third-party notices.txt in the Windows ZIP. The
-included fonts and libraries retain their own licenses.
+See LICENSE and Third-party notices.txt. The included fonts and
+libraries retain their own licenses.
