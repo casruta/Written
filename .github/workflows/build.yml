@@ -25,6 +25,14 @@ jobs:
           python-version: '3.13'
       - name: Build both Windows versions
         run: python scripts/build.py
+      - name: Compare the interface with the published 1.2.5 app
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          raw = Path('Written.exe').read_bytes()
+          for n in ('written.js', 'style.css', 'index.html', 'written.svg'):
+              print(n, 'IDENTICAL' if Path('ui/public', n).read_bytes() in raw else 'DIFFERENT')
+          PY
       - name: Check the release checksums
         run: cd dist/release && sha256sum -c SHA256SUMS.txt
       - name: Test the interface
