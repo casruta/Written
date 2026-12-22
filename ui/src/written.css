@@ -412,18 +412,34 @@ button > * {
   scrollbar-color: var(--line) transparent;
 }
 #page {
+  --writing-width: 700px;
+  /* Match the top margin to the space on each side of the centered text. */
+  --page-margin: max(var(--bar) + 12px, (100vw - var(--writing-width)) / 2);
   min-height: 100%;
   cursor: text;
-  padding: calc(var(--bar) + 12px) var(--edge) 46vh;
+  padding-block: var(--page-margin) 46vh;
+}
+:root[data-columns='2'] #page {
+  --writing-width: 1120px;
 }
 #editor {
   font-size: var(--size);
   user-select: text;
 }
+@media screen {
+  #scroll {
+    scrollbar-gutter: stable both-edges;
+  }
+  #editor {
+    /* Measure from the window edges so the scrollbar stays inside the margin. */
+    max-width: calc(100vw - 2 * var(--page-margin));
+    margin-inline: auto;
+  }
+}
 .tiptap {
   font-family: var(--body);
   color: var(--ink);
-  text-align: center;
+  text-align: left;
   outline: none;
   user-select: text;
   white-space: pre-wrap;
@@ -518,14 +534,8 @@ button > * {
 .tiptap strong {
   font-weight: 700;
 }
-.tiptap :is(blockquote, ol, ul),
-.tiptap .is-empty:not([data-placeholder='']) {
-  width: fit-content;
-  max-width: 100%;
-  margin-inline: auto;
-}
 .tiptap blockquote {
-  margin-block: 1.1em;
+  margin: 1.1em 0;
   padding-inline: 1.1em;
   border-inline: 2px solid transparent;
   border-inline-start-color: var(--line);
@@ -534,7 +544,6 @@ button > * {
 .tiptap ol,
 .tiptap ul {
   margin-block: 0.45em 1em;
-  text-align: start;
   padding-inline-start: 1.48em;
 }
 .tiptap li {
@@ -556,10 +565,6 @@ button > * {
 }
 .tiptap > :last-child {
   margin-bottom: 0;
-}
-/* Center the prompt as a unit, keeping the caret beside its first letter. */
-.tiptap .is-empty:not([data-placeholder='']) {
-  text-align: start;
 }
 .tiptap .is-empty::before {
   content: attr(data-placeholder);

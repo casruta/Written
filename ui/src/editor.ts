@@ -49,10 +49,17 @@ export function centreCaret() {
     )
       return
     const box = editor.view.coordsAtPos(editor.state.selection.from)
-    const rect = byId('scroll').getBoundingClientRect()
+    const area = byId('scroll')
+    const rect = area.getBoundingClientRect()
     const y = box.top - rect.top
-    if (y > rect.height * 0.59) byId('scroll').scrollTop += y - rect.height * 0.53
-    else if (y < rect.height * 0.17) byId('scroll').scrollTop += y - rect.height * 0.28
+    if (y > rect.height * 0.59) {
+      // A wide window can put the first line below the usual scroll threshold.
+      // Keep it in place while typing if the caret is already fully visible.
+      const fromTop = box.top - editor.view.dom.getBoundingClientRect().top
+      if (fromTop < box.bottom - box.top && box.bottom + area.scrollTop <= rect.bottom - 12) {
+        area.scrollTop = 0
+      } else area.scrollTop += y - rect.height * 0.53
+    } else if (y < rect.height * 0.17) area.scrollTop += y - rect.height * 0.28
   })
 }
 // Reflow can move the insertion point by several screens when a long article
@@ -71,7 +78,10 @@ export function revealAfterReflow() {
       return
     }
     const caret = editor.view.coordsAtPos(editor.state.selection.head)
-    if (caret.top < rect.top + 8 || caret.bottom > rect.bottom - 12) {
+    // Restore the full margin if only blank space was scrolled out of view.
+    if (bounds.top >= rect.top && caret.bottom + area.scrollTop <= rect.bottom - 12) {
+      area.scrollTop = 0
+    } else if (caret.top < rect.top + 8 || caret.bottom > rect.bottom - 12) {
       area.scrollTop += caret.top - rect.top - rect.height * 0.53
     }
   })

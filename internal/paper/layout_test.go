@@ -3,7 +3,6 @@ package paper
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"strings"
 	"testing"
 )
@@ -100,9 +99,8 @@ func TestBalanceAndLongToken(t *testing.T) {
 	}
 }
 
-func TestCenteredLines(t *testing.T) {
-	// Use different advances for body, bold and title glyphs. Counting
-	// characters would put the short, mixed-weight lines off center.
+func TestLeftAlignedLines(t *testing.T) {
+	// Mixed glyph widths affect wrapping, never the start of the next line.
 	advance := func(g glyph, heading bool) float64 {
 		switch {
 		case heading:
@@ -114,7 +112,7 @@ func TestCenteredLines(t *testing.T) {
 		}
 		return .5
 	}
-	paragraph := block("paragraph", 0, strings.Repeat("Wii ", 22))
+	paragraph := block("paragraph", 0, strings.Repeat("Wii ", 40))
 	paragraph.Content = append(paragraph.Content, node{Type: "hardBreak"},
 		node{Type: "text", Text: "Wide", Marks: []struct{ Type string }{{"bold"}}})
 	quote := node{Type: "blockquote", Content: []node{block("paragraph", 0, "Within.")}}
@@ -126,37 +124,40 @@ func TestCenteredLines(t *testing.T) {
 			t.Fatalf("%d columns: %v, pages %d", columns, err, len(pages))
 		}
 		for i, box := range pages[0] {
-			middle := float64(pageWidth) / 2
-			if columns == 2 && i > 0 {
-				middle = []float64{0, 166.5, 445.5}[i]
+			left := float64(margin)
+			if i == 2 {
+				left += (fullWidth + gap) / 2
 			}
 			for _, row := range box.rows {
-				x := box.x + row.indent
-				for _, g := range row.chars {
-					x += advance(g, i == 0) * row.size / 2
+				want := left
+				if row.quoted {
+					want += 14
 				}
-				if math.Abs(x-middle) > .001 || row.quoted && row.indent < 14 {
-					t.Fatalf("%q centered at %g, want %g", plain(row), x, middle)
+				if x := box.x + row.indent; x != want {
+					t.Fatalf("%q starts at %g, want %g", plain(row), x, want)
 				}
 			}
 		}
 	}
 }
 
-func TestListCenteredAsAUnit(t *testing.T) {
+func TestListHangingIndent(t *testing.T) {
 	item := func(s string) node {
 		return node{Type: "listItem", Content: []node{block("paragraph", 0, s)}}
 	}
-	list := node{Type: "bulletList", Content: []node{item("One"), item("The longer line")}}
+	list := node{Type: "bulletList", Content: []node{item("One"), item(strings.Repeat("More ", 24))}}
 	pages, err := paginate(node{Type: "doc", Content: []node{list}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	rows := pages[0][0].rows
-	left := rows[0].indent - 18 // includes marker space
-	right := rows[1].indent + float64(len(rows[1].chars))*bodySize*cell
-	if rows[0].indent != rows[1].indent || math.Abs(left+right-fullWidth) > .001 {
-		t.Fatal("list markers or items misaligned", rows)
+	if len(rows) < 3 || rows[0].marker != "•" || rows[1].marker != "•" {
+		t.Fatal("missing markers or continuation line", rows)
+	}
+	for i, row := range rows {
+		if row.indent != 18 || (i >= 2 && row.marker != "") {
+			t.Fatal("list markers or items misaligned", row)
+		}
 	}
 }
 
@@ -175,7 +176,7 @@ func TestStylesListsAndUnicode(t *testing.T) {
 		t.Fatal(rows)
 	}
 	if x := quoteRule(rows); x != rows[1].indent-12 {
-		t.Fatalf("quote rule at %g does not follow its widest line", x)
+		t.Fatalf("quote rule at %g does not follow its left inset", x)
 	}
 }
 

@@ -95,7 +95,7 @@ func (w *writer) advance(g glyph, heading bool) float64 {
 	return measured / 1000
 }
 
-// Keep a single straight rule beside the widest line of a centered quote.
+// Keep a single rule to the left of the quote, including any list markers.
 func quoteRule(rows []line) float64 {
 	left := rows[0].indent
 	for _, row := range rows {

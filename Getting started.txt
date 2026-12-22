@@ -1,4 +1,4 @@
-WRITTEN 1.2.2
+WRITTEN 1.2.3
 A quiet writing app for Windows
 
 OPEN
@@ -37,11 +37,14 @@ Mono     Fira Code for headings and text. Useful for aligned numbers.
 Essay    IBM Plex Sans headings with IBM Plex Serif text.
 Brief    IBM Plex Serif headings with IBM Plex Sans text.
 
-Text is centered between narrow margins. The two icons next to the
-theme switch between one and two columns. In two columns, each line
-is centered in its column. Text flows down the left and continues
-on the right. Format the first line as Title to span both columns.
-Use Undo to reverse a layout change.
+The writing area stays centered as you resize the window, with equal
+space at the top and on both sides. Titles, headings and paragraphs
+line up along its left edge. Lists and quotes keep their indents.
+
+The two icons next to the theme switch between one and two columns.
+Text flows down the left column and continues on the right. Each
+column has its own left edge. Format the first line as Title to
+span both columns. Use Undo to reverse a layout change.
 
 SAVE
 
@@ -56,12 +59,14 @@ If River already exists, choose that folder or use another name.
 Written leaves existing documents where they are.
 
 Word and PDF use US Letter pages with half-inch margins. They keep
-the centered text, template and columns. Saving an older Written
-document applies the centered layout. Use Word copy to keep your
-original file unchanged. PDFs embed the fonts. If a character
-needs system fonts, Written offers Microsoft Print to PDF instead.
-To see the same fonts in Microsoft Word, install the optional fonts
-in the ZIP. Written already includes them.
+the left alignment, template and columns. Saving a document from
+Written 1.2.2 changes its centered text to left alignment. Use Word
+copy to keep your original file unchanged.
+
+PDFs embed the fonts. If a character needs system fonts, Written
+offers Microsoft Print to PDF instead. To see the same fonts in
+Microsoft Word, install the optional fonts in the ZIP. Written
+already includes them.
 
 Markdown keeps typed punctuation as entered. Enter and Shift + Enter
 each produce one line break in the source file. If you manually apply

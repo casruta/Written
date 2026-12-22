@@ -153,27 +153,35 @@ def tool(p, button, menu=None):
 
 def check_margins(p):
     original = p.viewport_size
-    cases = [(390, 6), (440, 6), (441, 8), (480, 8), (1000, 11), (1440, 15.84), (1920, 17)]
-    for width, expected in cases:
-        p.set_viewport_size({"width": width, "height": 570})
-        left, right = p.locator(".tiptap").evaluate("""el => {
-          const page = el.closest('#page').getBoundingClientRect()
+    limit = 1120 if p.locator("html").get_attribute("data-columns") == "2" else 700
+    for width in [390, 480, 660, 807, 808, 809, 1120, 1227, 1228, 1236, 1365, 1440, 1920, 2560]:
+        p.set_viewport_size({"width": width, "height": max(570, round(width * 9 / 16))})
+        top, left, right, size = p.locator(".tiptap").evaluate("""el => {
           const text = el.getBoundingClientRect()
-          return [text.left - page.left, page.right - text.right]
+          const page = el.closest('#page').getBoundingClientRect()
+          return [text.top - page.top, text.left, innerWidth - text.right, text.width]
         }""")
-        assert max(abs(left - expected), abs(right - expected)) < 0.05, (width, left, right)
+        assert size == min(limit, width - 2 * 54), (width, size)
+        assert top == left == right, (width, top, left, right)
     p.set_viewport_size(original)
 
 
-def check_centered(p):
-    # Measure actual glyph ranges, including bold runs. These fixtures use
-    # short, single-line paragraphs so their midpoints are unambiguous.
-    offsets = p.locator(".tiptap > :is(h1, p)").evaluate_all("""blocks => blocks.map(el => {
+def check_left_aligned(p):
+    # A line can have separate rectangles for bold runs and trailing spaces.
+    # Measure the leftmost run at each height in each column.
+    blocks = p.locator(".tiptap > :is(h1, h2, h3, p)")
+    offsets = blocks.evaluate_all("""blocks => blocks.flatMap(el => {
         const range = document.createRange()
         range.selectNodeContents(el)
-        const text = range.getBoundingClientRect()
-        const column = el.getBoundingClientRect()
-        return (text.left + text.right - column.left - column.right) / 2
+        const columns = Array.from(el.getClientRects(), c => c.left)
+        const starts = new Map()
+        for (const r of range.getClientRects()) {
+            if (!r.width) continue
+            const left = Math.max(...columns.filter(x => x <= r.left + 0.1))
+            const line = left + ':' + r.top
+            starts.set(line, Math.min(starts.get(line) ?? Infinity, r.left - left))
+        }
+        return Array.from(starts.values())
     })""")
     assert offsets and all(abs(x) < 0.5 for x in offsets), offsets
 
@@ -219,6 +227,19 @@ def choose(p, name, data):
     p.keyboard.press("Control+o")
 
 
+def with_alignment(word, alignment):
+    result = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(result, "w") as dst:
+        for path in src.namelist():
+            data = src.read(path)
+            if path == "word/styles.xml":
+                data = data.replace(b'<w:jc w:val="left"/>', alignment)
+                if not alignment:
+                    data = data.replace(b'w:left="240" w:right="240"', b'w:left="360" w:right="120"')
+            dst.writestr(path, data)
+    return result.getvalue()
+
+
 def desktop_test(b):
     ctx = b.new_context(viewport={"width": 1120, "height": 790})
     p, errors = render(ctx)
@@ -233,7 +254,9 @@ def desktop_test(b):
         )
     ).to_have_count(0)
     box = loc(".tiptap").bounding_box()
-    assert box["x"] <= 13 and box["width"] > 1080 and box["y"] < 60, box
+    assert box["x"] == box["y"] == 210 and box["width"] == 700, box
+    expect(loc(".tiptap")).to_have_css("text-align", "left")
+    assert loc(".tiptap .is-empty").bounding_box()["x"] == box["x"]
     expect(loc("body")).to_have_css("background-color", "rgb(22, 22, 22)")
     expect(loc(".tiptap")).to_have_css("color", "rgb(241, 241, 241)")
     expect(loc(".tiptap")).to_have_css("font-size", "16px")
@@ -268,13 +291,13 @@ def desktop_test(b):
     p.keyboard.press("End")
     expect(loc("#status")).to_have_text("Draft saved")
     original = loc(".tiptap").inner_text()
-    check_centered(p)
+    check_left_aligned(p)
     p.keyboard.press("Control+Shift+2")
     expect(loc("html")).to_have_attribute("data-columns", "2")
     expect(loc(".tiptap")).to_have_css("column-count", "2")
     expect(loc(".tiptap h1")).to_have_css("column-span", "all")
     check_margins(p)
-    check_centered(p)
+    check_left_aligned(p)
     p.keyboard.press("Control+z")
     expect(loc("html")).to_have_attribute("data-columns", "1")
     assert loc(".tiptap").inner_text() == original
@@ -301,7 +324,7 @@ def desktop_test(b):
             ET.fromstring(package.read(path))
         assert b'w:ascii="Fira Code"' in package.read("word/styles.xml")
         xml = package.read("word/document.xml").decode()
-        assert b'<w:jc w:val="center"/>' in package.read("word/styles.xml")
+        assert b'<w:jc w:val="left"/>' in package.read("word/styles.xml")
         for value in [
             'w:val="Title"',
             "<w:b/>",
@@ -316,22 +339,27 @@ def desktop_test(b):
     expect(loc("#status")).to_have_text("New document")
     p.keyboard.press("Control+z")
     assert not loc(".tiptap").inner_text().strip()
-    # Documents from before centered alignment must still open in place.
-    legacy = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(legacy, "w") as dst:
-        for path in src.namelist():
-            data = src.read(path)
-            if path == "word/styles.xml":
-                data = data.replace(b'<w:jc w:val="center"/>', b"").replace(
-                    b'w:left="240" w:right="240"', b'w:left="360" w:right="120"'
-                )
-            dst.writestr(path, data)
-    choose(p, "Before.docx", legacy.getvalue())
-    expect(loc("#filename")).to_have_text("Before")
-    expect(loc("#status")).to_have_text("Saved")
-    assert loc(".tiptap").inner_text() == original
-    check_centered(p)
+    # Both earlier Written stylesheets still open in place. Saving migrates
+    # the style without changing any of the document's text or columns.
+    for version, alignment in [("Before", b""), ("Centered", b'<w:jc w:val="center"/>')]:
+        choose(p, version + ".docx", with_alignment(word, alignment))
+        expect(loc("#filename")).to_have_text(version)
+        expect(loc("#status")).to_have_text("Saved")
+        assert loc(".tiptap").inner_text() == original
+        check_left_aligned(p)
+        p.keyboard.press("Control+s")
+        expect(loc("#scroll")).not_to_have_attribute("inert", "")
+        updated = p.evaluate("name=>window.disk[name]", version + ".docx")
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(updated))) as saved:
+            assert b'<w:jc w:val="left"/>' in saved.read("word/styles.xml")
+            assert saved.read("word/document.xml").decode() == xml
+    # A foreign style must still open as a copy, never an overwrite target.
+    choose(p, "External.docx", with_alignment(word, b'<w:jc w:val="right"/>'))
+    expect(loc("#filename")).to_have_text("Untitled")
+    expect(loc("#toast")).to_contain_text("Opened as a copy")
+    check_left_aligned(p)
     choose(p, "The first ferry.docx", word)
+    loc("#discard").click()
     expect(loc("#filename")).to_have_text("The first ferry")
     expect(loc("#status")).to_have_text("Saved")
     assert loc(".tiptap").inner_text() == original
@@ -388,11 +416,14 @@ def desktop_test(b):
     tool(p, "[data-act=paragraph]", "#block")
     tool(p, "[data-act=bulletList]", "#block")
     expect(loc(".tiptap ul")).to_have_count(1)
+    assert loc(".tiptap ul").bounding_box()["x"] == box["x"]
     tool(p, "[data-act=orderedList]", "#block")
     expect(loc(".tiptap ol")).to_have_count(1)
+    assert loc(".tiptap ol").bounding_box()["x"] == box["x"]
     tool(p, "[data-act=orderedList]", "#block")
     tool(p, "[data-act=blockquote]", "#block")
     expect(loc(".tiptap blockquote")).to_have_count(1)
+    assert loc(".tiptap blockquote").bounding_box()["x"] == box["x"]
     expect(loc(".tiptap blockquote")).to_have_css("font-style", "normal")
     p.keyboard.press("Control+z")
     expect(loc(".tiptap blockquote")).to_have_count(0)
@@ -446,6 +477,32 @@ def desktop_test(b):
     ctx.close()
 
 
+def first_line_test(b):
+    ctx = b.new_context(viewport={"width": 2560, "height": 1440}, reduced_motion="reduce")
+    p, errors = render(ctx)
+
+    def first_line():
+        # Wait for the editor's scroll and resize handlers before measuring.
+        p.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        return p.locator(".tiptap p").first.bounding_box()
+
+    assert first_line()["y"] == 930
+    p.keyboard.insert_text("First line")
+    assert first_line()["y"] == 930
+    p.set_viewport_size({"width": 1920, "height": 570})
+    line = first_line()
+    assert 42 < line["y"] < 570 - line["height"], line
+    p.keyboard.press("Control+Shift+2")
+    assert first_line()["y"] == 400
+    p.set_viewport_size({"width": 1236, "height": 911})
+    p.keyboard.press("Control+Shift+1")
+    line = first_line()
+    assert line["x"] == line["y"] == 268 and line["width"] == 700, line
+    assert not errors, errors
+    ctx.close()
+    print("The first line stayed visible through typing, resizing and column changes.", flush=True)
+
+
 def long_document_test(b):
     ctx = b.new_context(viewport={"width": 1120, "height": 790}, device_scale_factor=1.5)
     p, errors = render(ctx)
@@ -458,6 +515,7 @@ def long_document_test(b):
         )
         p.keyboard.press("Enter")
     p.keyboard.insert_text("At the end")
+    check_left_aligned(p)
 
     def caret():
         p.wait_for_timeout(150)
@@ -598,6 +656,8 @@ def verbatim_export_test(b):
     assert l(".tiptap p").evaluate("el=>el.innerText") == first + "\n" + second
     # A pasted form feed is legal in plain text and invalid in XML 1.0.
     p.keyboard.press("Control+End")
+    # Let the browser deliver selectionchange before dispatching a synthetic paste.
+    p.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
     extra = "a\x0cb"
     l(".tiptap").evaluate(
         """(el,raw)=>{
@@ -652,7 +712,7 @@ def screenshot_test(b):
     def check_picture(width, height):
         expect(l("#toast")).to_be_visible(timeout=8000)
         expect(l("#toast")).to_contain_text(".png")
-        size, colors = p.evaluate("""async ()=>{
+        size, colors, first_ink = p.evaluate("""async ()=>{
             const d=Object.entries(window.disk).filter(x=>x[0].endsWith('.png')).at(-1)[1]
             const img=new Image()
             img.src='data:image/png;base64,'+d
@@ -668,11 +728,16 @@ def screenshot_test(b):
             for(let i=0;i<img.width*80*4;i+=4) {
                 if(pixels[0]!==pixels[i]) throw Error("Unexpected controls in PNG")
             }
-            let different=0
-            for(let i=0;i<pixels.length;i+=4) if(pixels[0]!==pixels[i])different++
-            return [[img.width,img.height], different]
+            let different=0, left=img.width
+            for(let i=0;i<pixels.length;i+=4) if(pixels[0]!==pixels[i]){
+                different++
+                left=Math.min(left,(i/4)%img.width)
+            }
+            return [[img.width,img.height], different, left/2]
         }""")
         assert size == [width, height] and colors > 100, (size, colors)
+        # These samples start with a letter or numeral. Allow its side bearing.
+        assert abs(first_ink - l(".tiptap").bounding_box()["x"]) < 6, first_ink
         assert l(".tiptap").inner_text() == text
 
     tool(p, "[data-act=capture]", "#file")
@@ -701,12 +766,13 @@ def screenshot_test(b):
         ("brief", "IBM Plex Serif", "IBM Plex Sans"),
         ("mono", "Fira Code", "Fira Code"),
     ):
+        k("Control+Shift+1")
         tool(p, "button[data-template=" + preset + "]", "#appearance")
         expect(l("html")).to_have_attribute("data-template", preset)
         p.evaluate("document.fonts.ready")
         assert heading in l(".tiptap h1").evaluate("e=>getComputedStyle(e).fontFamily")
         assert body in l(".tiptap p").evaluate("e=>getComputedStyle(e).fontFamily")
-        check_centered(p)
+        check_left_aligned(p)
         if preset == "essay":
             k("Control+z")
             expect(l("html")).to_have_attribute("data-template", "mono")
@@ -724,6 +790,7 @@ def screenshot_test(b):
         expect(l("#status")).to_have_text("Saved")
         expect(l("html")).to_have_attribute("data-template", preset)
         expect(l("html")).to_have_attribute("data-columns", "2")
+        check_left_aligned(p)
         capture(True)
         check_picture(1920, 1500)
     p.evaluate("window.failImage=true")
@@ -802,6 +869,7 @@ def previous_test(b):
 def portable_test(b):
     ctx = b.new_context(accept_downloads=True)
     p, errors = render(ctx, False)
+    check_margins(p)
     p.keyboard.insert_text("A portable page")
     p.keyboard.press("Enter")
     p.keyboard.insert_text("Outside the window")
@@ -826,6 +894,7 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=BROWSER, headless=True)
         desktop_test(browser)
+        first_line_test(browser)
         long_document_test(browser)
         literal_test(browser)
         verbatim_export_test(browser)
