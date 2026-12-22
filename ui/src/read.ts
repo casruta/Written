@@ -154,17 +154,8 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
   const cols = child(child(body, 'sectPr'), 'cols')
   const columns = Number(get(cols, 'num') || all(cols, 'col').length) === 2 ? 2 : 1
   const styles = all(xml(strings['word/styles.xml']), 'style')
-  const face = (id: string) =>
-    get(
-      child(
-        child(
-          styles.find((s) => get(s, 'styleId') === id),
-          'rPr',
-        ),
-        'rFonts',
-      ),
-      'ascii',
-    )
+  const style = (id: string) => styles.find((s) => get(s, 'styleId') === id)
+  const face = (id: string) => get(child(child(style(id), 'rPr'), 'rFonts'), 'ascii')
   const bodyFace = face('Normal'),
     titleFace = face('Title')
   const template =
@@ -172,10 +163,10 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
       (key) => templates[key].body === bodyFace && templates[key].heading === titleFace,
     ) ?? 'mono'
   const doc: Node = { type: 'doc', attrs: { columns, template }, content: blocks }
-  // Earlier versions wrote no alignment properties. Reconstruct exactly
-  // one format and still compare all six parts before allowing a direct save.
-  const layout = strings['word/styles.xml']?.includes('<w:jc ') ? 'centered' : 'legacy'
-  const expected = parts(doc, layout)
+  // Alignment selects a candidate format. All six parts must still match
+  // exactly, including the margins on every section.
+  const alignment = value(child(child(style('Normal'), 'pPr'), 'jc'))
+  const expected = parts(doc, alignment === 'left' || alignment === 'center' ? alignment : 'legacy')
   const ours =
     entries === keep.size &&
     Object.entries(expected).every(([name, text]) => strings[name] === text)

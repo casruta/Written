@@ -10,12 +10,13 @@ import (
 )
 
 const (
-	pageWidth  = 612
-	pageHeight = 792
-	margin     = 36
-	fullWidth  = pageWidth - 2*margin
-	gap        = 18
-	bodySize   = 11
+	pageWidth    = 612
+	pageHeight   = 792
+	margin       = 108 // top, left and right
+	bottomMargin = 36
+	fullWidth    = pageWidth - 2*margin
+	gap          = 18
+	bodySize     = 11
 	// The two Fira Code faces have the same 1200/1950 em character advance.
 	cell = 1200.0 / 1950
 )
@@ -138,15 +139,7 @@ type flow struct {
 	advance advanceFunc
 }
 
-func (f *flow) lineWidth(l line) float64 {
-	width := 0.0
-	for _, g := range l.chars {
-		width += f.advance(g, l.size != bodySize)
-	}
-	return width * l.size
-}
-
-func (f *flow) block(n node, listIndent, quoteInset float64, marker string, depth int) error {
+func (f *flow) block(n node, indent float64, quote bool, marker string, depth int) error {
 	if depth > 30 || len(f.lines) > 150000 {
 		return errLarge
 	}
@@ -156,13 +149,12 @@ func (f *flow) block(n node, listIndent, quoteInset float64, marker string, dept
 			if i > 0 {
 				marker = ""
 			}
-			if err := f.block(child, listIndent, quoteInset+14, marker, depth+1); err != nil {
+			if err := f.block(child, indent+14, true, marker, depth+1); err != nil {
 				return err
 			}
 		}
 		return nil
 	case "bulletList", "orderedList":
-		first := len(f.lines)
 		start := max(1, n.Attrs.Start)
 		for i, item := range n.Content {
 			if item.Type != "listItem" {
@@ -174,23 +166,10 @@ func (f *flow) block(n node, listIndent, quoteInset float64, marker string, dept
 			}
 			extra := max(18.0, markerWidth(label))
 			for _, part := range item.Content {
-				if err := f.block(part, listIndent+extra, quoteInset, label, depth+1); err != nil {
+				if err := f.block(part, indent+extra, quote, label, depth+1); err != nil {
 					return err
 				}
 				label = ""
-			}
-		}
-		// Move the whole list together so markers and continuation lines
-		// stay aligned, including nested lists.
-		if listIndent == 0 {
-			rows := f.lines[first:]
-			right := 0.0
-			for _, row := range rows {
-				right = max(right, row.indent+f.lineWidth(row))
-			}
-			offset := max(0, (f.width-quoteInset-right)/2)
-			for i := range rows {
-				rows[i].indent += offset
 			}
 		}
 		return nil
@@ -215,7 +194,7 @@ func (f *flow) block(n node, listIndent, quoteInset float64, marker string, dept
 	if err != nil {
 		return err
 	}
-	room := (f.width - listIndent - 2*quoteInset) / size
+	room := (f.width - indent) / size
 	if room < 2 {
 		return errContent
 	}
@@ -227,11 +206,7 @@ func (f *flow) block(n node, listIndent, quoteInset float64, marker string, dept
 		}
 		// Avoid a heading alone or a single orphan line at a column boundary.
 		keep := heading || len(rows) > 1 && (i == 0 || i == len(rows)-2)
-		l := line{row, size, leading, before, listIndent + quoteInset, marker, quoteInset > 0, keep}
-		if listIndent == 0 {
-			l.indent = max(quoteInset, (f.width-f.lineWidth(l))/2)
-		}
-		f.lines = append(f.lines, l)
+		f.lines = append(f.lines, line{row, size, leading, before, indent, marker, quote, keep})
 	}
 	return nil
 }
@@ -314,14 +289,14 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		if i == 0 && n.Type == "heading" && n.Attrs.Level == 1 {
 			target = &title
 		}
-		if err := target.block(n, 0, 0, "", 0); err != nil {
+		if err := target.block(n, 0, false, "", 0); err != nil {
 			return nil, err
 		}
 	}
 	pages := []sheet{{}}
 	top := float64(margin)
 	for len(title.lines) > 0 {
-		count := fit(title.lines, pageHeight-margin-top)
+		count := fit(title.lines, pageHeight-bottomMargin-top)
 		if count == 0 {
 			pages = append(pages, sheet{})
 			top = margin
@@ -334,7 +309,7 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		title.lines = title.lines[count:]
 	}
 	for lines := body.lines; len(lines) > 0; {
-		available := pageHeight - margin - top
+		available := pageHeight - bottomMargin - top
 		last := len(pages) - 1
 		first := fit(lines, available)
 		end := first

@@ -87,77 +87,56 @@ export function initAppearance(refocus: () => void) {
   apply()
 }
 
-let openButton: HTMLButtonElement | undefined
+const toggle = byId<HTMLButtonElement>('menu-button')
+const panel = byId('menu')
+
 export function closeMenu() {
-  if (!openButton) return false
-  openButton.setAttribute('aria-expanded', 'false')
-  byId(openButton.dataset.menu!).hidden = true
-  openButton = undefined
-  return true
+  if (panel.hidden) return
+  panel.hidden = true
+  toggle.setAttribute('aria-expanded', 'false')
 }
-export function menus(refocus: () => void) {
-  for (const btn of buttons('[data-menu]')) {
-    const id = btn.dataset.menu!
-    btn.setAttribute('aria-controls', id)
-    btn.onclick = (event) => {
-      showControls()
-      const wasOpen = btn === openButton
+
+export function setupMenu(refocus: () => void) {
+  // Leave the document selection intact for pointer-driven formatting.
+  const controls = byId('controls')
+  controls.addEventListener('mousedown', (event) => {
+    if ((event.target as Element).closest('button')) event.preventDefault()
+  })
+  toggle.onclick = (event) => {
+    if (!panel.hidden) {
       closeMenu()
-      if (wasOpen) {
-        refocus()
-        return
-      }
-      openButton = btn
-      btn.setAttribute('aria-expanded', 'true')
-      const menu = byId(id)
-      menu.hidden = false
-      const box = btn.getBoundingClientRect()
-      const left = id === 'files' ? box.left : box.right - menu.offsetWidth
-      menu.style.left = Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, left)) + 'px'
-      if (!event.detail) menu.querySelector('button')?.focus()
+      refocus()
+      return
     }
+    toggle.setAttribute('aria-expanded', 'true')
+    panel.hidden = false
+    panel.scrollTop = 0
+    if (!event.detail) panel.querySelector('button')?.focus({ preventScroll: true })
   }
   document.addEventListener('pointerdown', (event) => {
-    if (!(event.target as Element).closest('[data-menu],.popover')) closeMenu()
+    if (!controls.contains(event.target as Node)) closeMenu()
   })
-  window.addEventListener('resize', closeMenu)
   document.addEventListener(
     'keydown',
-    (e) => {
-      if (!openButton) return
-      const menu = byId(openButton.dataset.menu!)
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopImmediatePropagation()
+    (event) => {
+      if (panel.hidden || event.isComposing) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
         closeMenu()
         refocus()
-      } else if (['ArrowDown', 'ArrowUp', 'Tab'].includes(e.key)) {
-        e.preventDefault()
-        const items = Array.from(
-          menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled):not([hidden])'),
-        )
+      } else if (['ArrowDown', 'ArrowUp', 'Tab'].includes(event.key)) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        const items = Array.from(buttons('#menu button:enabled')).filter((b) => b.offsetHeight)
         const current = items.indexOf(document.activeElement as HTMLButtonElement)
-        const dir = e.key === 'ArrowUp' || e.shiftKey ? -1 : 1
-        items[((current < 0 && dir < 0 ? 0 : current) + dir + items.length) % items.length].focus()
+        const dir = event.key === 'ArrowUp' || event.shiftKey ? -1 : 1
+        const index = current < 0 && dir < 0 ? 0 : current
+        items[(index + dir + items.length) % items.length].focus()
       }
     },
     true,
   )
-}
-
-// The controls float above the canvas. Revealing them never reflows a line.
-let hideTimer = 0
-export function hideControls() {
-  clearTimeout(hideTimer)
-  hideTimer = 0
-  if (openButton || byId('bar').matches(':focus-within') || byId('save').dataset.state === 'error')
-    return
-  document.body.classList.add('writing')
-}
-export function showControls() {
-  clearTimeout(hideTimer)
-  hideTimer = 0
-  document.body.classList.remove('writing')
 }
 
 export function dismissIntro() {
@@ -192,31 +171,9 @@ export function setupWindow() {
     byId('caption').hidden = false
     const maximised = async () => {
       const full = await runtime!.WindowIsMaximised()
-      const label = full ? 'Restore' : 'Maximize'
-      byId('max').title = label
-      byId('max').setAttribute('aria-label', label)
-      byId('max').classList.toggle('full', full)
+      byId('max').textContent = full ? 'Restore' : 'Maximize'
     }
     window.addEventListener('resize', maximised)
     void maximised()
   }
-  byId('bar').addEventListener('focusin', showControls)
-  const reveal = (e: PointerEvent) => {
-    if (e.clientY <= byId('bar').offsetHeight && !e.buttons) {
-      showControls()
-    } else if (!hideTimer && !document.body.classList.contains('writing') && !openButton) {
-      hideTimer = window.setTimeout(() => {
-        hideTimer = 0
-        if (document.querySelector('.tiptap')?.textContent) hideControls()
-      }, 1450)
-    }
-  }
-  document.addEventListener('pointermove', reveal, { passive: true })
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (e.clientY <= byId('bar').offsetHeight) showControls()
-    },
-    { passive: true },
-  )
 }

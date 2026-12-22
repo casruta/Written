@@ -1,4 +1,4 @@
-WRITTEN 1.2.2
+WRITTEN 1.2.4
 A quiet writing app for Windows
 
 OPEN
@@ -25,28 +25,31 @@ formatting. It keeps your punctuation, spacing and blank lines. Pasting
 uses plain text. A system keyboard or other typing utility may have
 its own settings.
 
-The controls disappear while you type. Move to the top edge or press
-F10 to reveal them. Open the file menu with the W or Alt + F. The
-paragraph menu offers headings, lists and quotes. Press Esc to
-return to your writing.
+Click Menu on the left or press F10 or Alt + F. The menu shows
+your word count, save status, file options, formatting, layout and
+window controls. Scroll inside the menu on a short screen. Press
+Esc or click back in the document to return to writing.
 
-Open the half-filled circle for Type and theme. Choose a template
-for the whole document. Your words and punctuation stay the same.
+Drag the blank area at the top to move the window. Choose Minimize,
+Maximize, Restore or Close Written from the bottom of the menu.
+
+Choose a template for the whole document. Your words and punctuation
+stay the same.
 
 Mono     Fira Code for headings and text. Useful for aligned numbers.
 Essay    IBM Plex Sans headings with IBM Plex Serif text.
 Brief    IBM Plex Serif headings with IBM Plex Sans text.
 
-Text is centered between narrow margins. The two icons next to the
-theme switch between one and two columns. In two columns, each line
-is centered in its column. Text flows down the left and continues
-on the right. Format the first line as Title to span both columns.
-Use Undo to reverse a layout change.
+The writing area sits in the middle of the window. Titles and
+paragraphs align left. Choose 1 column or 2 columns in the menu.
+Text flows down the left column and continues on the right. Format
+the first line as Title to span both columns. Use Undo to reverse
+a layout change.
 
 SAVE
 
 Word (.docx)      Ctrl + S          Save an editable Word document
-Word copy         Ctrl + Shift + S  Choose a separate Word file
+Save Word as      Ctrl + Shift + S  Choose a separate Word file
 PDF (.pdf)        Ctrl + Shift + P  Save a searchable, printable copy
 Markdown (.md)    Ctrl + Shift + M  Save the text in reading order
 
@@ -55,11 +58,12 @@ name. Saving River.docx on the Desktop creates Desktop\River\River.docx.
 If River already exists, choose that folder or use another name.
 Written leaves existing documents where they are.
 
-Word and PDF use US Letter pages with half-inch margins. They keep
-the centered text, template and columns. Saving an older Written
-document applies the centered layout. Use Word copy to keep your
-original file unchanged. PDFs embed the fonts. If a character
-needs system fonts, Written offers Microsoft Print to PDF instead.
+Word, PDF and print use US Letter pages with 1.5-inch margins at
+the top and sides and a half-inch bottom margin. They keep the
+left alignment, template and columns. Saving an older Written
+document applies this layout. Use Save Word as to keep the original
+file unchanged. PDFs embed the fonts. If a character needs system
+fonts, Written offers Microsoft Print to PDF instead.
 To see the same fonts in Microsoft Word, install the optional fonts
 in the ZIP. Written already includes them.
 
@@ -74,7 +78,7 @@ settings. Ctrl + S continues to save your editable Word document.
 
 SCREENSHOTS
 
-Press Ctrl + Shift + 4 or choose Screenshot from the W menu. Drag over
+Press Ctrl + Shift + 4 or choose Screenshot from Menu. Drag over
 part of the page and release to save a PNG. The size shown while
 dragging is the image size in pixels. Press Enter for the entire
 visible writing area or Esc to cancel. Controls and the cursor stay

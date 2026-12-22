@@ -1,10 +1,9 @@
 import { Editor, Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { Placeholder } from '@tiptap/extensions'
 import { Slice, Fragment } from '@tiptap/pm/model'
 import { closeHistory } from '@tiptap/pm/history'
 import { type Columns, type Draft, type Node, type Template, templateKey } from './model.ts'
-import { byId, buttons, hideControls, pressed } from './views.ts'
+import { byId, buttons, closeMenu, pressed } from './views.ts'
 
 // Make columns part of the document so that undo, autosave and recovery all
 // use the same value. Changing it never splits text into separate editors.
@@ -32,7 +31,6 @@ function setLayout(key: 'columns' | 'template', value: Columns | Template) {
 }
 export const setColumns = (columns: Columns) => setLayout('columns', columns)
 export const setTemplate = (value: string) => setLayout('template', templateKey(value))
-const styleNames = ['Body', 'Title', 'Heading', 'Subheading']
 const styleActions = ['paragraph', 'title', 'heading', 'subheading']
 export let editor: Editor
 let statTimer = 0
@@ -51,7 +49,10 @@ export function centreCaret() {
     const box = editor.view.coordsAtPos(editor.state.selection.from)
     const rect = byId('scroll').getBoundingClientRect()
     const y = box.top - rect.top
-    if (y > rect.height * 0.59) byId('scroll').scrollTop += y - rect.height * 0.53
+    // Continuing into the next column can move the caret a full screen up.
+    const wrapped = document.documentElement.classList.contains('long-paper')
+    if (y > rect.height * 0.59 || (wrapped && y < rect.height * 0.4))
+      byId('scroll').scrollTop += y - rect.height * 0.53
     else if (y < rect.height * 0.17) byId('scroll').scrollTop += y - rect.height * 0.28
   })
 }
@@ -131,9 +132,7 @@ function layout() {
 
 function controls() {
   const head = editor.getAttributes('heading').level ?? 0
-  const current = byId('block-name')
-  if (current.textContent !== styleNames[head]) current.textContent = styleNames[head]
-  buttons('#styles button[data-act], [data-act=bold]').forEach((b) => {
+  buttons('#styles button[data-act]').forEach((b) => {
     const cmd = b.dataset.act!
     if (cmd === 'clear') return
     if (styleActions.includes(cmd)) pressed(b, styleActions[head] === cmd)
@@ -175,18 +174,6 @@ export function mount(snapshot: Draft, changed: () => void) {
         horizontalRule: false,
         link: false,
         strike: false,
-      }),
-      Placeholder.configure({
-        showOnlyCurrent: false,
-        placeholder: ({ node, editor, pos }) => {
-          const parent = editor.state.doc
-          if (node.type.name === 'heading') return node.attrs.level === 1 ? 'Title' : 'Heading'
-          const isBody =
-            parent.firstChild?.type.name === 'heading' &&
-            pos === parent.firstChild.nodeSize &&
-            parent.childCount === 2
-          return (parent.childCount === 1 && pos === 0) || isBody ? 'Start writing…' : ''
-        },
       }),
     ],
     content: snapshot.doc,
@@ -264,7 +251,7 @@ export function mount(snapshot: Draft, changed: () => void) {
       changed()
       controls()
       if (!layout()) {
-        hideControls()
+        closeMenu()
         centreCaret()
       }
     },

@@ -95,25 +95,8 @@ func (w *writer) advance(g glyph, heading bool) float64 {
 	return measured / 1000
 }
 
-// Keep a single straight rule beside the widest line of a centered quote.
-func quoteRule(rows []line) float64 {
-	left := rows[0].indent
-	for _, row := range rows {
-		if !row.quoted {
-			break
-		}
-		start := row.indent
-		if row.marker != "" {
-			start -= markerWidth(row.marker)
-		}
-		left = min(left, start)
-	}
-	return max(2, left-12)
-}
-
 func (w *writer) draw(box region) error {
 	y := box.y
-	var rule float64
 	for i, l := range box.rows {
 		if i > 0 {
 			y += l.before
@@ -121,12 +104,9 @@ func (w *writer) draw(box region) error {
 		baseline := y + l.size
 		x := box.x + l.indent
 		if l.quoted {
-			if i == 0 || !box.rows[i-1].quoted {
-				rule = box.x + quoteRule(box.rows[i:])
-			}
 			w.pdf.SetStrokeColor(140, 140, 140)
 			w.pdf.SetLineWidth(1)
-			w.pdf.Line(rule, y, rule, y+l.step)
+			w.pdf.Line(box.x+2, y, box.x+2, y+l.step)
 		}
 		if l.marker != "" {
 			offset := markerWidth(l.marker)

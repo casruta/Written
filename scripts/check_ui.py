@@ -132,86 +132,113 @@ def render(ctx, desktop=True):
         p.locator(".tiptap").wait_for()
         p.evaluate("document.fonts.ready")
         if desktop:
-            expect(p.locator("#caption")).to_be_visible()
+            expect(p.locator("#caption")).not_to_have_attribute("hidden", "")
+            expect(p.locator("#menu-button")).to_be_visible()
     except Exception:
         print("Startup errors", errors, flush=True)
         raise
     return p, errors
 
 
-def reveal(p):
-    p.mouse.move(60, 8)
-    expect(p.locator("#bar")).to_be_visible()
-
-
-def tool(p, button, menu=None):
-    reveal(p)
-    if menu:
-        p.locator(menu).click()
+def tool(p, button):
+    p.locator("#menu-button").click()
+    expect(p.locator("#menu")).to_be_visible()
     p.locator(button).click()
+    expect(p.locator("#menu")).to_be_hidden()
 
 
 def check_margins(p):
     original = p.viewport_size
-    cases = [(390, 6), (440, 6), (441, 8), (480, 8), (1000, 11), (1440, 15.84), (1920, 17)]
+    cases = [
+        (390, 18), (440, 18), (441, 24), (480, 24), (740, 24.42),
+        (1000, 150), (1232, 266), (1239, 269.5), (1440, 370), (1920, 610),
+    ]
     for width, expected in cases:
-        p.set_viewport_size({"width": width, "height": 570})
-        left, right = p.locator(".tiptap").evaluate("""el => {
-          const page = el.closest('#page').getBoundingClientRect()
+        height = 881 if width in (1232, 1239) else 570
+        p.set_viewport_size({"width": width, "height": height})
+        left, right, top = p.locator(".tiptap").evaluate("""el => {
+          const scroll = el.closest('#scroll')
           const text = el.getBoundingClientRect()
-          return [text.left - page.left, page.right - text.right]
+          return [text.left, innerWidth - text.right, text.top + scroll.scrollTop]
         }""")
         assert max(abs(left - expected), abs(right - expected)) < 0.05, (width, left, right)
+        assert top == (110 if height == 881 else 78), (width, top)
     p.set_viewport_size(original)
 
 
-def check_centered(p):
-    # Measure actual glyph ranges, including bold runs. These fixtures use
-    # short, single-line paragraphs so their midpoints are unambiguous.
+def check_left_aligned(p):
+    # Check the rendered text, including bold runs, against its own column.
     offsets = p.locator(".tiptap > :is(h1, p)").evaluate_all("""blocks => blocks.map(el => {
         const range = document.createRange()
         range.selectNodeContents(el)
         const text = range.getBoundingClientRect()
         const column = el.getBoundingClientRect()
-        return (text.left + text.right - column.left - column.right) / 2
+        return text.left - column.left
     })""")
     assert offsets and all(abs(x) < 0.5 for x in offsets), offsets
 
 
 def check_layout(p):
-    for width in [480, 520, 620, 660, 661, 720, 805, 806, 880, 970, 971, 1024, 1120, 1440, 1920]:
-        p.set_viewport_size({"width": width, "height": 570})
-        bounds = p.evaluate("""() => Array.from(document.querySelectorAll('#bar button')).map(el=>{
-          const r=el.getBoundingClientRect();return [r.x,r.y,r.right,r.bottom,el.title]
-        }).filter(([x,y,r])=>r>x)""")
-        for i, (x, y, r, b, name) in enumerate(bounds):
-            assert x >= 0 and r <= width + 0.2, (width, name, x, r)
-            for x2, y2, r2, b2, name2 in bounds[:i]:
-                assert x >= r2 - 0.1 or x2 >= r - 0.1 or y >= b2 - 0.1 or y2 >= b - 0.1, (
-                    width,
-                    name,
-                    name2,
-                )
-    p.set_viewport_size({"width": 480, "height": 420})
-    for anchor, panel in (
-        ("#file", "#files"),
-        ("#block", "#styles"),
-        ("#appearance", "#view"),
-        ("F1", "#help"),
-    ):
-        if anchor == "F1":
-            p.keyboard.press(anchor)
-        else:
-            p.locator(anchor).click()
-        popup = p.locator(panel)
-        expect(popup).to_be_visible()
-        assert popup.evaluate("""el=>{
-          const box=el.getBoundingClientRect();
-          return box.x>=0 && box.y>=0 && box.right<=innerWidth && box.bottom<=innerHeight
-            && el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1
-        }"""), panel
+    original = p.viewport_size
+    toggle = p.locator("#menu-button")
+    menu = p.locator("#menu")
+    for width in [320, 390, 480, 520, 620, 720, 805, 861, 970, 1024, 1120, 1161, 1239, 1440, 1920]:
+        height = 420 if width <= 480 else 881 if width >= 1161 else 790
+        p.set_viewport_size({"width": width, "height": height})
+        p.mouse.move(width / 2, 4)
+        expect(p.locator("button:visible")).to_have_count(1)
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        text = p.locator(".tiptap").bounding_box()
+        button = toggle.bounding_box()
+        # Center the button between the left window edge and the first letter.
+        expected = max(10, (text["x"] - button["width"]) / 2)
+        assert abs(button["x"] - expected) < 0.05, (width, button, text)
+        toggle.click()
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        assert text == p.locator(".tiptap").bounding_box()
+        assert button == toggle.bounding_box()
+        if width >= 1120:
+            box = menu.bounding_box()
+            assert abs(box["x"] * 2 + box["width"] - text["x"]) < 0.05
+        for group in ("files", "styles", "layout", "view", "caption"):
+            expect(p.locator("#" + group)).to_be_visible()
+        assert menu.evaluate("""el => {
+          const box = el.getBoundingClientRect()
+          const buttons = [...el.querySelectorAll('button')].filter(b => b.offsetWidth)
+          return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+            && box.top >= document.querySelector('#menu-button').getBoundingClientRect().bottom
+            && el.scrollWidth <= el.clientWidth + 1
+            && buttons.every(b => b.scrollWidth <= b.clientWidth + 1)
+            && (innerWidth < 1120 || box.right < document.querySelector('.tiptap').getBoundingClientRect().left)
+        }"""), width
+        p.keyboard.press("ArrowUp")
+        expect(p.locator("[data-act=close]")).to_be_focused()
+        expect(p.locator("[data-act=close]")).to_be_in_viewport()
+        p.keyboard.press("Tab")
+        expect(p.locator("[data-act=new]")).to_be_focused()
         p.keyboard.press("Escape")
-    p.set_viewport_size({"width": 1120, "height": 790})
+        expect(menu).to_be_hidden()
+        expect(p.locator(".tiptap")).to_be_focused()
+    p.set_viewport_size({"width": 480, "height": 420})
+    tool(p, "[data-act=help]")
+    expect(p.locator("#help")).to_be_visible()
+    assert p.locator("#help").evaluate("""el => {
+      const box = el.getBoundingClientRect()
+      return box.x >= 0 && box.y >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+        && el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1
+    }""")
+    p.keyboard.press("Escape")
+    toggle.click()
+    toggle.click()
+    expect(menu).to_be_hidden()
+    toggle.click()
+    p.mouse.click(400, 300)
+    expect(menu).to_be_hidden()
+    p.set_viewport_size(original)
+    tool(p, "[data-act=max]")
+    tool(p, "[data-act=min]")
+    assert p.evaluate("window.messages.includes('Wt') && window.messages.includes('Wm')")
+    expect(p.locator(".tiptap")).to_be_focused()
 
 
 def choose(p, name, data):
@@ -232,8 +259,8 @@ def desktop_test(b):
             "[data-face], #focus, #exitFocus, [data-act=italic], [data-act=underline], [data-act=txt]"
         )
     ).to_have_count(0)
-    box = loc(".tiptap").bounding_box()
-    assert box["x"] <= 13 and box["width"] > 1080 and box["y"] < 60, box
+    expect(loc(".tiptap")).to_have_css("text-align", "left")
+    expect(loc(".tiptap [data-placeholder]")).to_have_count(0)
     expect(loc("body")).to_have_css("background-color", "rgb(22, 22, 22)")
     expect(loc(".tiptap")).to_have_css("color", "rgb(241, 241, 241)")
     expect(loc(".tiptap")).to_have_css("font-size", "16px")
@@ -248,12 +275,14 @@ def desktop_test(b):
     )
     assert p.evaluate("window.commands.includes('Ready')")
     print("Production Wails bindings loaded, no overlap across 15 window sizes.", flush=True)
+    loc("#menu-button").click()
     p.keyboard.press("Control+Alt+1")
     p.keyboard.insert_text("The first ferry")
+    expect(loc("#menu")).to_be_hidden()
     p.keyboard.press("Enter")
     p.keyboard.insert_text("A quiet crossing")
     p.keyboard.press("Shift+Home")
-    expect(loc("#bar")).to_be_hidden()
+    expect(loc("#menu")).to_be_hidden()
     tool(p, "[data-act=bold]")
     expect(loc(".tiptap strong")).to_have_text("A quiet crossing")
     expect(loc("#count")).to_have_text("3 words selected")
@@ -268,13 +297,13 @@ def desktop_test(b):
     p.keyboard.press("End")
     expect(loc("#status")).to_have_text("Draft saved")
     original = loc(".tiptap").inner_text()
-    check_centered(p)
+    check_left_aligned(p)
     p.keyboard.press("Control+Shift+2")
     expect(loc("html")).to_have_attribute("data-columns", "2")
     expect(loc(".tiptap")).to_have_css("column-count", "2")
     expect(loc(".tiptap h1")).to_have_css("column-span", "all")
     check_margins(p)
-    check_centered(p)
+    check_left_aligned(p)
     p.keyboard.press("Control+z")
     expect(loc("html")).to_have_attribute("data-columns", "1")
     assert loc(".tiptap").inner_text() == original
@@ -301,11 +330,11 @@ def desktop_test(b):
             ET.fromstring(package.read(path))
         assert b'w:ascii="Fira Code"' in package.read("word/styles.xml")
         xml = package.read("word/document.xml").decode()
-        assert b'<w:jc w:val="center"/>' in package.read("word/styles.xml")
+        assert b'<w:jc w:val="left"/>' in package.read("word/styles.xml")
         for value in [
             'w:val="Title"',
             "<w:b/>",
-            'w:top="720"',
+            'w:top="2160" w:right="2160" w:bottom="720" w:left="2160"',
             "Montréal &amp; São Paulo",
             '<w:cols w:num="2"',
             '<w:type w:val="continuous"',
@@ -316,31 +345,36 @@ def desktop_test(b):
     expect(loc("#status")).to_have_text("New document")
     p.keyboard.press("Control+z")
     assert not loc(".tiptap").inner_text().strip()
-    # Documents from before centered alignment must still open in place.
-    legacy = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(legacy, "w") as dst:
-        for path in src.namelist():
-            data = src.read(path)
-            if path == "word/styles.xml":
-                data = data.replace(b'<w:jc w:val="center"/>', b"").replace(
-                    b'w:left="240" w:right="240"', b'w:left="360" w:right="120"'
-                )
-            dst.writestr(path, data)
-    choose(p, "Before.docx", legacy.getvalue())
-    expect(loc("#filename")).to_have_text("Before")
-    expect(loc("#status")).to_have_text("Saved")
-    assert loc(".tiptap").inner_text() == original
-    check_centered(p)
+    # Both older half-inch formats should open in place with the new view.
+    for name, alignment in [("Legacy", b""), ("Centered", b'<w:jc w:val="center"/>')]:
+        previous = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(previous, "w") as dst:
+            for path in src.namelist():
+                data = src.read(path)
+                if path == "word/document.xml":
+                    data = data.replace(b'="2160"', b'="720"')
+                if path == "word/styles.xml":
+                    data = data.replace(b'<w:jc w:val="left"/>', alignment)
+                    if alignment:
+                        data = data.replace(
+                            b'w:left="360" w:right="120"', b'w:left="240" w:right="240"'
+                        )
+                dst.writestr(path, data)
+        choose(p, name + ".docx", previous.getvalue())
+        expect(loc("#filename")).to_have_text(name)
+        expect(loc("#status")).to_have_text("Saved")
+        assert loc(".tiptap").inner_text() == original
+        check_left_aligned(p)
     choose(p, "The first ferry.docx", word)
     expect(loc("#filename")).to_have_text("The first ferry")
     expect(loc("#status")).to_have_text("Saved")
     assert loc(".tiptap").inner_text() == original
     expect(loc("html")).to_have_attribute("data-columns", "2")
-    tool(p, "[data-act=md]", "#file")
+    tool(p, "[data-act=md]")
     expect(loc("#toast")).to_contain_text("Saved The first ferry.md")
     md = p.evaluate("window.disk['The first ferry.md']")
     assert "# The first ferry" in md and "**A quiet crossing**" in md and "<u>" not in md, md
-    tool(p, "[data-act=pdf]", "#file")
+    tool(p, "[data-act=pdf]")
     expect(loc("#toast")).to_contain_text(".pdf")
     doc = p.evaluate("JSON.parse(window.disk['The first ferry.pdf'])")
     assert (
@@ -358,7 +392,7 @@ def desktop_test(b):
     print("Word readback, PDF request, font fallback and Markdown passed.", flush=True)
     p.keyboard.press("Control+End")
     p.keyboard.insert_text(" in the morning")
-    expect(loc("#edited")).not_to_have_attribute("hidden", "")
+    expect(loc("#filename")).to_have_attribute("data-dirty", "")
     p.keyboard.press("Control+n")
     loc("#cancel").click()
     expect(loc(".tiptap")).to_contain_text("in the morning")
@@ -383,15 +417,15 @@ def desktop_test(b):
     expect(loc(".tiptap")).to_contain_text("light ⚓")
     expect(loc("#filename")).to_have_text("Untitled")
     p.keyboard.press("Control+End")
-    tool(p, "[data-act=heading]", "#block")
+    tool(p, "[data-act=heading]")
     expect(loc(".tiptap h2")).to_have_text("light ⚓")
-    tool(p, "[data-act=paragraph]", "#block")
-    tool(p, "[data-act=bulletList]", "#block")
+    tool(p, "[data-act=paragraph]")
+    tool(p, "[data-act=bulletList]")
     expect(loc(".tiptap ul")).to_have_count(1)
-    tool(p, "[data-act=orderedList]", "#block")
+    tool(p, "[data-act=orderedList]")
     expect(loc(".tiptap ol")).to_have_count(1)
-    tool(p, "[data-act=orderedList]", "#block")
-    tool(p, "[data-act=blockquote]", "#block")
+    tool(p, "[data-act=orderedList]")
+    tool(p, "[data-act=blockquote]")
     expect(loc(".tiptap blockquote")).to_have_count(1)
     expect(loc(".tiptap blockquote")).to_have_css("font-style", "normal")
     p.keyboard.press("Control+z")
@@ -399,10 +433,10 @@ def desktop_test(b):
     p.keyboard.press("Control+y")
     expect(loc(".tiptap blockquote")).to_have_count(1)
     print("Text import, headings, list conversion, quotation, undo and redo passed.", flush=True)
-    tool(p, "[data-theme=light]", "#appearance")
+    tool(p, "[data-theme=light]")
     expect(loc("body")).to_have_css("background-color", "rgb(255, 255, 255)")
     expect(loc(".tiptap")).to_have_css("color", "rgb(0, 0, 0)")
-    tool(p, "[data-theme=auto]", "#appearance")
+    tool(p, "[data-theme=auto]")
     p.emulate_media(color_scheme="light")
     expect(loc("#status")).to_have_text("Draft saved")
     p.reload()
@@ -410,17 +444,19 @@ def desktop_test(b):
     expect(loc("[data-theme=auto]")).to_have_attribute("aria-pressed", "true")
     p.emulate_media(color_scheme="dark")
     expect(loc("html")).to_have_attribute("data-mode", "dark")
-    tool(p, "[data-theme=dark]", "#appearance")
+    tool(p, "[data-theme=dark]")
     p.keyboard.press("Control+=")
     expect(loc(".tiptap")).to_have_css("font-size", "17.6px")
     p.keyboard.press("Control+0")
     expect(loc(".tiptap")).to_have_css("font-size", "16px")
     p.keyboard.press("Escape")
-    expect(loc("#bar")).to_be_hidden()
+    expect(loc("#menu")).to_be_hidden()
     p.keyboard.press("F10")
-    expect(loc("#bar")).to_be_visible()
-    p.keyboard.press("Escape")
-    expect(loc("#bar")).to_be_hidden()
+    expect(loc("#menu")).to_be_visible()
+    expect(loc("[data-act=new]")).to_be_focused()
+    p.keyboard.press("F10")
+    expect(loc("#menu")).to_be_hidden()
+    expect(loc(".tiptap")).to_be_focused()
     p.keyboard.press("Alt+f")
     expect(loc("#files")).to_be_visible()
     p.keyboard.press("Escape")
@@ -432,12 +468,13 @@ def desktop_test(b):
     p.evaluate("window.storageError=true")
     p.keyboard.insert_text("X")
     expect(loc("#save")).to_have_attribute("data-state", "error")
+    expect(loc("#toast")).to_contain_text("Draft not saved")
     p.evaluate("window.wails.EventsNotify(JSON.stringify({name:'written:close',data:[]}))")
     expect(loc("#confirm")).to_be_visible()
     loc("#cancel").click()
     assert not p.evaluate('window.commands.includes("Finish")')
     p.evaluate("window.storageError=false")
-    loc("[data-act=close]").click()
+    tool(p, "[data-act=close]")
     p.wait_for_timeout(170)
     assert p.evaluate('window.commands.includes("Finish")')
     assert "X" in p.evaluate("localStorage.getItem('testdraft')")
@@ -475,7 +512,13 @@ def long_document_test(b):
           [...document.querySelectorAll('.tiptap p')].some(e=>e.getBoundingClientRect().left>innerWidth/2)]
     }""")
     assert cols[3] <= cols[2] and cols[-1], cols
+    check_margins(p)
     p.set_viewport_size({"width": 490, "height": 500})
+    assert p.evaluate("""() => {
+        const scroll = document.querySelector('#scroll')
+        const button = document.querySelector('#menu-button')
+        return scroll.scrollTop > 0 && button.getBoundingClientRect().bottom <= scroll.getBoundingClientRect().top
+    }""")
     for key in (
         "Control+=",
         "Control+=",
@@ -598,6 +641,8 @@ def verbatim_export_test(b):
     assert l(".tiptap p").evaluate("el=>el.innerText") == first + "\n" + second
     # A pasted form feed is legal in plain text and invalid in XML 1.0.
     p.keyboard.press("Control+End")
+    # Let Chromium deliver selectionchange before dispatching a synthetic paste.
+    p.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     extra = "a\x0cb"
     l(".tiptap").evaluate(
         """(el,raw)=>{
@@ -663,10 +708,9 @@ def screenshot_test(b):
             const g=canvas.getContext('2d')
             g.drawImage(img,0,0)
             const pixels=g.getImageData(0,0,img.width,Math.min(img.height,450)).data
-            // The first 40 CSS pixels are normally occupied by the controls.
-            // No toolbar, screenshot size label or selection edge may remain.
-            for(let i=0;i<img.width*80*4;i+=4) {
-                if(pixels[0]!==pixels[i]) throw Error("Unexpected controls in PNG")
+            // Both the top margin and the entire button area must be blank.
+            for(let y=0;y<450;y++) for(let x=0;x<(y<80?img.width:200);x++) {
+                if(pixels[0]!==pixels[(y*img.width+x)*4]) throw Error("Unexpected controls in PNG")
             }
             let different=0
             for(let i=0;i<pixels.length;i+=4) if(pixels[0]!==pixels[i])different++
@@ -675,8 +719,9 @@ def screenshot_test(b):
         assert size == [width, height] and colors > 100, (size, colors)
         assert l(".tiptap").inner_text() == text
 
-    tool(p, "[data-act=capture]", "#file")
+    tool(p, "[data-act=capture]")
     expect(l("#grab")).to_be_visible()
+    expect(l("#menu-button")).to_be_hidden()
     p.mouse.click(200, 200)
     expect(l("#grab")).to_be_visible()
     p.mouse.move(0, 0)
@@ -701,12 +746,12 @@ def screenshot_test(b):
         ("brief", "IBM Plex Serif", "IBM Plex Sans"),
         ("mono", "Fira Code", "Fira Code"),
     ):
-        tool(p, "button[data-template=" + preset + "]", "#appearance")
+        tool(p, "button[data-template=" + preset + "]")
         expect(l("html")).to_have_attribute("data-template", preset)
         p.evaluate("document.fonts.ready")
         assert heading in l(".tiptap h1").evaluate("e=>getComputedStyle(e).fontFamily")
         assert body in l(".tiptap p").evaluate("e=>getComputedStyle(e).fontFamily")
-        check_centered(p)
+        check_left_aligned(p)
         if preset == "essay":
             k("Control+z")
             expect(l("html")).to_have_attribute("data-template", "mono")
@@ -802,7 +847,10 @@ def previous_test(b):
 def portable_test(b):
     ctx = b.new_context(accept_downloads=True)
     p, errors = render(ctx, False)
+    p.locator("#menu-button").click()
+    expect(p.locator("#caption")).to_be_hidden()
     p.keyboard.insert_text("A portable page")
+    expect(p.locator("#menu")).to_be_hidden()
     p.keyboard.press("Enter")
     p.keyboard.insert_text("Outside the window")
     with p.expect_download() as download:
@@ -824,7 +872,10 @@ def portable_test(b):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=BROWSER, headless=True)
+        # Keep native scrollbars enabled to exercise the margins on long pages.
+        browser = pw.chromium.launch(
+            executable_path=BROWSER, headless=True, ignore_default_args=["--hide-scrollbars"]
+        )
         desktop_test(browser)
         long_document_test(browser)
         literal_test(browser)

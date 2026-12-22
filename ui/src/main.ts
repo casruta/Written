@@ -1,4 +1,3 @@
-import { icons } from './icons.ts'
 import { captureDocument, cancelCapture } from './capture.ts'
 import { toBase64, fromBase64, native, host, runtime } from './host.ts'
 import {
@@ -18,14 +17,12 @@ import {
   ask,
   closeMenu,
   dismissIntro,
-  hideControls,
   initAppearance,
-  menus,
+  setupMenu,
   message,
   setupWindow,
   zoom,
   toast,
-  showControls,
 } from './views.ts'
 
 let name = ''
@@ -48,7 +45,8 @@ function label() {
   const filename = name.replace(/\.docx$/i, '') || 'Untitled'
   byId('filename').textContent = filename
   byId('wordCopy').hidden = !name || !native
-  byId('edited').hidden = !dirty || !name
+  byId('filename').title = filename
+  byId('filename').toggleAttribute('data-dirty', dirty && Boolean(name))
   const title = (dirty ? '• ' : '') + filename + ' — Written'
   if (document.title !== title) {
     document.title = title
@@ -58,7 +56,7 @@ function label() {
 function setStatus(text: string, state = 'ok') {
   status.textContent = text
   byId('save').dataset.state = state
-  if (state === 'error') showControls()
+  if (state === 'error') toast(text, 7000)
 }
 function readyStatus() {
   byId('save').title =
@@ -184,7 +182,6 @@ async function replace(action: 'open' | 'launch' | 'new') {
   name = nextName
   dirty = next.dirty
   mount(next, changed)
-  if (action === 'new') showControls()
   label()
   readyStatus()
   if (notice) toast(notice, 6800)
@@ -215,15 +212,15 @@ async function fileAction(action: string) {
     return
   }
   if (!initialized) return
+  closeMenu()
   busy = true
   // Native file pickers block the window. Also prevent edits during async work.
   byId('scroll').inert = true
-  byId('bar').inert = true
+  byId('controls').inert = true
   try {
     if (action === 'new' || action === 'open' || action === 'launch') await replace(action)
     else if (action === 'save' || action === 'saveAs') await save(action === 'saveAs')
     else if (action === 'capture') {
-      hideControls()
       const png = await captureDocument()
       if (!png || pendingClose) return
       let filename = await host.Capture(png)
@@ -267,7 +264,7 @@ async function fileAction(action: string) {
     await ask('Couldn’t finish that action', message(err))
   } finally {
     busy = false
-    byId('scroll').inert = byId('bar').inert = false
+    byId('scroll').inert = byId('controls').inert = false
     if (persisted !== revision) void remember().catch(() => {})
     refocus()
     if (pendingClose && action !== 'close') {
@@ -291,12 +288,15 @@ function activate(action: string) {
       refocus()
       break
     case 'min':
+      refocus()
       runtime?.WindowMinimise()
       break
     case 'max':
+      refocus()
       runtime?.WindowToggleMaximise()
       break
     case 'print':
+      refocus()
       window.print()
       break
     case 'help':
@@ -324,13 +324,11 @@ function shortcut(e: KeyboardEvent) {
   let command = ''
   if (key === 'escape') {
     refocus()
-    hideControls()
     return
   }
-  if (key === 'f10' && !e.shiftKey) {
+  if ((key === 'f10' && !e.shiftKey) || (e.altKey && !mod && key === 'f')) {
     e.preventDefault()
-    showControls()
-    byId('file').focus()
+    byId('menu-button').click()
     return
   }
   if (mod && !e.altKey && ['i', 'u'].includes(key)) {
@@ -344,12 +342,6 @@ function shortcut(e: KeyboardEvent) {
     if (e.code === 'Digit4' || key === '4') command = 'capture'
   }
   if (key === 'f1') command = 'help'
-  if (e.altKey && !mod && key === 'f') {
-    e.preventDefault()
-    showControls()
-    byId('file').click()
-    return
-  }
   if (mod && !e.altKey && !command) {
     if (key === 's') command = e.shiftKey ? 'saveAs' : 'save'
     if (key === 'z') command = e.shiftKey ? 'redo' : 'undo'
@@ -379,10 +371,9 @@ function shortcut(e: KeyboardEvent) {
   }
 }
 async function init() {
-  icons()
   initAppearance(refocus)
   setupWindow()
-  menus(refocus)
+  setupMenu(refocus)
   buttons('button[data-template]').forEach((button) => {
     button.onclick = () => {
       if (!initialized || busy) return
@@ -412,7 +403,6 @@ async function init() {
     if (start.warning) toast(start.warning, 7800)
     dirty = current.dirty
     mount(current, changed)
-    if (editor.getText().trim()) hideControls()
     if (start.hasLaunch) window.setTimeout(() => void fileAction('launch'), 150)
   } catch {
     name = ''
@@ -426,7 +416,6 @@ async function init() {
   readyStatus()
   document.addEventListener('keydown', shortcut, true)
   buttons('[data-act]').forEach((b) => {
-    b.addEventListener('mousedown', (event) => event.preventDefault())
     b.addEventListener('click', () => activate(b.dataset.act!))
   })
   byId('closeHelp').onclick = () => help.close()
