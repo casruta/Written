@@ -1,0 +1,154 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { unzipSync, strFromU8 } from 'fflate'
+import { fromPlainText, fresh, serialize, suggestedTitle, migrateDraft } from '../src/model.ts'
+import { parts, encodeWord, wordLimits } from '../src/word.ts'
+import { decodeText, decodeWord } from '../src/read.ts'
+
+const text = (text, ...marks) => ({ type: 'text', text, marks: marks.map((type) => ({ type })) })
+const paragraph = (...content) => ({ type: 'paragraph', content })
+const item = (...content) => ({ type: 'listItem', content })
+const doc = (...content) => ({ type: 'doc', content })
+const example = doc(
+  { type: 'heading', attrs: { level: 1 }, content: [text('Down by the sea')] },
+  paragraph(
+    text('Café <3 & '),
+    text('spring', 'bold'),
+    text(' air'),
+    { type: 'hardBreak' },
+    text('Après'),
+  ),
+  { type: 'blockquote', content: [paragraph(text('Every year.'))] },
+  { type: 'bulletList', content: [item(paragraph(text('One'))), item(paragraph(text('Two')))] },
+  { type: 'orderedList', attrs: { start: 4 }, content: [item(paragraph(text('The fourth')))] },
+)
+
+test('clean new documents have independent undo inputs', () => {
+  const a = fresh(),
+    b = fresh()
+  a.doc.content.length = 0
+  assert.deepEqual(b.doc.content, [{ type: 'paragraph' }])
+  assert.equal(b.dirty, false)
+})
+test('plain text preserves international text, line breaks, paragraphs and ordering', () => {
+  const expected =
+    'Down by the sea\nCafé <3 & spring air\nAprès\nEvery year.\n• One\n• Two\n4. The fourth'
+  assert.equal(serialize(example), expected)
+  assert.equal(serialize(fromPlainText('﻿One\r\n\r\n二\nThree')), 'One\n\n二\nThree')
+})
+test('Markdown preserves raw punctuation and only adds explicit formatting', () => {
+  const md = serialize(example, true)
+  assert.ok(md.includes('# Down by the sea'))
+  assert.ok(md.includes('Café <3 & **spring** air\nAprès'))
+  assert.ok(md.includes('> Every year.'))
+  assert.ok(md.includes('- One\n- Two'))
+  assert.ok(md.endsWith('4. The fourth'))
+  const literal = '  {{ example }} <span> & ... -- !?! *x*  \n\n# title\n- task\n1. raw\n> x\n'
+  assert.equal(serialize(fromPlainText(literal), true), literal)
+  const lineBreak = doc(paragraph(text('... '), { type: 'hardBreak' }, text('i -- e\u0301')))
+  assert.equal(serialize(lineBreak, true), '... \ni -- e\u0301')
+})
+test('Word preserves Unicode and signals unrepresentable characters before saving', () => {
+  const raw = 'i  am 😄 ... e\u0301 / “字” --\r?!'
+  const word = parts(doc(paragraph(text(raw))))
+  assert.ok(word['word/document.xml'].includes(raw.replace('\r', '&#13;')))
+  assert.ok(word['word/styles.xml'].includes('<w:noProof/>'))
+  for (const ch of ['\u0001', '\u000c', '\uffff', '\ufffe']) {
+    const input = doc(paragraph(text('first' + ch + 'last')))
+    assert.throws(() => encodeWord(input), /Word can’t store.*Markdown/)
+    assert.equal(serialize(input, true), 'first' + ch + 'last')
+  }
+})
+test('Word package has ordinary styles and no hidden text, external resources or macros', () => {
+  const bytes = encodeWord(example)
+  const files = unzipSync(bytes)
+  const canonical = parts(example)
+  assert.deepEqual(Object.keys(files).sort(), Object.keys(canonical).sort())
+  for (const [key, bytes] of Object.entries(files)) {
+    assert.equal(strFromU8(bytes), canonical[key])
+    assert.ok(!canonical[key].includes('TargetMode="External"'))
+    if (key !== 'word/document.xml') assert.ok(!canonical[key].includes('Down by the sea'))
+  }
+  assert.match(parts(example)['word/styles.xml'], /w:ascii="Fira Code"/)
+  assert.doesNotMatch(canonical['word/styles.xml'], /Georgia|Calibri|<w:i\/|<w:u /)
+  assert.match(canonical['word/document.xml'], /<w:cols w:num="1"/)
+  assert.match(
+    canonical['word/document.xml'],
+    /<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/,
+  )
+  assert.match(canonical['word/document.xml'], /Café &lt;3 &amp;/)
+  assert.match(canonical['word/numbering.xml'], /w:start w:val="4"/)
+})
+test('templates affect only Word styles and leave every typed character intact', () => {
+  const plain = serialize(example)
+  const markdown = serialize(example, true)
+  const mono = parts(example)
+  for (const [template, heading, body] of [
+    ['mono', 'Fira Code', 'Fira Code'],
+    ['essay', 'IBM Plex Sans', 'IBM Plex Serif'],
+    ['brief', 'IBM Plex Serif', 'IBM Plex Sans'],
+    ['unrecognized', 'Fira Code', 'Fira Code'],
+  ]) {
+    const sample = { ...example, attrs: { template } }
+    const pkg = parts(sample)
+    assert.equal(serialize(sample), plain)
+    assert.equal(serialize(sample, true), markdown)
+    for (const file of Object.keys(mono)) {
+      if (file !== 'word/styles.xml') assert.equal(pkg[file], mono[file])
+    }
+    const styles = pkg['word/styles.xml']
+    const fonts = [...styles.matchAll(/w:ascii="([^"]+)"/g)].map(([, face]) => face)
+    if (heading === body) assert.equal(styles, mono['word/styles.xml'])
+    else assert.deepEqual(fonts, [body, heading, heading, heading])
+  }
+})
+test('nested list indentation survives Word and Markdown export', () => {
+  const inner = { type: 'orderedList', content: [item(paragraph(text('Two')))] }
+  const nested = doc({ type: 'bulletList', content: [item(paragraph(text('One')), inner)] })
+  assert.match(parts(nested)['word/document.xml'], /w:ilvl w:val="1"/)
+  assert.match(serialize(nested, true), /  1\. Two/)
+})
+test('unsupported blocks are never silently dropped', () => {
+  assert.throws(() => encodeWord(doc({ type: 'unknown' })), /unsupported/)
+  assert.throws(() => encodeWord(doc(paragraph(text('note', 'unknown')))), /unsupported/)
+})
+test('Word export cannot silently exceed the reader’s paragraph limit', () => {
+  const long = { type: 'doc', content: Array(wordLimits.paragraphs + 1).fill(paragraph()) }
+  assert.throws(() => encodeWord(long), /too large to reopen/)
+})
+test('unreadable files, overlarge archives, and invalid encodings fail clearly', () => {
+  assert.throws(() => decodeWord(new Uint8Array([12, 34])), /readable/)
+  assert.throws(() => decodeWord(new Uint8Array(24 * 1024 * 1024 + 1)), /large/)
+  assert.equal(decodeText(new Uint8Array([255, 254, 65, 0])), 'A')
+  assert.throws(() => decodeText(new Uint8Array([0, 253, 0])), /UTF-8/)
+})
+test('suggestions use the first text and a safe fallback', () => {
+  assert.equal(suggestedTitle(fresh().doc), 'Untitled')
+  assert.equal(suggestedTitle(example), 'Down by the sea')
+  assert.equal(suggestedTitle(fromPlainText('How: why?')), 'How why')
+})
+
+test('two-column Word files span only the leading title, then flow continuously', () => {
+  const paper = { ...example, attrs: { columns: 2 } }
+  const body = parts(paper)['word/document.xml']
+  assert.deepEqual(
+    [...body.matchAll(/<w:cols w:num="(\d+)"/g)].map((m) => m[1]),
+    ['1', '2', '2'],
+  )
+  assert.ok(body.includes('<w:type w:val="continuous"/>'))
+  assert.equal(serialize(paper, true), serialize(example, true))
+  const noTitle = { ...fromPlainText('First paragraph'), attrs: { columns: 2 } }
+  const simple = parts(noTitle)['word/document.xml']
+  assert.match(simple, /<w:cols w:num="2"/)
+  assert.doesNotMatch(simple, /<w:cols w:num="1"/)
+})
+test('earlier drafts preserve words, bold and cursor positions without obsolete marks', () => {
+  const old = doc(paragraph(text('First', 'italic', 'bold'), text(' second.', 'underline')))
+  const plain = serialize(old)
+  assert.ok(migrateDraft(old))
+  assert.equal(serialize(old), plain)
+  assert.equal(serialize(old, true), '**First** second.')
+  assert.equal(old.attrs.columns, 1)
+  assert.equal(migrateDraft(old), false)
+  assert.doesNotMatch(parts(old)['word/document.xml'], /<w:i\/|<w:u /)
+})

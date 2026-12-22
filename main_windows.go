@@ -1,0 +1,114 @@
+//go:build windows
+
+package main
+
+import (
+	"context"
+	"embed"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	win "github.com/wailsapp/wails/v2/pkg/options/windows"
+	rt "github.com/wailsapp/wails/v2/pkg/runtime"
+	"golang.org/x/sys/windows"
+
+	"written.local/written/internal/files"
+)
+
+//go:embed all:ui/public
+var assets embed.FS
+
+type Desktop struct {
+	ctx                     context.Context
+	saveDialog              func(context.Context, rt.SaveDialogOptions) (string, error)
+	mu                      sync.Mutex
+	recovery                files.Recovery
+	legacyPath              string
+	active, pending, source *files.Target
+	launch                  string
+	ready, closing          atomic.Bool
+}
+
+func reportError(err error) {
+	title, _ := windows.UTF16PtrFromString("Written")
+	msg, _ := windows.UTF16PtrFromString("Written couldn’t start. Make sure Microsoft Edge WebView2 is installed.\n\n" + err.Error())
+	windows.MessageBox(0, msg, title, windows.MB_ICONERROR)
+}
+
+func main() {
+	dir, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, 0)
+	if err != nil {
+		reportError(err)
+		return
+	}
+	dir = filepath.Join(dir, "Written")
+	if err = os.MkdirAll(dir, 0700); err != nil {
+		reportError(err)
+		return
+	}
+	app := &Desktop{
+		saveDialog: rt.SaveFileDialog,
+		recovery:   files.Recovery{Path: filepath.Join(dir, "Resume.dat"), Seal: files.Seal, Open: files.Open},
+		legacyPath: filepath.Join(dir, "..", "Linen", "Resume.dat"),
+	}
+	if len(os.Args) > 1 {
+		app.launch, _ = filepath.Abs(os.Args[1])
+	}
+	web, err := fs.Sub(assets, "ui/public")
+	if err != nil {
+		reportError(err)
+		return
+	}
+	err = wails.Run(&options.App{
+		Title: "Written", Width: 1120, Height: 790, MinWidth: 480, MinHeight: 420,
+		Frameless:        true,
+		WindowStartState: options.Maximised,
+		BackgroundColour: options.NewRGB(22, 22, 22),
+		AssetServer:      &assetserver.Options{Assets: web},
+		Bind:             []interface{}{app},
+		OnStartup:        func(ctx context.Context) { app.ctx = ctx },
+		OnBeforeClose: func(ctx context.Context) bool {
+			if app.closing.Load() || !app.ready.Load() {
+				return false
+			}
+			rt.EventsEmit(ctx, "written:close")
+			return true
+		},
+		EnableDefaultContextMenu: true,
+		Windows: &win.Options{
+			WebviewUserDataPath: filepath.Join(dir, "WebView"),
+			DisablePinchZoom:    true, WindowClassName: "WrittenWriterWindow",
+		},
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "eadb4b86-b0c2-4f13-932e-b8d7ed55fdfe",
+			OnSecondInstanceLaunch: func(d options.SecondInstanceData) {
+				if !app.ready.Load() {
+					return
+				}
+				rt.WindowUnminimise(app.ctx)
+				rt.WindowShow(app.ctx)
+				if len(d.Args) == 0 {
+					return
+				}
+				path := d.Args[0]
+				if !filepath.IsAbs(path) {
+					path = filepath.Join(d.WorkingDirectory, path)
+				}
+				app.mu.Lock()
+				app.launch = path
+				app.mu.Unlock()
+				rt.EventsEmit(app.ctx, "written:open")
+			},
+		},
+		DragAndDrop: &options.DragAndDrop{DisableWebViewDrop: true},
+	})
+	if err != nil {
+		reportError(err)
+	}
+}

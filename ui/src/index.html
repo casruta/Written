@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-columns="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Written</title>
+  <link rel="icon" href="written.svg">
+  <link rel="stylesheet" href="written.css">
+  <script src="written.js" defer></script>
+</head>
+<body spellcheck="false" autocorrect="off" autocapitalize="off" writingsuggestions="false" translate="no">
+  <div id="intro" aria-hidden="true">
+    <svg class="monitor" viewBox="0 0 1440 180" preserveAspectRatio="none" fill="none">
+      <defs>
+        <linearGradient id="tail">
+          <stop stop-color="white" stop-opacity="0"/>
+          <stop offset=".57" stop-color="white" stop-opacity=".22"/>
+          <stop offset=".91" stop-color="white" stop-opacity=".82"/>
+          <stop offset="1" stop-color="white"/>
+        </linearGradient>
+        <path id="wave" vector-effect="non-scaling-stroke" d="M0 95 H112 C124 95 128 84 140 84 S155 95 168 95 H207 L218 106 L230 24 L244 128 L256 95 H285 C298 95 305 73 324 73 S348 95 366 95 H480"/>
+        <mask id="sweep" maskUnits="userSpaceOnUse" x="0" y="0" width="1440" height="180">
+          <rect class="trail" x="-560" width="560" height="180" fill="url(#tail)"/>
+        </mask>
+      </defs>
+      <g mask="url(#sweep)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <use href="#wave"/><use href="#wave" x="480"/><use href="#wave" x="960"/>
+      </g>
+    </svg>
+    <div class="signature"><img src="written.svg" class="mark" alt="">Written</div>
+  </div>
+  <header id="bar" aria-label="Document controls">
+    <div class="left">
+      <button id="file" class="file" data-menu="files" aria-label="File menu" aria-expanded="false" title="File menu (Alt+F)">
+        <img class="mark" src="written.svg" alt="" draggable="false">
+        <span id="filename">Untitled</span><i id="edited" hidden aria-label="Unsaved changes"></i><i data-icon="ChevronDown"></i>
+      </button>
+      <span id="count"></span>
+      <button id="save" data-act="save" aria-label="Save Word document" title="Save a Word document (Ctrl+S)">
+        <i data-icon="Check"></i><span id="status" role="status">New document</span>
+      </button>
+    </div>
+    <div class="right">
+      <button id="block" data-menu="styles" aria-label="Formatting" aria-expanded="false" title="Formatting">
+        <i data-icon="Pilcrow"></i><span id="block-name">Body</span><i data-icon="ChevronDown"></i>
+      </button>
+      <button data-act="bold" data-icon="Bold" title="Bold (Ctrl+B)" aria-label="Bold"></button>
+      <b class="divider"></b>
+      <div id="layout" role="group" aria-label="Columns">
+        <button id="one" data-act="one" title="One column (Ctrl+Shift+1)" aria-label="One column" aria-pressed="true">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h16M2 8h16M2 12h16M2 16h11"/></svg>
+        </button>
+        <button id="two" data-act="two" title="Two columns (Ctrl+Shift+2)" aria-label="Two columns" aria-pressed="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h6m4 0h6M2 8h6m4 0h6M2 12h6m4 0h6M2 16h6m4 0h4"/></svg>
+        </button>
+      </div>
+      <button id="appearance" data-menu="view" aria-label="Type and theme" aria-expanded="false" title="Type and theme" data-icon="Contrast"></button>
+      <div class="caption" id="caption" hidden>
+        <button data-act="min" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 12 12"><path d="M1 6.5h10"/></svg></button>
+        <button id="max" data-act="max" aria-label="Maximize" title="Maximize"><svg viewBox="0 0 12 12"><path class="max" d="M1.5 1.5h9v9h-9z"/><path class="restore" d="M1.5 3.5h7v7h-7z M3.5 3.5v-2h7v7h-2"/></svg></button>
+        <button data-act="close" aria-label="Close" title="Close"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9m0-9-9 9"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="scroll" aria-label="Writing surface"><div id="page"><div id="editor"></div></div></main>
+  <div class="popover menu" id="files" aria-label="File" hidden>
+    <button data-act="new"><i data-icon="FilePlus2"></i>New document<kbd>Ctrl N</kbd></button>
+    <button data-act="open"><i data-icon="FolderOpen"></i>Open…<kbd>Ctrl O</kbd></button>
+    <hr>
+    <button data-act="save"><i data-icon="Save"></i>Save Word<kbd>Ctrl S</kbd></button>
+    <button id="wordCopy" data-act="saveAs" hidden><i data-icon="Copy"></i>Save Word as…<kbd>Ctrl Shift S</kbd></button>
+    <button data-act="pdf"><i data-icon="FileDown"></i>Save PDF…<kbd>Ctrl Shift P</kbd></button>
+    <button data-act="md"><i data-icon="FileText"></i>Save Markdown…<kbd>Ctrl Shift M</kbd></button>
+    <button data-act="capture"><i data-icon="Scan"></i>Screenshot…<kbd>Ctrl Shift 4</kbd></button>
+    <hr>
+    <button data-act="print"><i data-icon="Printer"></i>Print…<kbd>Ctrl P</kbd></button>
+    <button data-act="help"><i data-icon="Keyboard"></i>Keyboard shortcuts<kbd>F1</kbd></button>
+  </div>
+  <div class="popover menu" id="styles" aria-label="Paragraph styles" hidden>
+    <button data-act="title">Title<kbd>Ctrl Alt 1</kbd></button>
+    <button data-act="heading">Heading<kbd>Ctrl Alt 2</kbd></button>
+    <button data-act="subheading">Subheading<kbd>Ctrl Alt 3</kbd></button>
+    <button data-act="paragraph">Body<kbd>Ctrl Alt 0</kbd></button>
+    <hr>
+    <button data-act="bulletList"><i data-icon="List"></i>Bulleted list<kbd>Ctrl Shift 8</kbd></button>
+    <button data-act="orderedList"><i data-icon="ListOrdered"></i>Numbered list<kbd>Ctrl Shift 7</kbd></button>
+    <button data-act="blockquote"><i data-icon="TextQuote"></i>Quote<kbd>Ctrl Shift B</kbd></button>
+    <hr>
+    <button data-act="clear">Clear formatting<kbd>Ctrl &#92;</kbd></button>
+  </div>
+  <div class="popover menu" id="view" aria-label="Type and theme" hidden>
+    <button data-template="mono" title="Fira Code"><span aria-hidden="true">Aa</span>Mono</button>
+    <button data-template="essay" title="IBM Plex Sans headings, IBM Plex Serif body"><span aria-hidden="true">Aa</span>Essay</button>
+    <button data-template="brief" title="IBM Plex Serif headings, IBM Plex Sans body"><span aria-hidden="true">Aa</span>Brief</button>
+    <hr>
+    <button data-theme="dark"><i data-icon="Moon"></i>Dark</button>
+    <button data-theme="light"><i data-icon="Sun"></i>Light</button>
+    <button data-theme="auto"><i data-icon="Monitor"></i>System</button>
+  </div>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="confirm" aria-labelledby="heading" aria-describedby="description">
+    <h2 id="heading"></h2><p id="description"></p>
+    <form method="dialog"><button value="cancel" id="cancel">Cancel</button><button id="discard" value="discard">Discard</button><button class="primary" id="accept" value="accept" autofocus>Save</button></form>
+  </dialog>
+  <dialog id="help" aria-labelledby="help-title">
+    <div class="about"><img src="written.svg" class="mark" alt=""><h2 id="help-title">Written</h2>
+      <button id="closeHelp" data-icon="X" aria-label="Close shortcuts"></button></div>
+    <p class="keys-title">Keyboard shortcuts</p>
+    <dl>
+      <dt>Show controls</dt><dd>F10</dd><dt>File menu</dt><dd>Alt + F</dd>
+      <dt>New · Open · Save</dt><dd>Ctrl + N / O / S</dd>
+      <dt>Word as · PDF · Markdown</dt><dd>Ctrl + Shift + S / P / M</dd>
+      <dt>One · Two columns</dt><dd>Ctrl + Shift + 1 / 2</dd>
+      <dt>Screenshot</dt><dd>Ctrl + Shift + 4</dd>
+      <dt>Bold</dt><dd>Ctrl + B</dd>
+      <dt>Body · Title · Headings</dt><dd>Ctrl + Alt + 0 / 1 / 2 / 3</dd>
+      <dt>Numbered · Bulleted list</dt><dd>Ctrl + Shift + 7 / 8</dd>
+      <dt>Quote</dt><dd>Ctrl + Shift + B</dd>
+      <dt>Undo · Redo</dt><dd>Ctrl + Z / Y</dd>
+      <dt>Zoom · Reset</dt><dd>Ctrl + − / + / 0</dd>
+    </dl>
+    <p class="hint">Move to the top edge for controls. Written reopens your last draft. Press Ctrl + S to save a Word file.</p>
+  </dialog>
+</body>
+</html>
