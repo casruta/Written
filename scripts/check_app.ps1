@@ -33,7 +33,8 @@ function Save-Screen([string]$name) {
 function Open-App {
   $p = Start-Process $App -PassThru
   Wait-For 'the window' 60 { $p.Refresh(); if ($p.HasExited) { throw "Written exited with $($p.ExitCode)" }; $p.MainWindowHandle -ne 0 }
-  if ($p.MainWindowTitle -ne 'Written') { Save-Screen 'failed'; throw "Unexpected window: $($p.MainWindowTitle)" }
+  # The editor sets this title once it has started. The error dialog is just "Written".
+  Wait-For 'the editor' 30 { $p.Refresh(); $p.MainWindowTitle -like '* Written' }
   Start-Sleep -Seconds 8
   [Native.Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
   Start-Sleep -Milliseconds 500
