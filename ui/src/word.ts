@@ -1,0 +1,287 @@
+// A small WordprocessingML writer for the formats exposed in Written. Each DOCX
+// is a standard OOXML package. No editor-specific copy of the prose is hidden in it.
+import { strToU8, zipSync } from 'fflate'
+import { columnCount, templateKey, templates, type Columns, type Node } from './model.ts'
+
+export const wns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+// Use identical limits on save and open so a file we create is readable here.
+export const wordLimits = { compressed: 24 << 20, expanded: 32 << 20, paragraphs: 100000 }
+const oversize =
+  'This Word file would be too large to reopen. Split the document or save a Markdown copy.'
+const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+const rels = 'http://schemas.openxmlformats.org/package/2006/relationships'
+const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+const types = 'application/vnd.openxmlformats-officedocument.wordprocessingml.'
+const contentTypes =
+  xml +
+  '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+  '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+  '<Default Extension="xml" ContentType="application/xml"/>' +
+  ['document', 'numbering', 'styles']
+    .map(
+      (name) =>
+        '<Override PartName="/word/' +
+        name +
+        '.xml" ContentType="' +
+        types +
+        (name === 'document' ? 'document.main' : name) +
+        '+xml"/>',
+    )
+    .join('') +
+  '</Types>'
+function relationships(items: [string, string][]): string {
+  return (
+    xml +
+    '<Relationships xmlns="' +
+    rels +
+    '">' +
+    items
+      .map(
+        ([kind, part], i) =>
+          '<Relationship Id="rId' +
+          (i + 1) +
+          '" Type="' +
+          rel +
+          '/' +
+          kind +
+          '" Target="' +
+          part +
+          '"/>',
+      )
+      .join('') +
+    '</Relationships>'
+  )
+}
+function escape(s: string) {
+  // WordprocessingML uses XML 1.0. Never silently discard characters that
+  // cannot be stored in its text nodes, even when they came from a paste.
+  const invalid = /[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]/u.exec(s)
+  if (invalid) {
+    const code = invalid[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')
+    throw Error(
+      'Word can’t store the character U+' +
+        code +
+        '. Your draft is unchanged. Save a Markdown copy to keep the text.',
+    )
+  }
+  return s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('\r', '&#13;')
+}
+
+// The two half-inch layouts are only used to recognize older Written files.
+type WordLayout = 'left' | 'center' | 'legacy'
+function styles(doc: Node, layout: WordLayout) {
+  const pair = templates[templateKey(doc.attrs?.template)]
+  const fonts = (face: string) =>
+    '<w:rFonts w:ascii="' + face + '" w:hAnsi="' + face + '" w:cs="' + face + '"/>'
+  const font = fonts(pair.body)
+  // Retain the original XML for existing mono documents.
+  const headingFont = pair.body === pair.heading ? '' : fonts(pair.heading)
+  const base =
+    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>' +
+    '<w:pPr><w:spacing w:after="160" w:line="288" w:lineRule="auto"/>' +
+    (layout === 'legacy' ? '' : '<w:jc w:val="' + layout + '"/>') +
+    '</w:pPr><w:rPr>' +
+    font +
+    '<w:noProof/><w:sz w:val="22"/></w:rPr></w:style>'
+  const headings = ['Title', 'Heading1', 'Heading2']
+    .map(
+      (id, i) =>
+        '<w:style w:type="paragraph" w:styleId="' +
+        id +
+        '"><w:name w:val="' +
+        ['Title', 'heading 1', 'heading 2'][i] +
+        '"/>' +
+        '<w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/>' +
+        '<w:spacing w:before="' +
+        (i ? 240 : 80) +
+        '" w:after="160"/>' +
+        (i ? '<w:outlineLvl w:val="' + (i - 1) + '"/>' : '') +
+        '</w:pPr><w:rPr>' +
+        headingFont +
+        '<w:b/><w:sz w:val="' +
+        [42, 31, 26][i] +
+        '"/></w:rPr></w:style>',
+    )
+    .join('')
+  const quote =
+    '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/>' +
+    '<w:next w:val="Normal"/><w:qFormat/><w:pPr>' +
+    (layout === 'center'
+      ? '<w:ind w:left="240" w:right="240"/>'
+      : '<w:ind w:left="360" w:right="120"/>') +
+    '</w:pPr></w:style>'
+  return xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + '</w:styles>'
+}
+
+function run(n: Node): string {
+  if (n.type === 'hardBreak') return '<w:r><w:br/></w:r>'
+  if (n.type !== 'text') throw Error('This document contains unsupported inline formatting.')
+  const attrs = (n.marks ?? [])
+    .map((m) => {
+      if (m.type === 'bold') return '<w:b/>'
+      throw Error('This document contains an unsupported text style.')
+    })
+    .join('')
+  const parts = escape(n.text ?? '')
+    .split(/(\t|\n)/)
+    .map((s) =>
+      s === '\t'
+        ? '<w:tab/>'
+        : s === '\n'
+          ? '<w:br/>'
+          : s
+            ? '<w:t xml:space="preserve">' + s + '</w:t>'
+            : '',
+    )
+  return '<w:r>' + (attrs ? '<w:rPr>' + attrs + '</w:rPr>' : '') + parts.join('') + '</w:r>'
+}
+
+type List = { ordered: boolean; start: number; depth: number }
+function numbering(lists: List[]) {
+  const ids = lists
+    .map((list, index) => {
+      const indent = (list.depth + 1) * 500
+      const value = list.ordered ? '%' + (list.depth + 1) + '.' : '•'
+      return (
+        '<w:abstractNum w:abstractNumId="' +
+        index +
+        '"><w:multiLevelType w:val="multilevel"/>' +
+        '<w:lvl w:ilvl="' +
+        list.depth +
+        '"><w:start w:val="' +
+        list.start +
+        '"/><w:numFmt w:val="' +
+        (list.ordered ? 'decimal' : 'bullet') +
+        '"/>' +
+        '<w:lvlText w:val="' +
+        value +
+        '"/><w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" w:pos="' +
+        indent +
+        '"/></w:tabs>' +
+        '<w:ind w:left="' +
+        indent +
+        '" w:hanging="320"/></w:pPr></w:lvl></w:abstractNum>'
+      )
+    })
+    .join('')
+  const nums = lists
+    .map((_, i) => '<w:num w:numId="' + (i + 1) + '"><w:abstractNumId w:val="' + i + '"/></w:num>')
+    .join('')
+  return xml + '<w:numbering xmlns:w="' + wns + '">' + ids + nums + '</w:numbering>'
+}
+
+// A continuous section below the title allows Word to flow the body into
+// real newspaper columns. The document remains a single stream of text.
+function section(columns: Columns, continuous: boolean, layout: WordLayout) {
+  const margin = layout === 'left' ? 2160 : 720 // twips
+  return (
+    '<w:sectPr>' +
+    (continuous ? '<w:type w:val="continuous"/>' : '') +
+    '<w:pgSz w:w="12240" w:h="15840"/>' +
+    `<w:pgMar w:top="${margin}" w:right="${margin}" w:bottom="720" w:left="${margin}" w:header="360" w:footer="360" w:gutter="0"/>` +
+    '<w:cols w:num="' +
+    columns +
+    '" w:space="360" w:equalWidth="1"/></w:sectPr>'
+  )
+}
+function documentBody(doc: Node, layout: WordLayout) {
+  const columns = columnCount(doc)
+  const first = doc.content?.[0]
+  const spanTitle =
+    columns === 2 &&
+    first?.type === 'heading' &&
+    first.attrs?.level === 1 &&
+    (doc.content?.length ?? 0) > 1
+  const lists: List[] = []
+  let paragraphs = ''
+  let paragraphCount = 0
+  function emit(n: Node, quote = false, depth = 0, num = 0, continuation = false) {
+    const children = n.content ?? []
+    switch (n.type) {
+      case 'doc':
+        for (const child of children) emit(child)
+        return
+      case 'blockquote':
+        for (const child of children) emit(child, true, depth, num, continuation)
+        return
+      case 'bulletList':
+      case 'orderedList': {
+        if (depth > 8)
+          throw Error('Word supports nine list levels. Reduce the list indentation before saving.')
+        const id = lists.push({
+          ordered: n.type === 'orderedList',
+          start: Math.max(1, Math.trunc(Number(n.attrs?.start) || 1)),
+          depth,
+        })
+        for (const item of children) {
+          for (const [i, part] of (item.content ?? []).entries()) {
+            const sub = part.type === 'orderedList' || part.type === 'bulletList'
+            emit(part, quote, sub ? depth + 1 : depth, id, i > 0 && !sub)
+          }
+        }
+        return
+      }
+      case 'paragraph':
+      case 'heading':
+        break
+      default:
+        throw Error('An unsupported block was found. Copy your text before closing.')
+    }
+    if (++paragraphCount > wordLimits.paragraphs) throw Error(oversize)
+    const style =
+      n.type === 'heading'
+        ? ['Title', 'Heading1', 'Heading2'][Number(n.attrs?.level) - 1]
+        : quote
+          ? 'Quote'
+          : 'Normal'
+    let props = '<w:pStyle w:val="' + style + '"/>'
+    if (num && !continuation)
+      props += '<w:numPr><w:ilvl w:val="' + depth + '"/><w:numId w:val="' + num + '"/></w:numPr>'
+    if (continuation) props += '<w:ind w:left="' + (depth + 1) * 500 + '"/>'
+    if (spanTitle && n === first) props += section(1, false, layout)
+    paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map(run).join('') + '</w:p>'
+  }
+  emit(doc)
+  // Close the final column pair with a continuous section of the same width.
+  // This balances the last page without inserting a blank paragraph.
+  if (columns === 2) {
+    const end = paragraphs.lastIndexOf('</w:pPr>')
+    if (end >= 0)
+      paragraphs = paragraphs.slice(0, end) + section(2, spanTitle, layout) + paragraphs.slice(end)
+  }
+  const body =
+    xml +
+    '<w:document xmlns:w="' +
+    wns +
+    '"><w:body>' +
+    paragraphs +
+    section(columns, columns === 2, layout) +
+    '</w:body></w:document>'
+  return { body, nums: numbering(lists) }
+}
+
+export function parts(doc: Node, layout: WordLayout = 'left'): Record<string, string> {
+  const { body, nums } = documentBody(doc, layout)
+  return {
+    '[Content_Types].xml': contentTypes,
+    '_rels/.rels': relationships([['officeDocument', 'word/document.xml']]),
+    'word/_rels/document.xml.rels': relationships([
+      ['styles', 'styles.xml'],
+      ['numbering', 'numbering.xml'],
+    ]),
+    'word/document.xml': body,
+    'word/numbering.xml': nums,
+    'word/styles.xml': styles(doc, layout),
+  }
+}
+export function encodeWord(doc: Node): Uint8Array {
+  const files = Object.entries(parts(doc)).map(([name, contents]) => [name, strToU8(contents)])
+  if (files.reduce((n, [, data]) => n + data.length, 0) > wordLimits.expanded) throw Error(oversize)
+  const output = zipSync(Object.fromEntries(files), { level: 5 })
+  if (output.length > wordLimits.compressed) throw Error(oversize)
+  return output
+}

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-columns="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Written</title>
+  <link rel="icon" href="written.svg">
+  <link rel="stylesheet" href="written.css">
+  <script src="written.js" defer></script>
+</head>
+<body spellcheck="false" autocorrect="off" autocapitalize="off" writingsuggestions="false" translate="no">
+  <div id="intro" aria-hidden="true">
+    <svg class="monitor" viewBox="0 0 1440 180" preserveAspectRatio="none" fill="none">
+      <defs>
+        <linearGradient id="tail">
+          <stop stop-color="white" stop-opacity="0"/>
+          <stop offset=".57" stop-color="white" stop-opacity=".22"/>
+          <stop offset=".91" stop-color="white" stop-opacity=".82"/>
+          <stop offset="1" stop-color="white"/>
+        </linearGradient>
+        <path id="wave" vector-effect="non-scaling-stroke" d="M0 95 H112 C124 95 128 84 140 84 S155 95 168 95 H207 L218 106 L230 24 L244 128 L256 95 H285 C298 95 305 73 324 73 S348 95 366 95 H480"/>
+        <mask id="sweep" maskUnits="userSpaceOnUse" x="0" y="0" width="1440" height="180">
+          <rect class="trail" x="-560" width="560" height="180" fill="url(#tail)"/>
+        </mask>
+      </defs>
+      <g mask="url(#sweep)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <use href="#wave"/><use href="#wave" x="480"/><use href="#wave" x="960"/>
+      </g>
+    </svg>
+    <div class="signature"><img src="written.svg" class="mark" alt="">Written</div>
+  </div>
+  <aside id="controls" aria-label="Document controls">
+    <button id="menu-button" aria-controls="menu" aria-expanded="false" aria-keyshortcuts="F10 Alt+F">Menu</button>
+    <div id="menu" hidden>
+      <div class="details">
+        <div id="filename">Untitled</div>
+        <span id="count"></span>
+        <span id="status" role="status">New document</span>
+      </div>
+      <div id="files" role="group" aria-label="File">
+        <button data-act="new">New document<kbd>Ctrl N</kbd></button>
+        <button data-act="open">Open…<kbd>Ctrl O</kbd></button>
+        <button id="save" data-act="save">Save Word<kbd>Ctrl S</kbd></button>
+        <button id="wordCopy" data-act="saveAs" hidden>Save Word as…<kbd>Ctrl Shift S</kbd></button>
+        <button data-act="pdf">Save PDF…<kbd>Ctrl Shift P</kbd></button>
+        <button data-act="md">Save Markdown…<kbd>Ctrl Shift M</kbd></button>
+        <button data-act="capture">Screenshot…<kbd>Ctrl Shift 4</kbd></button>
+        <button data-act="print">Print…<kbd>Ctrl P</kbd></button>
+        <button data-act="help">Shortcuts<kbd>F1</kbd></button>
+      </div>
+      <div id="styles" role="group" aria-label="Formatting">
+        <button data-act="paragraph" title="Body (Ctrl+Alt+0)">Body</button>
+        <button data-act="bold" title="Bold (Ctrl+B)">Bold</button>
+        <button data-act="title" title="Title (Ctrl+Alt+1)">Title</button>
+        <button data-act="heading" title="Heading (Ctrl+Alt+2)">Heading</button>
+        <button data-act="subheading" title="Subheading (Ctrl+Alt+3)">Subheading</button>
+        <button data-act="blockquote" title="Quote (Ctrl+Shift+B)">Quote</button>
+        <button data-act="bulletList" title="Bulleted list (Ctrl+Shift+8)">Bullets</button>
+        <button data-act="orderedList" title="Numbered list (Ctrl+Shift+7)">Numbers</button>
+        <button data-act="clear" title="Clear formatting (Ctrl+&#92;)">Clear formatting</button>
+      </div>
+      <div id="layout" role="group" aria-label="Columns">
+        <button id="one" data-act="one" title="One column (Ctrl+Shift+1)" aria-pressed="true">1 column</button>
+        <button id="two" data-act="two" title="Two columns (Ctrl+Shift+2)" aria-pressed="false">2 columns</button>
+      </div>
+      <div id="view" role="group" aria-label="Type and theme">
+        <button data-template="mono" title="Fira Code">Mono</button>
+        <button data-template="essay" title="IBM Plex Sans headings, IBM Plex Serif body">Essay</button>
+        <button data-template="brief" title="IBM Plex Serif headings, IBM Plex Sans body">Brief</button>
+        <button data-theme="dark">Dark</button>
+        <button data-theme="light">Light</button>
+        <button data-theme="auto">System</button>
+      </div>
+      <div id="caption" role="group" aria-label="Window" hidden>
+        <button data-act="min">Minimize</button>
+        <button id="max" data-act="max">Maximize</button>
+        <button data-act="close">Close Written</button>
+      </div>
+    </div>
+  </aside>
+  <div id="drag" aria-hidden="true"></div>
+  <main id="scroll" aria-label="Writing surface">
+    <div id="page"><div id="editor"></div></div>
+  </main>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="confirm" aria-labelledby="heading" aria-describedby="description">
+    <h2 id="heading"></h2><p id="description"></p>
+    <form method="dialog"><button value="cancel" id="cancel">Cancel</button><button id="discard" value="discard">Discard</button><button class="primary" id="accept" value="accept" autofocus>Save</button></form>
+  </dialog>
+  <dialog id="help" aria-labelledby="help-title">
+    <div class="about"><img src="written.svg" class="mark" alt=""><h2 id="help-title">Written</h2>
+      <button id="closeHelp">Close</button></div>
+    <p class="keys-title">Keyboard shortcuts</p>
+    <dl>
+      <dt>Open or close menu</dt><dd>F10 / Alt + F</dd><dt>Return to writing</dt><dd>Esc</dd>
+      <dt>New · Open · Save</dt><dd>Ctrl + N / O / S</dd>
+      <dt>Word as · PDF · Markdown</dt><dd>Ctrl + Shift + S / P / M</dd>
+      <dt>One · Two columns</dt><dd>Ctrl + Shift + 1 / 2</dd>
+      <dt>Screenshot</dt><dd>Ctrl + Shift + 4</dd>
+      <dt>Bold</dt><dd>Ctrl + B</dd>
+      <dt>Body · Title · Headings</dt><dd>Ctrl + Alt + 0 / 1 / 2 / 3</dd>
+      <dt>Numbered · Bulleted list</dt><dd>Ctrl + Shift + 7 / 8</dd>
+      <dt>Quote</dt><dd>Ctrl + Shift + B</dd>
+      <dt>Undo · Redo</dt><dd>Ctrl + Z / Y</dd>
+      <dt>Zoom · Reset</dt><dd>Ctrl + − / + / 0</dd>
+    </dl>
+    <p class="hint">Written reopens your last draft. Press Ctrl + S to save a Word file.</p>
+  </dialog>
+</body>
+</html>
