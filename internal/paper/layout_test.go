@@ -3,7 +3,6 @@ package paper
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"strings"
 	"testing"
 )
@@ -38,7 +37,7 @@ func TestPaginateAndReadBack(t *testing.T) {
 		if err != nil || len(pages) < 3 {
 			t.Fatal(err, len(pages))
 		}
-		if pages[0][0].x != margin || len(pages[0][0].rows) != 1 || len(pages[0]) != columns+1 {
+		if pages[0][0].x != margin || len(pages[0][0].rows) != 2 || len(pages[0]) != columns+1 {
 			t.Fatal("incorrect title or columns")
 		}
 		var got strings.Builder
@@ -50,7 +49,7 @@ func TestPaginateAndReadBack(t *testing.T) {
 				if i == 0 && j == 0 {
 					continue
 				}
-				if box.y+height(box.rows) > pageHeight-margin {
+				if box.y < 108 || box.y+height(box.rows) > pageHeight-36 {
 					t.Fatal("out of bounds", i, j)
 				}
 				if strings.HasPrefix(plain(box.rows[len(box.rows)-1]), "section") && box.rows[len(box.rows)-1].size > bodySize {
@@ -100,9 +99,8 @@ func TestBalanceAndLongToken(t *testing.T) {
 	}
 }
 
-func TestCenteredLines(t *testing.T) {
-	// Use different advances for body, bold and title glyphs. Counting
-	// characters would put the short, mixed-weight lines off center.
+func TestLeftAlignedPageAndColumns(t *testing.T) {
+	// Exercise lines with mixed widths, soft wrapping and a hard break.
 	advance := func(g glyph, heading bool) float64 {
 		switch {
 		case heading:
@@ -125,25 +123,37 @@ func TestCenteredLines(t *testing.T) {
 		if err != nil || len(pages) != 1 || len(pages[0]) != columns+1 {
 			t.Fatalf("%d columns: %v, pages %d", columns, err, len(pages))
 		}
+		if pages[0][0].y != 108 || fullWidth != 396 || bottomMargin != 36 {
+			t.Fatal("expected 1.5 inch top and side margins and a half-inch bottom margin")
+		}
 		for i, box := range pages[0] {
-			middle := float64(pageWidth) / 2
-			if columns == 2 && i > 0 {
-				middle = []float64{0, 166.5, 445.5}[i]
+			left, right := 108.0, 504.0
+			if columns == 2 && i == 1 {
+				right = 297
+			} else if i == 2 {
+				left = 315
 			}
 			for _, row := range box.rows {
-				x := box.x + row.indent
-				for _, g := range row.chars {
-					x += advance(g, i == 0) * row.size / 2
+				want := left
+				if row.quoted {
+					want += 14
 				}
-				if math.Abs(x-middle) > .001 || row.quoted && row.indent < 14 {
-					t.Fatalf("%q centered at %g, want %g", plain(row), x, middle)
+				x := box.x + row.indent
+				if x != want {
+					t.Fatalf("%q starts at %g, want %g", plain(row), x, want)
+				}
+				for _, g := range row.chars {
+					x += advance(g, i == 0) * row.size
+				}
+				if x > right+.001 {
+					t.Fatalf("%q extends past the right margin", plain(row))
 				}
 			}
 		}
 	}
 }
 
-func TestListCenteredAsAUnit(t *testing.T) {
+func TestListStartsAtLeftInset(t *testing.T) {
 	item := func(s string) node {
 		return node{Type: "listItem", Content: []node{block("paragraph", 0, s)}}
 	}
@@ -153,9 +163,7 @@ func TestListCenteredAsAUnit(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := pages[0][0].rows
-	left := rows[0].indent - 18 // includes marker space
-	right := rows[1].indent + float64(len(rows[1].chars))*bodySize*cell
-	if rows[0].indent != rows[1].indent || math.Abs(left+right-fullWidth) > .001 {
+	if rows[0].indent != 18 || rows[1].indent != 18 {
 		t.Fatal("list markers or items misaligned", rows)
 	}
 }
@@ -173,9 +181,6 @@ func TestStylesListsAndUnicode(t *testing.T) {
 	rows := pages[0][0].rows
 	if len(rows) != 3 || plain(rows[0]) != "Cafe\u0301 β" || !rows[0].quoted || !rows[0].chars[6].bold || rows[2].marker != "7." || !strings.HasPrefix(plain(rows[1]), "Next") {
 		t.Fatal(rows)
-	}
-	if x := quoteRule(rows); x != rows[1].indent-12 {
-		t.Fatalf("quote rule at %g does not follow its widest line", x)
 	}
 }
 

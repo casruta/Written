@@ -2,6 +2,7 @@ import { Editor, Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
 import { Slice, Fragment } from '@tiptap/pm/model'
+import { TextSelection } from '@tiptap/pm/state'
 import { closeHistory } from '@tiptap/pm/history'
 import { type Columns, type Draft, type Node, type Template, templateKey } from './model.ts'
 import { byId, buttons, hideControls, pressed } from './views.ts'
@@ -231,6 +232,22 @@ export function mount(snapshot: Draft, changed: () => void) {
           const raw = data.getData('text/plain')
           if (!raw) return true
           const { schema, tr } = view.state
+          // A paste can arrive after the caret moves but before Chromium
+          // delivers selectionchange. Use the visible range in that case.
+          const selection = view.dom.ownerDocument.getSelection()
+          const range = selection?.rangeCount === 1 && selection.getRangeAt(0)
+          if (
+            range &&
+            !view.composing &&
+            tr.selection instanceof TextSelection &&
+            view.dom.contains(range.commonAncestorContainer)
+          ) {
+            const from = view.posAtDOM(range.startContainer, range.startOffset)
+            const to = view.posAtDOM(range.endContainer, range.endOffset)
+            if (from !== tr.selection.from || to !== tr.selection.to) {
+              tr.setSelection(TextSelection.between(tr.doc.resolve(from), tr.doc.resolve(to)))
+            }
+          }
           const lines = raw.split(/\r\n?|\n/)
           if (lines.length === 1) tr.insertText(raw)
           else {

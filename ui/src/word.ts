@@ -71,12 +71,10 @@ function escape(s: string) {
     .replaceAll('\r', '&#13;')
 }
 
-type WordLayout = 'centered' | 'legacy'
+// The two half-inch layouts are only used to recognize older Written files.
+type WordLayout = 'left' | 'center' | 'legacy'
 function styles(doc: Node, layout: WordLayout) {
   const pair = templates[templateKey(doc.attrs?.template)]
-  // Headings, quotes and list items inherit the alignment from Normal.
-  // Supporting the earlier stylesheet keeps older Written documents editable.
-  const centered = layout === 'centered'
   const fonts = (face: string) =>
     '<w:rFonts w:ascii="' + face + '" w:hAnsi="' + face + '" w:cs="' + face + '"/>'
   const font = fonts(pair.body)
@@ -85,7 +83,7 @@ function styles(doc: Node, layout: WordLayout) {
   const base =
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>' +
     '<w:pPr><w:spacing w:after="160" w:line="288" w:lineRule="auto"/>' +
-    (centered ? '<w:jc w:val="center"/>' : '') +
+    (layout === 'legacy' ? '' : '<w:jc w:val="' + layout + '"/>') +
     '</w:pPr><w:rPr>' +
     font +
     '<w:noProof/><w:sz w:val="22"/></w:rPr></w:style>'
@@ -112,7 +110,9 @@ function styles(doc: Node, layout: WordLayout) {
   const quote =
     '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/>' +
     '<w:next w:val="Normal"/><w:qFormat/><w:pPr>' +
-    (centered ? '<w:ind w:left="240" w:right="240"/>' : '<w:ind w:left="360" w:right="120"/>') +
+    (layout === 'center'
+      ? '<w:ind w:left="240" w:right="240"/>'
+      : '<w:ind w:left="360" w:right="120"/>') +
     '</w:pPr></w:style>'
   return xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + '</w:styles>'
 }
@@ -176,18 +176,19 @@ function numbering(lists: List[]) {
 
 // A continuous section below the title allows Word to flow the body into
 // real newspaper columns. The document remains a single stream of text.
-function section(columns: Columns, continuous: boolean) {
+function section(columns: Columns, continuous: boolean, layout: WordLayout) {
+  const margin = layout === 'left' ? 2160 : 720 // twips
   return (
     '<w:sectPr>' +
     (continuous ? '<w:type w:val="continuous"/>' : '') +
     '<w:pgSz w:w="12240" w:h="15840"/>' +
-    '<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/>' +
+    `<w:pgMar w:top="${margin}" w:right="${margin}" w:bottom="720" w:left="${margin}" w:header="360" w:footer="360" w:gutter="0"/>` +
     '<w:cols w:num="' +
     columns +
     '" w:space="360" w:equalWidth="1"/></w:sectPr>'
   )
 }
-function documentBody(doc: Node) {
+function documentBody(doc: Node, layout: WordLayout) {
   const columns = columnCount(doc)
   const first = doc.content?.[0]
   const spanTitle =
@@ -241,7 +242,7 @@ function documentBody(doc: Node) {
     if (num && !continuation)
       props += '<w:numPr><w:ilvl w:val="' + depth + '"/><w:numId w:val="' + num + '"/></w:numPr>'
     if (continuation) props += '<w:ind w:left="' + (depth + 1) * 500 + '"/>'
-    if (spanTitle && n === first) props += section(1, false)
+    if (spanTitle && n === first) props += section(1, false, layout)
     paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map(run).join('') + '</w:p>'
   }
   emit(doc)
@@ -250,7 +251,7 @@ function documentBody(doc: Node) {
   if (columns === 2) {
     const end = paragraphs.lastIndexOf('</w:pPr>')
     if (end >= 0)
-      paragraphs = paragraphs.slice(0, end) + section(2, spanTitle) + paragraphs.slice(end)
+      paragraphs = paragraphs.slice(0, end) + section(2, spanTitle, layout) + paragraphs.slice(end)
   }
   const body =
     xml +
@@ -258,13 +259,13 @@ function documentBody(doc: Node) {
     wns +
     '"><w:body>' +
     paragraphs +
-    section(columns, columns === 2) +
+    section(columns, columns === 2, layout) +
     '</w:body></w:document>'
   return { body, nums: numbering(lists) }
 }
 
-export function parts(doc: Node, layout: WordLayout = 'centered'): Record<string, string> {
-  const { body, nums } = documentBody(doc)
+export function parts(doc: Node, layout: WordLayout = 'left'): Record<string, string> {
+  const { body, nums } = documentBody(doc, layout)
   return {
     '[Content_Types].xml': contentTypes,
     '_rels/.rels': relationships([['officeDocument', 'word/document.xml']]),

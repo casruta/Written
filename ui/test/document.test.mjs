@@ -74,20 +74,28 @@ test('Word package has ordinary styles and no hidden text, external resources or
   assert.match(canonical['word/document.xml'], /<w:cols w:num="1"/)
   assert.match(
     canonical['word/document.xml'],
-    /<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/,
+    /<w:pgMar w:top="2160" w:right="2160" w:bottom="720" w:left="2160"/,
   )
   assert.match(canonical['word/document.xml'], /Café &lt;3 &amp;/)
   assert.match(canonical['word/numbering.xml'], /w:start w:val="4"/)
 })
-test('Word centers through paragraph styles without changing any document content', () => {
+test('Word aligns at the left margin and preserves content from both previous layouts', () => {
   const current = parts(example)
   const legacy = parts(example, 'legacy')
+  const centered = parts(example, 'center')
   const styles = current['word/styles.xml']
-  assert.match(styles.split('</w:style>')[0], /<w:jc w:val="center"\/>/)
+  assert.match(styles.split('</w:style>')[0], /<w:jc w:val="left"\/>/)
   assert.equal(styles.match(/<w:basedOn w:val="Normal"\/>/g).length, 4)
-  assert.ok(styles.includes('<w:ind w:left="240" w:right="240"/>'))
+  assert.doesNotMatch(styles, /w:val="center"/)
   assert.doesNotMatch(legacy['word/styles.xml'], /<w:jc /)
-  assert.deepEqual(current, { ...legacy, 'word/styles.xml': styles })
+  assert.match(centered['word/styles.xml'], /<w:jc w:val="center"\/>/)
+  for (const previous of [legacy, centered]) {
+    assert.equal(
+      current['word/document.xml'].replaceAll('="2160"', '="720"'),
+      previous['word/document.xml'],
+    )
+    assert.equal(current['word/numbering.xml'], previous['word/numbering.xml'])
+  }
 })
 test('templates affect only Word styles and leave every typed character intact', () => {
   const plain = serialize(example)
@@ -146,6 +154,8 @@ test('two-column Word files span only the leading title, then flow continuously'
     ['1', '2', '2'],
   )
   assert.ok(body.includes('<w:type w:val="continuous"/>'))
+  const margins = '<w:pgMar w:top="2160" w:right="2160" w:bottom="720" w:left="2160"'
+  assert.equal(body.split(margins).length - 1, 3)
   assert.equal(serialize(paper, true), serialize(example, true))
   const noTitle = { ...fromPlainText('First paragraph'), attrs: { columns: 2 } }
   const simple = parts(noTitle)['word/document.xml']

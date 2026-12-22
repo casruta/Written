@@ -59,7 +59,8 @@
   --surface: #fff;
   --shadow: 0 16px 52px -14px #0002, 0 3px 9px -3px #0001;
   --bar: 42px;
-  --edge: clamp(8px, 1.1vw, 17px);
+  --edge: clamp(24px, 3.3vw, 51px);
+  --page-top: calc(var(--bar) + 36px);
 }
 :root[data-template='essay'],
 button[data-template='essay'] {
@@ -414,7 +415,7 @@ button > * {
 #page {
   min-height: 100%;
   cursor: text;
-  padding: calc(var(--bar) + 12px) var(--edge) 46vh;
+  padding: var(--page-top) var(--edge) 46vh;
 }
 #editor {
   font-size: var(--size);
@@ -423,7 +424,7 @@ button > * {
 .tiptap {
   font-family: var(--body);
   color: var(--ink);
-  text-align: center;
+  text-align: left;
   outline: none;
   user-select: text;
   white-space: pre-wrap;
@@ -457,7 +458,7 @@ button > * {
 @supports (column-height: 60vh) and (column-wrap: wrap) {
   @media screen {
     :root[data-columns='2'] .tiptap {
-      column-height: max(260px, calc(100vh - 106px));
+      column-height: max(260px, calc(100vh - var(--page-top) - 52px));
       column-wrap: wrap;
       row-gap: 2.5em;
     }
@@ -518,23 +519,15 @@ button > * {
 .tiptap strong {
   font-weight: 700;
 }
-.tiptap :is(blockquote, ol, ul),
-.tiptap .is-empty:not([data-placeholder='']) {
-  width: fit-content;
-  max-width: 100%;
-  margin-inline: auto;
-}
 .tiptap blockquote {
-  margin-block: 1.1em;
-  padding-inline: 1.1em;
-  border-inline: 2px solid transparent;
-  border-inline-start-color: var(--line);
+  margin: 1.1em 0;
+  padding-inline-start: 1.1em;
+  border-inline-start: 2px solid var(--line);
   color: var(--text);
 }
 .tiptap ol,
 .tiptap ul {
-  margin-block: 0.45em 1em;
-  text-align: start;
+  margin: 0.45em 0 1em;
   padding-inline-start: 1.48em;
 }
 .tiptap li {
@@ -556,10 +549,6 @@ button > * {
 }
 .tiptap > :last-child {
   margin-bottom: 0;
-}
-/* Center the prompt as a unit, keeping the caret beside its first letter. */
-.tiptap .is-empty:not([data-placeholder='']) {
-  text-align: start;
 }
 .tiptap .is-empty::before {
   content: attr(data-placeholder);
@@ -825,14 +814,13 @@ button.primary:hover:not(:disabled) {
 }
 @media (max-width: 440px) {
   :root {
-    --edge: 6px;
+    --edge: 18px;
   }
   #bar {
     gap: 6px;
   }
   .file {
     min-width: 54px;
-    padding-left: var(--edge);
   }
   .desktop #filename,
   .desktop #edited {
@@ -864,7 +852,7 @@ button.primary:hover:not(:disabled) {
 @media print {
   @page {
     size: letter;
-    margin: 0.5in;
+    margin: 1.5in 1.5in 0.5in;
   }
   :root,
   :root[data-mode] {
