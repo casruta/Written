@@ -1,4 +1,4 @@
-WRITTEN 1.2.4
+WRITTEN 1.2.5
 A quiet writing app for Windows
 
 OPEN
@@ -131,3 +131,12 @@ text copies. The input limit is 24 MB.
 
 To remove Written, save your draft, close the app and delete the
 executable. Removing the local Written folder also removes recovery data.
+
+LICENSE
+
+You can download and use Written at no charge. Please share the
+official download link. The license restricts modification and
+redistribution of the app. You keep your rights in your writing.
+
+See LICENSE and Third-party notices.txt in the Windows ZIP. The
+included fonts and libraries retain their own licenses.
