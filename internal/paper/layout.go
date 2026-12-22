@@ -46,6 +46,10 @@ type line struct {
 	quoted, keepNext           bool
 }
 
+func markerWidth(label string) float64 {
+	return float64(utf8.RuneCountInString(label)+1) * cell * bodySize
+}
+
 // Fold consecutive styled runs into the same text flow before wrapping.
 func inline(n node, strong bool) ([]glyph, error) {
 	var out []glyph
@@ -134,7 +138,15 @@ type flow struct {
 	advance advanceFunc
 }
 
-func (f *flow) block(n node, indent float64, quote bool, marker string, depth int) error {
+func (f *flow) lineWidth(l line) float64 {
+	width := 0.0
+	for _, g := range l.chars {
+		width += f.advance(g, l.size != bodySize)
+	}
+	return width * l.size
+}
+
+func (f *flow) block(n node, listIndent, quoteInset float64, marker string, depth int) error {
 	if depth > 30 || len(f.lines) > 150000 {
 		return errLarge
 	}
@@ -144,12 +156,13 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 			if i > 0 {
 				marker = ""
 			}
-			if err := f.block(child, indent+14, true, marker, depth+1); err != nil {
+			if err := f.block(child, listIndent, quoteInset+14, marker, depth+1); err != nil {
 				return err
 			}
 		}
 		return nil
 	case "bulletList", "orderedList":
+		first := len(f.lines)
 		start := max(1, n.Attrs.Start)
 		for i, item := range n.Content {
 			if item.Type != "listItem" {
@@ -159,12 +172,25 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 			if n.Type == "orderedList" {
 				label = strconv.Itoa(start+i) + "."
 			}
-			extra := max(18.0, float64(utf8.RuneCountInString(label)+1)*cell*bodySize)
+			extra := max(18.0, markerWidth(label))
 			for _, part := range item.Content {
-				if err := f.block(part, indent+extra, quote, label, depth+1); err != nil {
+				if err := f.block(part, listIndent+extra, quoteInset, label, depth+1); err != nil {
 					return err
 				}
 				label = ""
+			}
+		}
+		// Move the whole list together so markers and continuation lines
+		// stay aligned, including nested lists.
+		if listIndent == 0 {
+			rows := f.lines[first:]
+			right := 0.0
+			for _, row := range rows {
+				right = max(right, row.indent+f.lineWidth(row))
+			}
+			offset := max(0, (f.width-quoteInset-right)/2)
+			for i := range rows {
+				rows[i].indent += offset
 			}
 		}
 		return nil
@@ -189,7 +215,7 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 	if err != nil {
 		return err
 	}
-	room := (f.width - indent) / size
+	room := (f.width - listIndent - 2*quoteInset) / size
 	if room < 2 {
 		return errContent
 	}
@@ -201,7 +227,11 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 		}
 		// Avoid a heading alone or a single orphan line at a column boundary.
 		keep := heading || len(rows) > 1 && (i == 0 || i == len(rows)-2)
-		f.lines = append(f.lines, line{row, size, leading, before, indent, marker, quote, keep})
+		l := line{row, size, leading, before, listIndent + quoteInset, marker, quoteInset > 0, keep}
+		if listIndent == 0 {
+			l.indent = max(quoteInset, (f.width-f.lineWidth(l))/2)
+		}
+		f.lines = append(f.lines, l)
 	}
 	return nil
 }
@@ -284,7 +314,7 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		if i == 0 && n.Type == "heading" && n.Attrs.Level == 1 {
 			target = &title
 		}
-		if err := target.block(n, 0, false, "", 0); err != nil {
+		if err := target.block(n, 0, 0, "", 0); err != nil {
 			return nil, err
 		}
 	}

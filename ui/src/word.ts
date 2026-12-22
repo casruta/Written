@@ -71,8 +71,12 @@ function escape(s: string) {
     .replaceAll('\r', '&#13;')
 }
 
-function styles(doc: Node) {
+type WordLayout = 'centered' | 'legacy'
+function styles(doc: Node, layout: WordLayout) {
   const pair = templates[templateKey(doc.attrs?.template)]
+  // Headings, quotes and list items inherit the alignment from Normal.
+  // Supporting the earlier stylesheet keeps older Written documents editable.
+  const centered = layout === 'centered'
   const fonts = (face: string) =>
     '<w:rFonts w:ascii="' + face + '" w:hAnsi="' + face + '" w:cs="' + face + '"/>'
   const font = fonts(pair.body)
@@ -80,7 +84,9 @@ function styles(doc: Node) {
   const headingFont = pair.body === pair.heading ? '' : fonts(pair.heading)
   const base =
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>' +
-    '<w:pPr><w:spacing w:after="160" w:line="288" w:lineRule="auto"/></w:pPr><w:rPr>' +
+    '<w:pPr><w:spacing w:after="160" w:line="288" w:lineRule="auto"/>' +
+    (centered ? '<w:jc w:val="center"/>' : '') +
+    '</w:pPr><w:rPr>' +
     font +
     '<w:noProof/><w:sz w:val="22"/></w:rPr></w:style>'
   const headings = ['Title', 'Heading1', 'Heading2']
@@ -105,7 +111,9 @@ function styles(doc: Node) {
     .join('')
   const quote =
     '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/>' +
-    '<w:next w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:left="360" w:right="120"/></w:pPr></w:style>'
+    '<w:next w:val="Normal"/><w:qFormat/><w:pPr>' +
+    (centered ? '<w:ind w:left="240" w:right="240"/>' : '<w:ind w:left="360" w:right="120"/>') +
+    '</w:pPr></w:style>'
   return xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + '</w:styles>'
 }
 
@@ -255,7 +263,7 @@ function documentBody(doc: Node) {
   return { body, nums: numbering(lists) }
 }
 
-export function parts(doc: Node): Record<string, string> {
+export function parts(doc: Node, layout: WordLayout = 'centered'): Record<string, string> {
   const { body, nums } = documentBody(doc)
   return {
     '[Content_Types].xml': contentTypes,
@@ -266,7 +274,7 @@ export function parts(doc: Node): Record<string, string> {
     ]),
     'word/document.xml': body,
     'word/numbering.xml': nums,
-    'word/styles.xml': styles(doc),
+    'word/styles.xml': styles(doc, layout),
   }
 }
 export function encodeWord(doc: Node): Uint8Array {

@@ -1,4 +1,4 @@
-WRITTEN 1.2.1
+WRITTEN 1.2.2
 A quiet writing app for Windows
 
 OPEN
@@ -37,10 +37,11 @@ Mono     Fira Code for headings and text. Useful for aligned numbers.
 Essay    IBM Plex Sans headings with IBM Plex Serif text.
 Brief    IBM Plex Serif headings with IBM Plex Sans text.
 
-The two icons next to the theme switch between one and two columns.
-Text flows down the left and continues on the right in one document.
-For a title across both columns, format the first line as Title.
-Use Undo if you want to reverse a layout change.
+Text is centered between narrow margins. The two icons next to the
+theme switch between one and two columns. In two columns, each line
+is centered in its column. Text flows down the left and continues
+on the right. Format the first line as Title to span both columns.
+Use Undo to reverse a layout change.
 
 SAVE
 
@@ -54,8 +55,10 @@ name. Saving River.docx on the Desktop creates Desktop\River\River.docx.
 If River already exists, choose that folder or use another name.
 Written leaves existing documents where they are.
 
-Word and PDF use US Letter pages with half-inch margins and retain
-the template and column choice. PDFs embed the fonts. If a character
+Word and PDF use US Letter pages with half-inch margins. They keep
+the centered text, template and columns. Saving an older Written
+document applies the centered layout. Use Word copy to keep your
+original file unchanged. PDFs embed the fonts. If a character
 needs system fonts, Written offers Microsoft Print to PDF instead.
 To see the same fonts in Microsoft Word, install the optional fonts
 in the ZIP. Written already includes them.

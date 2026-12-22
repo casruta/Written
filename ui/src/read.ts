@@ -172,7 +172,10 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
       (key) => templates[key].body === bodyFace && templates[key].heading === titleFace,
     ) ?? 'mono'
   const doc: Node = { type: 'doc', attrs: { columns, template }, content: blocks }
-  const expected = parts(doc)
+  // Earlier versions wrote no alignment properties. Reconstruct exactly
+  // one format and still compare all six parts before allowing a direct save.
+  const layout = strings['word/styles.xml']?.includes('<w:jc ') ? 'centered' : 'legacy'
+  const expected = parts(doc, layout)
   const ours =
     entries === keep.size &&
     Object.entries(expected).every(([name, text]) => strings[name] === text)
