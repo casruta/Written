@@ -165,6 +165,19 @@ def check_margins(p):
     p.set_viewport_size(original)
 
 
+def check_centered(p):
+    # Measure actual glyph ranges, including bold runs. These fixtures use
+    # short, single-line paragraphs so their midpoints are unambiguous.
+    offsets = p.locator(".tiptap > :is(h1, p)").evaluate_all("""blocks => blocks.map(el => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const text = range.getBoundingClientRect()
+        const column = el.getBoundingClientRect()
+        return (text.left + text.right - column.left - column.right) / 2
+    })""")
+    assert offsets and all(abs(x) < 0.5 for x in offsets), offsets
+
+
 def check_layout(p):
     for width in [480, 520, 620, 660, 661, 720, 805, 806, 880, 970, 971, 1024, 1120, 1440, 1920]:
         p.set_viewport_size({"width": width, "height": 570})
@@ -255,11 +268,13 @@ def desktop_test(b):
     p.keyboard.press("End")
     expect(loc("#status")).to_have_text("Draft saved")
     original = loc(".tiptap").inner_text()
+    check_centered(p)
     p.keyboard.press("Control+Shift+2")
     expect(loc("html")).to_have_attribute("data-columns", "2")
     expect(loc(".tiptap")).to_have_css("column-count", "2")
     expect(loc(".tiptap h1")).to_have_css("column-span", "all")
     check_margins(p)
+    check_centered(p)
     p.keyboard.press("Control+z")
     expect(loc("html")).to_have_attribute("data-columns", "1")
     assert loc(".tiptap").inner_text() == original
@@ -286,6 +301,7 @@ def desktop_test(b):
             ET.fromstring(package.read(path))
         assert b'w:ascii="Fira Code"' in package.read("word/styles.xml")
         xml = package.read("word/document.xml").decode()
+        assert b'<w:jc w:val="center"/>' in package.read("word/styles.xml")
         for value in [
             'w:val="Title"',
             "<w:b/>",
@@ -300,7 +316,23 @@ def desktop_test(b):
     expect(loc("#status")).to_have_text("New document")
     p.keyboard.press("Control+z")
     assert not loc(".tiptap").inner_text().strip()
+    # Documents from before centered alignment must still open in place.
+    legacy = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(legacy, "w") as dst:
+        for path in src.namelist():
+            data = src.read(path)
+            if path == "word/styles.xml":
+                data = data.replace(b'<w:jc w:val="center"/>', b"").replace(
+                    b'w:left="240" w:right="240"', b'w:left="360" w:right="120"'
+                )
+            dst.writestr(path, data)
+    choose(p, "Before.docx", legacy.getvalue())
+    expect(loc("#filename")).to_have_text("Before")
+    expect(loc("#status")).to_have_text("Saved")
+    assert loc(".tiptap").inner_text() == original
+    check_centered(p)
     choose(p, "The first ferry.docx", word)
+    expect(loc("#filename")).to_have_text("The first ferry")
     expect(loc("#status")).to_have_text("Saved")
     assert loc(".tiptap").inner_text() == original
     expect(loc("html")).to_have_attribute("data-columns", "2")
@@ -674,6 +706,7 @@ def screenshot_test(b):
         p.evaluate("document.fonts.ready")
         assert heading in l(".tiptap h1").evaluate("e=>getComputedStyle(e).fontFamily")
         assert body in l(".tiptap p").evaluate("e=>getComputedStyle(e).fontFamily")
+        check_centered(p)
         if preset == "essay":
             k("Control+z")
             expect(l("html")).to_have_attribute("data-template", "mono")

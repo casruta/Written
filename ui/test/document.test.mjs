@@ -79,6 +79,16 @@ test('Word package has ordinary styles and no hidden text, external resources or
   assert.match(canonical['word/document.xml'], /Café &lt;3 &amp;/)
   assert.match(canonical['word/numbering.xml'], /w:start w:val="4"/)
 })
+test('Word centers through paragraph styles without changing any document content', () => {
+  const current = parts(example)
+  const legacy = parts(example, 'legacy')
+  const styles = current['word/styles.xml']
+  assert.match(styles.split('</w:style>')[0], /<w:jc w:val="center"\/>/)
+  assert.equal(styles.match(/<w:basedOn w:val="Normal"\/>/g).length, 4)
+  assert.ok(styles.includes('<w:ind w:left="240" w:right="240"/>'))
+  assert.doesNotMatch(legacy['word/styles.xml'], /<w:jc /)
+  assert.deepEqual(current, { ...legacy, 'word/styles.xml': styles })
+})
 test('templates affect only Word styles and leave every typed character intact', () => {
   const plain = serialize(example)
   const markdown = serialize(example, true)
