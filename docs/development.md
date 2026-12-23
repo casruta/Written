@@ -22,7 +22,7 @@ Verify the downloads against the release checksum file before publishing.
 (cd dist/release && sha256sum -c SHA256SUMS.txt)
 ```
 
-The README links to `Written.exe` at the root of the `downloads` branch. Keep the x64 build under that name and the ARM64 build under `Written-ARM64.exe`. To publish, set the new version, push it to `main` and push a matching tag such as `v1.2.9` on that commit. GitHub Actions builds and tests the tagged commit, then puts both executables, both ZIPs, `update.json`, `SHA256SUMS.txt`, the instructions, the notices and the project license on that branch together. Only that job can write to the repository. In each release, link to the files by their exact `downloads` commit so older releases keep their original builds. Verify the public downloads against the checksums.
+The README links to `Written.exe` at the root of the `downloads` branch. Keep the x64 build under that name and the ARM64 build under `Written-ARM64.exe`. To publish, set the new version, push it to `main` and push the same commit to a branch named after it, such as `publish/written-1.2.9`. GitHub Actions builds and tests that commit, then puts both executables, both ZIPs, `update.json`, `SHA256SUMS.txt`, the instructions, the notices and the project license on that branch together. Only that job can write to the repository. In each release, link to the files by their exact `downloads` commit so older releases keep their original builds. Verify the public downloads against the checksums.
 
 To regenerate the desktop icon after editing its SVG, use Inkscape.
 

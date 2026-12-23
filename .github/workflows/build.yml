@@ -86,10 +86,11 @@ jobs:
           name: windows-screenshots
           path: screenshots
 
-  # Only a version tag such as v1.2.9 publishes. Every other push just tests.
+  # Only a branch such as publish/written-1.2.9 publishes. Every other push
+  # just tests.
   # Installed copies update from the downloads branch.
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/publish/written-')
     needs: [build, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -110,14 +111,14 @@ jobs:
         with:
           name: written-windows
           path: built
-      - name: Check that the tag is a newer version on main
+      - name: Check that the branch names a newer version on main
         env:
-          TAG: ${{ github.ref_name }}
+          BRANCH: ${{ github.ref_name }}
         run: |
           version="$(jq -r .version built/release/update.json)"
           published="$(jq -r .version downloads/update.json)"
-          echo "Published $published, tagged $TAG, built $version"
-          test "$TAG" = "v$version"
+          echo "Published $published, asked for $BRANCH, built $version"
+          test "$BRANCH" = "publish/written-$version"
           test "$version" != "$published"
           test "$(printf '%s\n' "$published" "$version" | sort -V | tail -1)" = "$version"
           git -C source merge-base --is-ancestor HEAD origin/main
