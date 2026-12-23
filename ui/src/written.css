@@ -56,6 +56,12 @@
   --alert: #000;
   --surface: #fff;
   --shadow: 0 16px 52px -14px #0002, 0 3px 9px -3px #0001;
+  /* The document text on screen. Print sets its own values below. */
+  --words: var(--ink);
+  --weight: 450;
+  --tracking: 0;
+  --heading-tracking: -0.02em;
+  --title-tracking: -0.025em;
   --measure: 700px;
   --clearance: 52px;
   --edge: clamp(24px, 3.3vw, 51px);
@@ -72,6 +78,10 @@
   --heading: 'IBM Plex Serif', serif;
   --body: 'IBM Plex Sans', sans-serif;
 }
+/* About 70 characters a line in one column. Two columns need the full width. */
+:root:is([data-template='essay'], [data-template='brief']):not([data-columns='2']) {
+  --measure: 600px;
+}
 :root[data-mode='dark'] {
   color-scheme: dark;
   --paper: #161616;
@@ -86,6 +96,9 @@
   --alert: #f1f1f1;
   --surface: #1d1d1d;
   --shadow: 0 15px 42px #0006;
+  /* Softer than --ink, and light text already looks heavier on a dark page. */
+  --words: var(--text);
+  --weight: 400;
 }
 * {
   box-sizing: border-box;
@@ -455,15 +468,15 @@ button > * {
 }
 .tiptap {
   font-family: var(--body);
-  color: var(--ink);
+  color: var(--words);
   text-align: left;
   outline: none;
   user-select: text;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-weight: 400;
+  font-weight: var(--weight);
   line-height: 1.5625;
-  letter-spacing: 0.008em;
+  letter-spacing: var(--tracking);
   font-kerning: none;
   font-variant-ligatures: none;
   font-feature-settings:
@@ -515,14 +528,14 @@ button > * {
   text-wrap: pretty;
   line-height: 1.22;
   font-weight: 570;
-  letter-spacing: -0.036em;
+  letter-spacing: var(--heading-tracking);
   margin: 1.15em 0 0.55em;
   break-inside: avoid;
   break-after: avoid;
 }
 .tiptap h1 {
   font-size: 1.94em;
-  letter-spacing: -0.047em;
+  letter-spacing: var(--title-tracking);
   margin-bottom: 0.8em;
 }
 .tiptap h2 {
@@ -533,8 +546,11 @@ button > * {
 }
 :root:is([data-template='essay'], [data-template='brief']) .tiptap {
   font-size: 1.125em;
+  font-weight: 400;
   letter-spacing: 0;
   font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+  font-feature-settings: normal;
   line-height: 1.54;
 }
 :root:is([data-template='essay'], [data-template='brief']) .tiptap :is(h1, h2, h3) {
@@ -812,6 +828,11 @@ button.primary:hover:not(:disabled) {
     --text: #222;
     --brand: #333;
     --line: #aaa;
+    --words: black;
+    --weight: 400;
+    --tracking: 0.008em;
+    --heading-tracking: -0.036em;
+    --title-tracking: -0.047em;
     color-scheme: light;
   }
   #intro,
@@ -844,6 +865,10 @@ button.primary:hover:not(:disabled) {
   }
   :root[data-template] .tiptap {
     font-size: 11pt !important;
+    font-variant-ligatures: none;
+    font-feature-settings:
+      'calt' 0,
+      'liga' 0;
   }
   .tiptap {
     caret-color: transparent;
