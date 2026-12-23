@@ -43,7 +43,7 @@ Click Menu or press F10 for files, formatting, one or two columns, and light or 
 ## Your files stay yours
 
 - Save as Word, PDF or Markdown.
-- Drafts stay on your PC, protected with your Windows account.
+- Your draft stays on your PC, protected with your Windows account.
 - Written only goes online when you choose Check for updates.
 
 ## Good to know

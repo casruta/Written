@@ -31,7 +31,7 @@ inkscape build/written.svg --export-width=512 --export-height=512 --export-filen
 inkscape ui/src/written.svg --export-width=512 --export-height=512 --export-filename=build/written-small.png
 ```
 
-The pictures in the README are in `docs/images`, in a light and a dark version. They show the 1.2.9 interface with sample text, at two image pixels for each CSS pixel.
+The pictures in the README are in `docs/images`, in a light and a dark version. They show the 1.2.9 interface with sample text.
 
 ## Test
 
