@@ -126,6 +126,28 @@ function Test-Drag($p, [string]$edge, [int]$dx, [int]$dy) {
   Write-Host "Dragged the $edge edge by $dx, $dy."
 }
 
+function Show-Picture([string]$name) {
+  Start-Sleep -Milliseconds 1200
+  Save-Screen $name
+  $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $PWD "screenshots/$name.png")))
+  Write-Host "PICTURE-START $name"
+  for ($i = 0; $i -lt $data.Length; $i += 4000) { Write-Host ('PIC:' + $data.Substring($i, [Math]::Min(4000, $data.Length - $i))) }
+  Write-Host "PICTURE-END $name"
+}
+$p = Open-App
+Show-Picture 'taskbar-light'
+Close-App $p
+Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize SystemUsesLightTheme 0 -Type DWord
+Stop-Process -Name explorer -Force
+Start-Sleep -Seconds 6
+$p = Open-App
+Show-Picture 'taskbar-dark'
+Close-App $p
+Start-Process explorer (Split-Path $App)
+Start-Sleep -Seconds 5
+Show-Picture 'folder'
+exit 0
+
 $version = (Get-Item $App).VersionInfo.ProductVersion
 $p = Open-App
 [System.Windows.Forms.SendKeys]::SendWait('Typed on Windows ')

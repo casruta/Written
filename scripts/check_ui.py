@@ -1002,6 +1002,62 @@ def reading_test(b):
     ctx.close()
 
 
+def show(name, data):
+    data = base64.b64encode(data).decode()
+    print("PICTURE-START " + name)
+    for i in range(0, len(data), 4000):
+        print("PIC:" + data[i : i + 4000])
+    print("PICTURE-END " + name, flush=True)
+
+
+def pictures(b):
+    text = [
+        "The light on the opposite bank was hardly visible through the rain. A flash of yellow and it was gone. She stood for a while under the roof of the first ferry office and listened to the water move against the pilings, thinking about the letter she had not answered.",
+        "When the ferry finally came around the point it was later than the schedule said it would be, and nobody on the platform seemed surprised. The first passengers off were two women carrying a crate of plums between them. They laughed at something the younger one had said and set the crate down on the wet boards to rest their hands.",
+        "In the office a radio was reading out the weather for the northern districts, and the clerk turned it down so that he could hear what an old man at the window wanted. It turned out that he wanted to know whether the evening boat still stopped at the island, because his sister lived there and he had not told her that he was coming.",
+        "The clerk said that it did, on most days, if someone asked the captain.",
+    ]
+    ctx = b.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce", device_scale_factor=2)
+    p, errors = render(ctx)
+    p.keyboard.press("Control+Alt+1")
+    p.keyboard.insert_text("The first ferry")
+    for i, para in enumerate(text):
+        p.keyboard.press("Enter")
+        p.keyboard.insert_text(para)
+        if i == 0:
+            p.keyboard.press("Enter")
+            p.keyboard.press("Control+Alt+2")
+            p.keyboard.insert_text("Waiting at the office")
+    p.wait_for_timeout(1500)
+
+    def shot(name):
+        p.evaluate("document.fonts.ready")
+        p.evaluate("document.querySelector('#toast').hidden=true; document.querySelector('#scroll').scrollTop=0")
+        p.mouse.move(640, 790)
+        p.wait_for_timeout(300)
+        show(name, p.screenshot())
+
+    for mode in ("light", "dark"):
+        tool(p, "[data-theme=" + mode + "]")
+        for template in ("mono", "essay", "brief"):
+            tool(p, "button[data-template=" + template + "]")
+            p.evaluate("document.activeElement.blur()")
+            shot(template + "-" + mode)
+        tool(p, "button[data-template=essay]")
+        p.locator("#menu-button").click()
+        shot("menu-" + mode)
+        p.keyboard.press("Escape")
+        p.keyboard.press("Control+Shift+2")
+        p.evaluate("document.activeElement.blur()")
+        shot("columns-" + mode)
+        p.keyboard.press("Control+Shift+1")
+        p.keyboard.press("F1")
+        shot("help-" + mode)
+        p.keyboard.press("Escape")
+    print("Picture errors", errors)
+    ctx.close()
+
+
 def previous_test(b):
     ctx = b.new_context(reduced_motion="reduce")
     p, errors = render(ctx)
@@ -1086,6 +1142,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(
             executable_path=BROWSER, headless=True, ignore_default_args=["--hide-scrollbars"]
         )
+        pictures(browser)
         desktop_test(browser)
         long_document_test(browser)
         literal_test(browser)
