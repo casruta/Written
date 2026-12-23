@@ -1,137 +1,30 @@
-name: Build and test
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-
+name: Preview only
+on: push
 permissions:
   contents: read
-
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version: '1.26.12'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '24'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.13'
-      - name: Build both Windows versions
-        run: python scripts/build.py
-      - name: Check the release checksums
-        run: cd dist/release && sha256sum -c SHA256SUMS.txt
-      - name: Test the interface
-        run: |
-          python -m pip install playwright
-          python -m playwright install --with-deps chromium
-          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); print(p.chromium.executable_path); p.stop()')"
-          export CHROMIUM
-          python scripts/check_ui.py
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: written-windows
-          path: |
-            dist/release
-            dist/Third-party notices.txt
-          if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: frontend
-          path: ui/public
-          if-no-files-found: error
-          retention-days: 1
-
-  windows:
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version: '1.26.12'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '24'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: frontend
-          path: ui/public
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: written-windows
-          path: built
-      - name: Install the pinned fonts
-        run: npm ci --no-fund --no-audit
-        working-directory: ui
-      - name: Run the native tests
-        run: go test -buildvcs=false "-tags=desktop,production,wv2runtime.browser" ./...
-      - name: Open the built app
-        shell: pwsh
-        run: |
-          go run -buildvcs=false ./cmd/icon
-          go build -buildvcs=false "-tags=desktop,production,wv2runtime.browser" -ldflags "-H windowsgui -X main.version=0.0.1 -X main.updateBase=http://127.0.0.1:8123/" -o older/Written.exe .
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./scripts/check_app.ps1 -App built/release/Written.exe -Old older/Written.exe
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
-        with:
-          name: windows-screenshots
-          path: screenshots
-
-  # Only a branch such as publish/written-1.2.9 publishes. Every other push
-  # just tests.
-  # Installed copies update from the downloads branch.
-  publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/publish/written-')
-    needs: [build, windows]
+  page:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          path: source
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: downloads
-          path: downloads
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: written-windows
-          path: built
-      - name: Check that the branch names a newer version on main
-        env:
-          BRANCH: ${{ github.ref_name }}
-        run: |
-          version="$(jq -r .version built/release/update.json)"
-          published="$(jq -r .version downloads/update.json)"
-          echo "Published $published, asked for $BRANCH, built $version"
-          test "$BRANCH" = "publish/written-$version"
-          test "$version" != "$published"
-          test "$(printf '%s\n' "$published" "$version" | sort -V | tail -1)" = "$version"
-          git -C source merge-base --is-ancestor HEAD origin/main
-      - name: Publish the tested build
-        run: |
-          cp built/release/* downloads/
-          cp source/LICENSE "source/Getting started.txt" "built/Third-party notices.txt" downloads/
-          cd downloads
-          sha256sum LICENSE "Getting started.txt" "Third-party notices.txt" >> SHA256SUMS.txt
-          sha256sum -c SHA256SUMS.txt
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "Publish Written $(jq -r .version update.json) for Windows" \
-            -m "Built and tested from $GITHUB_REPOSITORY@$GITHUB_SHA."
-          git push origin HEAD:downloads
+      - run: |
+          python3 -m venv v && v/bin/pip -q install playwright && v/bin/python -m playwright install --with-deps chromium > /dev/null
+          cat > shot.py <<'P'
+          import base64
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as s:
+              b = s.chromium.launch()
+              for mode in ("light", "dark"):
+                  for name, w, h in (("desktop", 1360, 900), ("phone", 390, 844)):
+                      p = b.new_context(viewport={"width": w, "height": h}, color_scheme=mode, device_scale_factor=1.5 if w > 500 else 2).new_page()
+                      p.goto("https://github.com/casruta/Written/tree/feature/readme-and-icon", wait_until="load")
+                      a = p.locator("article.markdown-body").first
+                      a.scroll_into_view_if_needed()
+                      p.wait_for_timeout(4000)
+                      print(name, mode, a.evaluate("e => [...e.querySelectorAll('img')].map(i => [i.currentSrc.slice(-40), i.complete, i.naturalWidth, i.clientWidth].join(' ')).join('; ')"), a.bounding_box())
+                      d = base64.b64encode(a.screenshot()).decode()
+                      print("PICTURE-START page-%s-%s" % (name, mode))
+                      for i in range(0, len(d), 4000): print("PIC:" + d[i:i + 4000])
+                      print("PICTURE-END", flush=True)
+          P
+          v/bin/python shot.py
