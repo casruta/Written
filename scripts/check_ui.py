@@ -1014,8 +1014,6 @@ def pictures(b):
     text = [
         "The light on the opposite bank was hardly visible through the rain. A flash of yellow and it was gone. She stood for a while under the roof of the first ferry office and listened to the water move against the pilings, thinking about the letter she had not answered.",
         "When the ferry finally came around the point it was later than the schedule said it would be, and nobody on the platform seemed surprised. The first passengers off were two women carrying a crate of plums between them. They laughed at something the younger one had said and set the crate down on the wet boards to rest their hands.",
-        "In the office a radio was reading out the weather for the northern districts, and the clerk turned it down so that he could hear what an old man at the window wanted. It turned out that he wanted to know whether the evening boat still stopped at the island, because his sister lived there and he had not told her that he was coming.",
-        "The clerk said that it did, on most days, if someone asked the captain.",
     ]
     ctx = b.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce", device_scale_factor=2)
     p, errors = render(ctx)
@@ -1039,13 +1037,13 @@ def pictures(b):
 
     p.keyboard.press("Control+Home")
     for mode in ("light", "dark"):
-        for size in ((1280, 860), (460, 600)):
+        for size in ((460, 630),):
             p.set_viewport_size({"width": size[0], "height": size[1]})
             tool(p, "[data-theme=" + mode + "]")
             for template in ("mono", "essay", "brief"):
                 tool(p, "button[data-template=" + template + "]")
                 p.evaluate("document.activeElement.blur()")
-                shot(f"{template}-{mode}-{size[0]}")
+                shot(f"{template}-{mode}-630")
         p.set_viewport_size({"width": 1280, "height": 860})
         tool(p, "button[data-template=essay]")
         p.wait_for_timeout(4000)
