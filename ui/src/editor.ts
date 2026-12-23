@@ -4,6 +4,7 @@ import { Slice, Fragment } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import { closeHistory } from '@tiptap/pm/history'
 import { type Columns, type Draft, type Node, type Template, templateKey } from './model.ts'
+import { touch } from './host.ts'
 import { byId, buttons, closeMenu, pressed } from './views.ts'
 
 // Make columns part of the document so that undo, autosave and recovery all
@@ -51,7 +52,9 @@ export function centreCaret() {
     const rect = byId('scroll').getBoundingClientRect()
     const y = box.top - rect.top
     // Continuing into the next column can move the caret a full screen up.
-    const wrapped = document.documentElement.classList.contains('long-paper')
+    const wrapped =
+      document.documentElement.classList.contains('long-paper') &&
+      getComputedStyle(editor.view.dom).columnCount === '2'
     if (y > rect.height * 0.59 || (wrapped && y < rect.height * 0.4))
       byId('scroll').scrollTop += y - rect.height * 0.53
     else if (y < rect.height * 0.17) byId('scroll').scrollTop += y - rect.height * 0.28
@@ -184,9 +187,10 @@ export function mount(snapshot: Draft, changed: () => void) {
         'aria-label': 'Document',
         'aria-multiline': 'true',
         spellcheck: 'false',
-        autocorrect: 'off',
+        // A keyboard on glass needs its own corrections. Real keys do not.
+        autocorrect: touch ? 'on' : 'off',
         autocomplete: 'off',
-        autocapitalize: 'off',
+        autocapitalize: touch ? 'sentences' : 'off',
         writingsuggestions: 'false',
         translate: 'no',
         'data-gramm': 'false',
@@ -247,6 +251,7 @@ export function mount(snapshot: Draft, changed: () => void) {
         },
         beforeinput: (_view, event) => {
           if (
+            (touch && event.inputType === 'insertReplacementText') ||
             ![
               'formatItalic',
               'formatUnderline',

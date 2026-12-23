@@ -55,6 +55,10 @@ const system = matchMedia('(prefers-color-scheme: dark)')
 function apply() {
   const root = document.documentElement
   root.dataset.mode = prefs.mode === 'auto' ? (system.matches ? 'dark' : 'light') : prefs.mode
+  // Phones color the area around the clock to match the page.
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', root.dataset.mode === 'dark' ? '#161616' : '#ffffff')
   root.style.setProperty('--size', (16 * prefs.zoom) / 100 + 'px')
   buttons('[data-theme]').forEach((b) => pressed(b, b.dataset.theme === prefs.mode))
   try {

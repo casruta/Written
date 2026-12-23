@@ -11,7 +11,7 @@
 
 <p align="center">
   One file, nothing to install.<br>
-  <a href="https://github.com/casruta/Written/raw/refs/heads/downloads/Written-ARM64.exe">Windows on ARM</a> · <a href="Getting%20started.txt">Getting started</a>
+  <a href="https://github.com/casruta/Written/raw/refs/heads/downloads/Written-ARM64.exe">Windows on ARM</a> · <a href="Getting%20started.txt">Getting started</a> · <a href="docs/iphone.md">Install on an iPhone</a>
 </p>
 
 ## Open it and type
@@ -44,7 +44,7 @@ Click Menu or press F10 for files, formatting, one or two columns, and light or 
 
 - Save as Word, PDF or Markdown.
 - Your draft stays on your PC, protected with your Windows account.
-- Written only goes online when you choose Check for updates.
+- On Windows, Written only goes online when you choose Check for updates.
 
 ## Good to know
 

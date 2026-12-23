@@ -16,6 +16,8 @@ The build checks the Windows GUI headers, CPU architecture, embedded resources a
 
 `update.json` in the same folder holds the version and the checksum of each executable. The app reads it to find an update.
 
+The phone version is in `dist/web`. On `main`, GitHub Actions publishes that folder to GitHub Pages after all tests pass. In the repository's Pages settings, the source must be GitHub Actions. Until then the workflow skips publishing. See [Written on an iPhone](iphone.md) for the steps to install it.
+
 Verify the downloads against the release checksum file before publishing.
 
 ```sh
@@ -31,6 +33,8 @@ inkscape build/written.svg --export-width=512 --export-height=512 --export-filen
 inkscape ui/src/written.svg --export-width=512 --export-height=512 --export-filename=build/written-small.png
 ```
 
+The icons in `ui/web` show the full letter on a square black background, because iOS rounds the corners itself.
+
 The pictures in the README are in `docs/images`, in a light and a dark version. They show the 1.2.9 interface with sample text.
 
 ## Test
@@ -41,7 +45,7 @@ Run the following after building in a Python environment with Playwright and Chr
 python scripts/check_ui.py
 ```
 
-The test loads the production JavaScript and Wails bridge on a loopback origin with simulated native file dialogs. It covers literal typing, paste, the opening animation, narrow layouts, keyboard access, appearance, columns, Word round trips, area and full-view PNGs, exports, recovery failure and earlier drafts. Requests outside the test origin fail the test. The optional standalone HTML stores a draft in browser local storage and uses the browser print dialog for PDF. Browser downloads follow browser settings. Only the Windows app creates document folders.
+The test loads the production JavaScript and Wails bridge on a loopback origin with simulated native file dialogs. It covers literal typing, paste, the opening animation, narrow layouts, keyboard access, appearance, columns, Word round trips, area and full-view PNGs, exports, recovery failure and earlier drafts. Requests outside the test origin fail the test. The optional standalone HTML stores a draft in browser local storage and uses the browser print dialog for PDF. Browser downloads follow browser settings. Only the Windows app creates document folders. The phone test installs `dist/web` from a local server, writes with touch, simulates the share sheet and on-screen keyboard, then reopens the app with the server stopped. Set `PHONE_SCREENSHOTS` to a folder to keep its pictures.
 
 On Windows, run the native tests after building.
 
@@ -63,6 +67,7 @@ For hardware validation, launch on both Windows architectures, check maximize, r
 - internal/paper renders a searchable PDF from the editor document in Go. It wraps left-aligned lines using the selected fonts' glyph widths, embeds the fonts in use and offers a Windows print fallback for unsupported characters.
 - ui/src/written.css centers a writing area with left-aligned text in both column layouts. It is up to 700 CSS pixels wide, or 600 in Essay and Brief with one column, which gives about 70 characters a line. The top margin matches the side margins, up to a third of the window height. The menu overlays the canvas without changing document width. Dark mode sets the document text in the softer interface gray, and Essay and Brief use joined letters such as fi. The print rules keep their own color, weight, spacing and separate letters, so printed pages do not follow the screen settings.
 - ui/src/editor.ts preserves literal typing and plain-text paste. The editor starts with one paragraph. Column count and template live on the document node so they follow undo, recovery and Word saves. Recent WebView2 releases wrap long documents into pairs of columns. Earlier engines balance one continuous pair.
+- ui/src/phone.ts sets up touch screens and offline use in the web version. It keeps the page above the on-screen keyboard. ui/web holds the manifest, icons and service worker, which stores a complete copy of the app under a hash of its files.
 - ui/src/word.ts and read.ts handle the text-oriented DOCX subset. Word inherits left alignment from the Normal style. Word, PDF and print use 1.5-inch top and side margins and a half-inch bottom margin. Files from both previous half-inch layouts still open in place when all six package parts match. The last continuous section balances a two-column document without adding an empty paragraph.
 - ui/src/model.ts handles plain text and Markdown output. It preserves typed Markdown as source. No Markdown, HTML or template code is evaluated.
 - scripts/build.py collects licenses and validates release artifacts.
