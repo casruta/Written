@@ -48,6 +48,6 @@ Click Menu or press F10 for files, formatting, one or two columns, and light or 
 
 ## Good to know
 
-Written isn't signed, so Windows may warn about an unknown publisher. It runs on Windows 11 and most Windows 10 PCs. A few need [Microsoft's WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) first.
+Written isn't signed, so Windows may warn about an unknown publisher. Windows 11 and most Windows 10 PCs already have what it needs. If yours doesn't, get [Microsoft's WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) first.
 
 To build it yourself, see the [development notes](docs/development.md). Written uses the [Apache 2.0 license](LICENSE). The W in its icon comes from [Manufacturing Consent](https://github.com/googlefonts/manufacturing-consent-font), under the [Open Font License](build/LICENSE_FONT).
