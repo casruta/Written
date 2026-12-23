@@ -5,7 +5,7 @@ permissions:
 jobs:
   page:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 6
     steps:
       - run: |
           python3 -m venv v && v/bin/pip -q install playwright && v/bin/python -m playwright install --with-deps chromium > /dev/null
