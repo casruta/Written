@@ -41,6 +41,15 @@ function Save-Screen([string]$name) {
   $canvas.Dispose(); $image.Dispose()
 }
 
+function Get-Pixel([int]$x, [int]$y) {
+  $image = New-Object System.Drawing.Bitmap 1, 1
+  $canvas = [System.Drawing.Graphics]::FromImage($image)
+  $canvas.CopyFromScreen($x, $y, 0, 0, $image.Size)
+  $color = $image.GetPixel(0, 0).ToArgb()
+  $canvas.Dispose(); $image.Dispose()
+  return $color
+}
+
 function Open-App([string]$path = $App) {
   return Wait-App (Start-Process $path -PassThru)
 }
@@ -172,16 +181,20 @@ Write-Host "Written $version opened, accepted typing and paste, restored its dra
 
 # Update an older copy from the menu. It should replace itself and reopen.
 $folder = Split-Path $Old
-$server = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', "`"$(Split-Path $App)`"" -PassThru -WindowStyle Hidden
+$server = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', "`"$(Split-Path $App)`"" -PassThru -WindowStyle Hidden -RedirectStandardError server.log
 try {
   $p = Open-App $Old
+  # The window is maximized. The menu panel is lighter than the page.
+  $page = Get-Pixel 20 330
   [System.Windows.Forms.SendKeys]::SendWait('{F10}')
+  Start-Sleep -Milliseconds 700
+  Write-Host "F10 opened the menu: $((Get-Pixel 20 330) -ne $page)"
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
   Start-Sleep -Milliseconds 500
-  # Check for updates is the ninth item in the menu.
-  [System.Windows.Forms.SendKeys]::SendWait('{DOWN 8}')
-  Start-Sleep -Milliseconds 300
+  # On this 1024-pixel desktop, Menu and Check for updates are both at x = 81.
+  Click-At 81 42
   Save-Screen 'update-menu'
-  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  Click-At 81 356
   Start-Sleep -Seconds 4
   Save-Screen 'update-offer'
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
@@ -196,6 +209,14 @@ try {
   $text = Copy-All
   if ($text -ne $expected) { throw "The updated app opened with '$text'" }
   Close-App $p
+} catch {
+  Get-Content server.log | Write-Host
+  Get-ChildItem $folder -Force | Out-String | Write-Host
+  foreach ($name in 'update-menu', 'update-offer', 'failed') {
+    $file = Join-Path $PWD "screenshots/$name.png"
+    if (Test-Path $file) { Write-Host "SCREEN $name $([Convert]::ToBase64String([IO.File]::ReadAllBytes($file)))" }
+  }
+  throw
 } finally {
   Stop-Process $server
 }
