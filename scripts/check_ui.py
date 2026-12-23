@@ -1121,6 +1121,7 @@ def portable_test(b):
 
 
 if __name__ == "__main__":
+    print((ROOT / "dist/release/SHA256SUMS.txt").read_text(), flush=True)
     with sync_playwright() as pw:
         # Keep native scrollbars enabled to exercise the margins on long pages.
         browser = pw.chromium.launch(
