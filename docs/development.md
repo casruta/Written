@@ -24,10 +24,11 @@ Verify the downloads against the release checksum file before publishing.
 
 The README links to `Written.exe` at the root of the `downloads` branch. Keep the x64 build under that name and the ARM64 build under `Written-ARM64.exe`. To publish, set the new version, push it to `main` and push the same commit to a branch named after it, such as `publish/written-1.2.9`. GitHub Actions builds and tests that commit, then puts both executables, both ZIPs, `update.json`, `SHA256SUMS.txt`, the instructions, the notices and the project license on that branch together. Only that job can write to the repository. In each release, link to the files by their exact `downloads` commit so older releases keep their original builds. Verify the public downloads against the checksums.
 
-To regenerate the desktop icon after editing its SVG, use Inkscape.
+The icon is a W from Manufacturing Consent, tilted 12 degrees. Its license is in `build/LICENSE_FONT`. `build/written.svg` is the full letter, for 40 pixels and up. `ui/src/written.svg` leaves out the letter's hairlines so it stays clear in the app and at 16 to 32 pixels. To regenerate the desktop icon after editing either SVG, use Inkscape.
 
 ```sh
-inkscape ui/src/written.svg --export-width=512 --export-height=512 --export-filename=build/written.png
+inkscape build/written.svg --export-width=512 --export-height=512 --export-filename=build/written.png
+inkscape ui/src/written.svg --export-width=512 --export-height=512 --export-filename=build/written-small.png
 ```
 
 ## Test

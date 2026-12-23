@@ -70,6 +70,7 @@ def licenses():
         folder = UI / "node_modules" / name
         version = json.loads((folder / "package.json").read_text(encoding="utf-8"))["version"]
         include(name + " " + version, folder)
+    include("Manufacturing Consent, the font behind the W in the icon", ROOT / "build")
     text = f"Written {VERSION}   |   Third-party notices\n\n"
     for material, uses in groups.items():
         text += "\n".join(uses) + "\n" + "─" * 64 + "\n" + material + "\n\n"
@@ -179,7 +180,10 @@ def source():
         "LICENSE",
         "README.md",
         "Getting started.txt",
+        "build/LICENSE_FONT",
         "build/written.png",
+        "build/written.svg",
+        "build/written-small.png",
         ".gitignore",
         ".gitattributes",
         "docs/development.md",

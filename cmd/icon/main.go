@@ -2,10 +2,12 @@
 package main
 
 import (
+	"image"
 	"image/png"
 	"log"
 	"os"
 
+	"github.com/nfnt/resize"
 	"github.com/tc-hib/winres"
 	"github.com/tc-hib/winres/version"
 )
@@ -16,13 +18,24 @@ func must(err error) {
 	}
 }
 
+func resized(path string, sizes ...uint) []image.Image {
+	file, err := os.Open(path)
+	must(err)
+	defer file.Close()
+	img, err := png.Decode(file)
+	must(err)
+	var images []image.Image
+	for _, size := range sizes {
+		images = append(images, resize.Resize(size, size, img, resize.Lanczos2))
+	}
+	return images
+}
+
 func main() {
-	imgFile, err := os.Open("build/written.png")
-	must(err)
-	defer imgFile.Close()
-	img, err := png.Decode(imgFile)
-	must(err)
-	ico, err := winres.NewIconFromResizedImage(img, []int{256, 128, 96, 64, 48, 40, 32, 24, 20, 16})
+	images := resized("build/written.png", 256, 128, 96, 64, 48, 40)
+	// The fine lines inside the W blur at these sizes, so they use a plainer one.
+	images = append(images, resized("build/written-small.png", 32, 24, 20, 16)...)
+	ico, err := winres.NewIconFromImages(images)
 	must(err)
 	var rs winres.ResourceSet
 	// Wails uses group resource 3 for Win32 window and taskbar icons.
