@@ -1,4 +1,4 @@
-WRITTEN 1.2.6
+WRITTEN 1.2.8
 A quiet writing app for Windows
 
 OPEN
@@ -13,6 +13,14 @@ Windows 10 PCs include Microsoft Edge WebView2. If yours needs it, the
 Evergreen Runtime is available from Microsoft at
 https://developer.microsoft.com/microsoft-edge/webview2/
 
+UPDATE
+
+Open Menu and choose Check for updates. If there is a newer version,
+Written downloads it, replaces its own file and reopens with your
+draft. You keep one copy of the app, in the same place and under the
+same name. Written only goes online when you choose this. It reads the
+download page on GitHub and sends nothing about you or your writing.
+
 WRITE
 
 Type immediately. Your first keystroke skips the heartbeat and goes
@@ -26,12 +34,14 @@ uses plain text. A system keyboard or other typing utility may have
 its own settings.
 
 Click Menu on the left or press F10 or Alt + F. The menu shows
-your word count, save status, file options, formatting, layout and
-window controls. Scroll inside the menu on a short screen. Press
+your word count, save status, file options, formatting and layout.
+Scroll inside the menu on a short screen. Press
 Esc or click back in the document to return to writing.
 
-Drag the blank area at the top to move the window. Choose Minimize,
-Maximize, Restore or Close Written from the bottom of the menu.
+Drag the blank area at the top to move the window. Minimize,
+Maximize or Restore, and Close are in the top right corner. Written
+opens maximized. Choose Restore, then drag any edge or corner to
+make the window wider, narrower, taller or shorter.
 
 Choose a template for the whole document. Your words and punctuation
 stay the same.

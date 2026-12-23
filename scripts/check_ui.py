@@ -52,7 +52,7 @@ window.chrome.webview={postMessage(data) {
   const method=name.split('.').pop();
   window.commands.push(method);
   let result=null,error='';
-  if (name===':wails:WindowIsMaximised') result=false;
+  if (name===':wails:WindowIsMaximised') result=Boolean(window.maximised);
   else if (method==='Restore') result={snapshot:localStorage.getItem('testdraft')||'',
     filename:localStorage.getItem('testname')||'',warning:'',hasLaunch:false};
   else if (method==='Remember'||method==='Begin') {
@@ -87,7 +87,12 @@ window.chrome.webview={postMessage(data) {
     else if(window.cancelExport) result=''
     else {result=args[1]+'.'+args[2];window.disk[result]=args[0]; if(args[2]==='md')window.textFile=true}
   }
-  else if(!['Ready','Finish'].includes(method))error='unexpected method '+method;
+  else if(method==='CheckUpdate'){
+    if(window.offline) error='Couldn’t reach the download page.'
+    else result={current:'1.0.0',latest:window.latest||''}
+  }
+  else if(method==='InstallUpdate'){ if(window.failUpdate) error='Nothing was changed.' }
+  else if(!['Ready','Finish','Restart'].includes(method))error='unexpected method '+method;
   setTimeout(()=>window.wails.Callback(JSON.stringify({callbackid:callbackID,result,error})),3)
 }};
 """
@@ -162,7 +167,9 @@ def check_margins(p):
           return [text.left, innerWidth - text.right, text.top + scroll.scrollTop]
         }""")
         assert max(abs(left - expected), abs(right - expected)) < 0.05, (width, left, right)
-        assert top == (110 if height == 881 else 78), (width, top)
+        # The top matches the sides, up to a third of the window height.
+        wanted = max(110 if height == 881 else 78, min(expected, height / 3))
+        assert abs(top - wanted) < 0.05, (width, top, wanted)
     p.set_viewport_size(original)
 
 
@@ -186,7 +193,12 @@ def check_layout(p):
         height = 420 if width <= 480 else 881 if width >= 1161 else 790
         p.set_viewport_size({"width": width, "height": height})
         p.mouse.move(width / 2, 4)
-        expect(p.locator("button:visible")).to_have_count(1)
+        # Only Menu and the three window buttons show over the page.
+        expect(p.locator("button:visible")).to_have_count(4)
+        caption = p.locator("#caption").bounding_box()
+        assert caption["y"] == 0 and caption["x"] + caption["width"] == width, caption
+        assert caption["x"] > toggle.bounding_box()["x"] + toggle.bounding_box()["width"]
+        assert caption["y"] + caption["height"] <= p.locator("#scroll").bounding_box()["y"]
         expect(toggle).to_have_attribute("aria-expanded", "false")
         text = p.locator(".tiptap").bounding_box()
         button = toggle.bounding_box()
@@ -200,7 +212,7 @@ def check_layout(p):
         if width >= 1120:
             box = menu.bounding_box()
             assert abs(box["x"] * 2 + box["width"] - text["x"]) < 0.05
-        for group in ("files", "styles", "layout", "view", "caption"):
+        for group in ("files", "styles", "layout", "view"):
             expect(p.locator("#" + group)).to_be_visible()
         assert menu.evaluate("""el => {
           const box = el.getBoundingClientRect()
@@ -212,8 +224,8 @@ def check_layout(p):
             && (innerWidth < 1120 || box.right < document.querySelector('.tiptap').getBoundingClientRect().left)
         }"""), width
         p.keyboard.press("ArrowUp")
-        expect(p.locator("[data-act=close]")).to_be_focused()
-        expect(p.locator("[data-act=close]")).to_be_in_viewport()
+        expect(p.locator("[data-theme=auto]")).to_be_focused()
+        expect(p.locator("[data-theme=auto]")).to_be_in_viewport()
         p.keyboard.press("Tab")
         expect(p.locator("[data-act=new]")).to_be_focused()
         p.keyboard.press("Escape")
@@ -235,10 +247,101 @@ def check_layout(p):
     p.mouse.click(400, 300)
     expect(menu).to_be_hidden()
     p.set_viewport_size(original)
-    tool(p, "[data-act=max]")
-    tool(p, "[data-act=min]")
+    p.locator("[data-act=max]").click()
+    p.locator("[data-act=min]").click()
     assert p.evaluate("window.messages.includes('Wt') && window.messages.includes('Wm')")
     expect(p.locator(".tiptap")).to_be_focused()
+
+
+def check_resizing(p):
+    # Every edge and corner starts exactly one native resize.
+    size = p.viewport_size
+    w, h = size["width"], size["height"]
+    p.evaluate("window.wails.flags.enableResize = true")
+    points = {
+        "n": (w / 2, 2), "s": (w / 2, h - 2), "w": (2, h / 2), "e": (w - 2, h / 2),
+        "nw": (4, 4), "ne": (w - 4, 4), "sw": (12, h - 12), "se": (w - 12, h - 12),
+    }
+
+    def press(x, y):
+        p.evaluate("window.messages = []")
+        p.mouse.move(x, y)
+        p.mouse.down()
+        p.mouse.up()
+        return p.evaluate("window.messages.filter(x => /^(resize|drag)/.test(x))")
+
+    cursors = {"n": "ns", "s": "ns", "w": "ew", "e": "ew"}
+    cursors |= {"nw": "nwse", "se": "nwse", "ne": "nesw", "sw": "nesw"}
+    for edge, (x, y) in points.items():
+        assert press(x, y) == ["resize:" + edge + "-resize"], edge
+        cursor = p.evaluate(
+            "([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor", [x, y]
+        )
+        assert cursor == cursors[edge] + "-resize", (edge, cursor)
+    assert press(w / 2, h / 2) == []
+    # A maximized window has no handles, so its corner belongs to Close.
+    p.evaluate("window.maximised = true; window.dispatchEvent(new Event('resize'))")
+    expect(p.locator("#max")).to_have_attribute("aria-label", "Restore")
+    expect(p.locator("#edges")).to_be_hidden()
+    assert p.evaluate(
+        "document.elementFromPoint(innerWidth - 1, 0).closest('button')?.dataset.act === 'close'"
+    )
+    assert press(2, h / 2) == []
+    p.evaluate("window.maximised = false; window.dispatchEvent(new Event('resize'))")
+    expect(p.locator("#max")).to_have_attribute("aria-label", "Maximize")
+    expect(p.locator("#edges")).not_to_have_attribute("hidden", "")
+    p.locator(".tiptap").click()
+
+
+def update_test(b):
+    ctx = b.new_context(reduced_motion="reduce")
+    p, errors = render(ctx)
+    l = p.locator
+    p.keyboard.type("keep this draft")
+    expect(l("#status")).to_have_text("Draft saved")
+    ran = "name => window.commands.filter(x => x === name).length"
+    # Nothing goes online until the button is used.
+    assert not p.evaluate(ran, "CheckUpdate")
+
+    def dismiss(text):
+        expect(l("#description")).to_contain_text(text)
+        l("#accept").click()
+        expect(l("#scroll")).not_to_have_attribute("inert", "")
+
+    tool(p, "#update")
+    expect(l("#toast")).to_have_text("Written 1.0.0 is the latest version.")
+    p.evaluate("window.offline = true")
+    tool(p, "#update")
+    dismiss("reach the download page")
+    expect(l("#toast")).to_be_hidden()
+    p.evaluate("window.offline = false; window.latest = '1.1.0'")
+    tool(p, "#update")
+    expect(l("#heading")).to_have_text("Update to Written 1.1.0?")
+    l("#cancel").click()
+    expect(l("#scroll")).not_to_have_attribute("inert", "")
+    assert not p.evaluate(ran, "InstallUpdate")
+    p.evaluate("window.failUpdate = true")
+    tool(p, "#update")
+    l("#accept").click()
+    dismiss("Nothing was changed")
+    assert not p.evaluate(ran, "Restart")
+    p.evaluate("window.failUpdate = false")
+    p.keyboard.type(" too")
+    tool(p, "#update")
+    l("#accept").click()
+    # The page's security policy blocks wait_for_function.
+    for _ in range(40):
+        if p.evaluate(ran, "Restart"):
+            break
+        p.wait_for_timeout(50)
+    assert p.evaluate(ran, "Restart") == 1
+    # The latest words are in the recovery draft before Written restarts.
+    assert p.evaluate("window.commands.lastIndexOf('Remember') < window.commands.indexOf('Restart')")
+    assert "keep this draft too" in p.evaluate("localStorage.testdraft")
+    assert not p.evaluate(ran, "Finish")
+    assert not errors, errors
+    ctx.close()
+    print("Update check, offline, cancel, failed download and restart passed.", flush=True)
 
 
 def choose(p, name, data):
@@ -252,6 +355,7 @@ def desktop_test(b):
     loc = p.locator
     check_layout(p)
     check_margins(p)
+    check_resizing(p)
     expect(loc("html")).to_have_attribute("data-mode", "dark")
     expect(loc("html")).to_have_attribute("data-columns", "1")
     expect(
@@ -474,7 +578,7 @@ def desktop_test(b):
     loc("#cancel").click()
     assert not p.evaluate('window.commands.includes("Finish")')
     p.evaluate("window.storageError=false")
-    tool(p, "[data-act=close]")
+    loc("[data-act=close]").click()
     p.wait_for_timeout(170)
     assert p.evaluate('window.commands.includes("Finish")')
     assert "X" in p.evaluate("localStorage.getItem('testdraft')")
@@ -742,6 +846,7 @@ def screenshot_test(b):
     tool(p, "[data-act=capture]")
     expect(l("#grab")).to_be_visible()
     expect(l("#menu-button")).to_be_hidden()
+    expect(l("#caption")).to_be_hidden()
     p.mouse.click(200, 200)
     expect(l("#grab")).to_be_visible()
     p.mouse.move(0, 0)
@@ -869,6 +974,7 @@ def portable_test(b):
     p, errors = render(ctx, False)
     p.locator("#menu-button").click()
     expect(p.locator("#caption")).to_be_hidden()
+    expect(p.locator("#update")).to_be_hidden()
     p.keyboard.insert_text("A portable page")
     expect(p.locator("#menu")).to_be_hidden()
     p.keyboard.press("Enter")
@@ -903,5 +1009,6 @@ if __name__ == "__main__":
         immediate_paste_test(browser)
         screenshot_test(browser)
         previous_test(browser)
+        update_test(browser)
         portable_test(browser)
         browser.close()

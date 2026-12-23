@@ -168,10 +168,28 @@ export function setupWindow() {
   introduction()
   if (runtime) {
     document.body.classList.add('desktop')
-    byId('caption').hidden = false
+    const caption = byId('caption')
+    const edges = byId('edges')
+    const max = byId('max')
+    caption.hidden = false
+    byId('update').hidden = false
+    // Keep the document selection when a window button is clicked.
+    caption.addEventListener('mousedown', (event) => event.preventDefault())
+    // Wails has thin borders of its own, whose cursor the page covers and
+    // which stay active over the Close button of a maximized window.
+    if (window.wails) window.wails.flags.borderThickness = -Infinity
+    edges.addEventListener('mousedown', (event) => {
+      const edge = (event.target as HTMLElement).dataset.edge
+      if (event.button !== 0 || !edge) return
+      event.preventDefault()
+      window.WailsInvoke?.('resize:' + edge + '-resize')
+    })
     const maximised = async () => {
       const full = await runtime!.WindowIsMaximised()
-      byId('max').textContent = full ? 'Restore' : 'Maximize'
+      caption.classList.toggle('full', full)
+      max.title = full ? 'Restore' : 'Maximize'
+      max.setAttribute('aria-label', max.title)
+      edges.hidden = full
     }
     window.addEventListener('resize', maximised)
     void maximised()

@@ -186,7 +186,26 @@ async function replace(action: 'open' | 'launch' | 'new') {
   readyStatus()
   if (notice) toast(notice, 6800)
 }
-async function finish() {
+async function updateApp() {
+  toast('Checking for updates…', 20000)
+  const found = await host.CheckUpdate().finally(() => (byId('toast').hidden = true))
+  if (!found.latest) {
+    toast('Written ' + found.current + ' is the latest version.')
+    return
+  }
+  const answer = await ask(
+    'Update to Written ' + found.latest + '?',
+    'You have ' + found.current + '. Written replaces itself, then reopens with your draft.',
+    'Update',
+    false,
+    true,
+  )
+  if (answer !== 'accept') return
+  toast('Downloading Written ' + found.latest + '…', 600000)
+  await host.InstallUpdate().finally(() => (byId('toast').hidden = true))
+  await finish(true)
+}
+async function finish(restart = false) {
   if (!native) return
   await drain()
   try {
@@ -201,7 +220,8 @@ async function finish() {
     )
     if (answer === 'cancel' || (answer === 'accept' && !(await save()))) return
   }
-  await host.Finish()
+  if (restart) await host.Restart()
+  else await host.Finish()
 }
 async function fileAction(action: string) {
   if (busy) {
@@ -259,7 +279,8 @@ async function fileAction(action: string) {
         )
         if (answer === 'accept') window.print()
       }
-    } else if (action === 'close') await finish()
+    } else if (action === 'update') await updateApp()
+    else if (action === 'close') await finish()
   } catch (err) {
     await ask('Couldn’t finish that action', message(err))
   } finally {
@@ -309,6 +330,7 @@ function activate(action: string) {
     case 'md':
     case 'pdf':
     case 'capture':
+    case 'update':
     case 'close':
       void fileAction(action)
       break
@@ -399,8 +421,9 @@ async function init() {
       }
       if (start.warning) current.dirty = true
     }
-    if (start.warning || start.hasLaunch) dismissIntro()
+    if (start.warning || start.hasLaunch || start.updated) dismissIntro()
     if (start.warning) toast(start.warning, 7800)
+    else if (start.updated) toast('Updated to Written ' + start.updated)
     dirty = current.dirty
     mount(current, changed)
     if (start.hasLaunch) window.setTimeout(() => void fileAction('launch'), 150)
@@ -415,6 +438,15 @@ async function init() {
   label()
   readyStatus()
   document.addEventListener('keydown', shortcut, true)
+  // Windows opens the hidden system menu when F10 is released, which would
+  // take the next keys away from Written's own menu.
+  document.addEventListener(
+    'keyup',
+    (e) => {
+      if (e.key === 'F10' && !e.shiftKey) e.preventDefault()
+    },
+    true,
+  )
   buttons('[data-act]').forEach((b) => {
     b.addEventListener('click', () => activate(b.dataset.act!))
   })

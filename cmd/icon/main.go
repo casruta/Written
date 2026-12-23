@@ -28,14 +28,14 @@ func main() {
 	// Wails uses group resource 3 for Win32 window and taskbar icons.
 	must(rs.SetIcon(winres.ID(3), ico))
 	rs.SetManifest(winres.AppManifest{
-		Identity:    winres.AssemblyIdentity{Name: "Written.Writer", Version: [4]uint16{1, 2, 6, 0}},
+		Identity:    winres.AssemblyIdentity{Name: "Written.Writer", Version: [4]uint16{1, 2, 8, 0}},
 		Description: "Written", DPIAwareness: winres.DPIPerMonitorV2,
 		UseCommonControlsV6: true, LongPathAware: true, Compatibility: winres.Win10AndAbove,
 	})
 	var vi version.Info
-	vi.SetProductVersion("1.2.6.0")
-	vi.SetFileVersion("1.2.6.0")
-	for k, v := range map[string]string{"ProductName": "Written", "FileDescription": "Written · Focused writing", "InternalName": "Written", "OriginalFilename": "Written.exe", "FileVersion": "1.2.6", "ProductVersion": "1.2.6"} {
+	vi.SetProductVersion("1.2.8.0")
+	vi.SetFileVersion("1.2.8.0")
+	for k, v := range map[string]string{"ProductName": "Written", "FileDescription": "Written · Focused writing", "InternalName": "Written", "OriginalFilename": "Written.exe", "FileVersion": "1.2.8", "ProductVersion": "1.2.8"} {
 		must(vi.Set(0x409, k, v))
 	}
 	rs.SetVersionInfo(vi)

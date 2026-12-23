@@ -14,6 +14,7 @@ import (
 	rt "github.com/wailsapp/wails/v2/pkg/runtime"
 	"written.local/written/internal/files"
 	"written.local/written/internal/paper"
+	"written.local/written/internal/update"
 )
 
 type Startup struct {
@@ -21,6 +22,7 @@ type Startup struct {
 	Filename  string `json:"filename"`
 	Warning   string `json:"warning"`
 	HasLaunch bool   `json:"hasLaunch"`
+	Updated   string `json:"updated"`
 }
 type Choice struct {
 	Name   string `json:"name"`
@@ -33,6 +35,10 @@ func (a *Desktop) Restore() Startup {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	out := Startup{HasLaunch: a.launch != ""}
+	if a.updated {
+		out.Updated = version
+		a.updated = false
+	}
 	s, err := a.recovery.Load()
 	if err != nil {
 		backup := a.recovery.Path + "." + time.Now().Format("20060102-150405") + ".bak"
@@ -74,6 +80,59 @@ func (a *Desktop) Ready() { a.ready.Store(true) }
 func (a *Desktop) Finish() {
 	a.closing.Store(true)
 	go rt.Quit(a.ctx)
+}
+
+type Update struct {
+	Current string `json:"current"`
+	Latest  string `json:"latest"`
+}
+
+// CheckUpdate asks the download page for a newer version. Latest is empty when
+// there is none. Nothing about the user or the document is sent.
+func (a *Desktop) CheckUpdate() (Update, error) {
+	out := Update{Current: version}
+	release, err := update.New(updateBase).Check(a.ctx, version)
+	if err != nil {
+		return out, err
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.release = release
+	if release != nil {
+		out.Latest = release.Version
+	}
+	return out, nil
+}
+
+// InstallUpdate replaces this executable. The running copy keeps working.
+func (a *Desktop) InstallUpdate() error {
+	a.mu.Lock()
+	release, installed := a.release, a.installed
+	a.mu.Unlock()
+	if installed {
+		// Closing was cancelled after an earlier update. It only needs a restart.
+		return nil
+	}
+	path, err := executable()
+	if err != nil {
+		return update.ErrFolder
+	}
+	if err = update.New(updateBase).Install(a.ctx, release, path); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.installed = true
+	a.mu.Unlock()
+	return nil
+}
+
+// Restart opens the installed update once this version has closed.
+func (a *Desktop) Restart() error {
+	if err := openUpdated(); err != nil {
+		return errors.New("Written was updated. Close it and open it again to use the new version.")
+	}
+	a.Finish()
+	return nil
 }
 
 func (a *Desktop) Remember(snapshot string) error {
