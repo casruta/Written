@@ -1,5 +1,5 @@
 import { captureDocument, cancelCapture } from './capture.ts'
-import { toBase64, fromBase64, native, host, runtime } from './host.ts'
+import { toBase64, fromBase64, native, touch, host, runtime } from './host.ts'
 import {
   type Draft,
   fresh,
@@ -11,6 +11,7 @@ import {
 import { encodeWord } from './word.ts'
 import { decodeWord, decodeText } from './read.ts'
 import { editor, mount, format, refocus, setColumns, setTemplate, modelForFile } from './editor.ts'
+import { setupPhone } from './phone.ts'
 import {
   byId,
   buttons,
@@ -61,7 +62,7 @@ function setStatus(text: string, state = 'ok') {
 function readyStatus() {
   byId('save').title =
     name && native ? 'Save changes to the Word file (Ctrl+S)' : 'Save a Word document (Ctrl+S)'
-  if (!dirty && name) setStatus(native ? 'Saved' : 'Downloaded')
+  if (!dirty && name) setStatus(native || touch ? 'Saved' : 'Downloaded')
   else if (!dirty && !name && !editor.getText().trim()) setStatus('New document', 'blank')
   else setStatus('Draft saved')
 }
@@ -396,6 +397,7 @@ async function init() {
   initAppearance(refocus)
   setupWindow()
   setupMenu(refocus)
+  if (!native) setupPhone()
   buttons('button[data-template]').forEach((button) => {
     button.onclick = () => {
       if (!initialized || busy) return

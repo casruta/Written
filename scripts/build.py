@@ -1,4 +1,4 @@
-"""Build two portable Windows releases, a standalone browser file and source."""
+"""Build two portable Windows releases, the phone version, a standalone browser file and source."""
 
 import hashlib
 import json
@@ -77,6 +77,7 @@ def licenses():
     # Keep the project license with standalone copies as well as both ZIPs.
     text = (ROOT / "LICENSE").read_text(encoding="utf-8") + "\n\n" + text
     (UI / "public" / "licenses.txt").write_text(text, encoding="utf-8", newline="\n")
+    (OUT / "web" / "licenses.txt").write_text(text, encoding="utf-8", newline="\n")
     with (OUT / "Written.html").open("a", encoding="utf-8", newline="\n") as f:
         f.write("\n<!--\n" + text.replace("--", "—") + "\n-->\n")
 
@@ -183,6 +184,7 @@ def source():
         ".gitignore",
         ".gitattributes",
         "docs/development.md",
+        "docs/iphone.md",
         "docs/banner.svg",
         "docs/download.svg",
         ".github/workflows/build.yml",
@@ -201,6 +203,7 @@ def source():
         "ui/src/*.html",
         "ui/src/*.svg",
         "ui/test/*.test.mjs",
+        "ui/web/*",
     ):
         names.extend(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern) if p.is_file())
     with zipfile.ZipFile(
@@ -261,7 +264,7 @@ if __name__ == "__main__":
         run(npm, "ci", "--no-fund", "--no-audit", cwd=UI)
     run(npm, "run", "check", cwd=UI)
     run(npm, "test", cwd=UI)
-    run(npm, "run", "build", "--", "--standalone", cwd=UI)
+    run(npm, "run", "build", "--", "--standalone", "--web", cwd=UI)
     run("go", "run", "-buildvcs=false", "./cmd/icon")
     run("go", "mod", "verify")
     licenses()

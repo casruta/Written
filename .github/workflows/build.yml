@@ -47,6 +47,39 @@ jobs:
           path: ui/public
           if-no-files-found: error
           retention-days: 1
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: dist/web
+
+  # Publish the phone version once every test has passed on main.
+  phone:
+    needs: [build, windows]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Check that GitHub Pages is turned on
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kind="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type || true)"
+          if [ "$kind" = workflow ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not published. Set the Pages source to GitHub Actions, then run this workflow again."
+          fi
+      - uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5
+        id: deploy
+        if: steps.pages.outputs.ready == 'true'
 
   windows:
     needs: build

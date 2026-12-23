@@ -4,6 +4,8 @@ All fixture files and IPC messages stay on this machine.
 """
 
 import base64
+import functools
+import http.server
 import io
 import json
 import os
@@ -11,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -996,6 +999,139 @@ def portable_test(b):
     ctx.close()
 
 
+def phone_test(b, screenshots=None):
+    """Install the phone version, write with touch, then reopen it with the server gone."""
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    with tempfile.TemporaryDirectory() as d:
+        # The published copy lives in a folder, as it does on GitHub Pages.
+        shutil.copytree(ROOT / "dist/web", Path(d) / "written")
+        server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), functools.partial(Quiet, directory=d)
+        )
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        address = f"http://127.0.0.1:{server.server_port}/written/"
+        ctx = b.new_context(
+            viewport={"width": 393, "height": 852},
+            device_scale_factor=2,
+            has_touch=True,
+            is_mobile=True,
+            reduced_motion="reduce",
+        )
+        ctx.add_init_script(
+            """
+            window.shared = [];
+            navigator.canShare = () => true;
+            navigator.share = async ({ files }) => {
+              if (window.closeSheet) throw new DOMException('closed', 'AbortError');
+              window.shared.push([files[0].name, files[0].size]);
+            };
+            """
+        )
+        p = ctx.new_page()
+        p.set_default_timeout(4000)
+        errors = []
+        p.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" else None)
+        p.on("pageerror", lambda err: errors.append(str(err)))
+        l = p.locator
+
+        def shot(name):
+            if screenshots:
+                p.screenshot(path=Path(screenshots) / (name + ".png"))
+
+        def menu(target):
+            l("#menu-button").tap()
+            l("#menu " + target).tap()
+
+        p.goto(address)
+        p.evaluate("navigator.serviceWorker.ready.then(() => true)")
+        editor = l(".tiptap")
+        expect(editor).to_have_attribute("autocapitalize", "sentences")
+        expect(editor).to_have_attribute("autocorrect", "on")
+        editor.tap()
+        menu("[data-act=title]")
+        p.keyboard.insert_text("Notes from the corner table")
+        p.keyboard.press("Enter")
+        p.keyboard.insert_text("The rain keeps everyone inside a little longer.")
+        expect(l(".tiptap h1")).to_have_text("Notes from the corner table")
+        expect(l("#status")).to_have_text("Draft saved")
+        shot("writing-dark")
+
+        l("#menu-button").tap()
+        shot("menu")
+        for button in l("#menu button:visible").all():
+            assert button.bounding_box()["height"] >= 44, button.inner_text()
+        for hidden in ("pdf", "print", "capture", "help", "update"):
+            expect(l(f"#menu [data-act={hidden}]")).to_be_hidden()
+        l("#menu [data-act=undo]").tap()
+        expect(editor).not_to_contain_text("longer.")
+        menu("[data-act=redo]")
+        expect(editor).to_contain_text("longer.")
+        assert p.evaluate("document.documentElement.scrollWidth") == 393
+
+        # Closing the share sheet keeps the draft. Sharing saves it.
+        p.evaluate("window.closeSheet = true")
+        menu("[data-act=save]")
+        expect(l("#scroll")).not_to_have_attribute("inert", "")
+        assert p.evaluate("window.shared.length") == 0
+        menu("[data-act=new]")
+        l("#accept").tap()
+        expect(editor).to_contain_text("longer.")
+        p.evaluate("window.closeSheet = false")
+        menu("[data-act=save]")
+        expect(l("#status")).to_have_text("Saved")
+        name, size = p.evaluate("window.shared[0]")
+        assert name == "Notes from the corner table.docx" and size > 1000
+        menu("[data-act=md]")
+        expect(l("#toast")).to_contain_text(".md")
+        assert p.evaluate("window.shared.length") == 2
+
+        # The on-screen keyboard covers the page. The last line stays above it.
+        editor.tap()
+        p.keyboard.press("Control+End")
+        for i in range(40):
+            p.keyboard.press("Enter")
+            p.keyboard.insert_text(f"Line {i}")
+        p.evaluate(
+            """() => {
+              Object.defineProperty(visualViewport, 'height', { get: () => 480, configurable: true })
+              visualViewport.dispatchEvent(new Event('resize'))
+            }"""
+        )
+        expect(l("html")).to_have_attribute("style", re.compile("--visible: 480px"))
+        p.wait_for_timeout(100)
+        assert l(".tiptap > :last-child").evaluate("e => e.getBoundingClientRect().bottom") < 480
+        assert l("#scroll").evaluate("e => Math.round(e.getBoundingClientRect().bottom)") == 480
+        l("#menu-button").tap()
+        assert l("#menu").evaluate("e => e.getBoundingClientRect().bottom") <= 480
+        menu_theme = l("#menu [data-theme=light]")
+        menu_theme.scroll_into_view_if_needed()
+        menu_theme.tap()
+        expect(l("meta[name=theme-color]")).to_have_attribute("content", "#ffffff")
+        expect(l("#status")).to_have_text("Draft saved")
+
+        # Two columns from the computer read as one on a phone.
+        p.evaluate("document.documentElement.dataset.columns = '2'")
+        assert editor.evaluate("e => getComputedStyle(e).columnCount") == "1"
+
+        server.shutdown()
+        server.server_close()
+        p.close()
+        p = ctx.new_page()
+        p.on("pageerror", lambda err: errors.append(str(err)))
+        l = p.locator
+        p.goto(address)
+        expect(l(".tiptap")).to_contain_text("Line 39")
+        expect(l("html")).to_have_attribute("data-mode", "light")
+        shot("offline-light")
+        assert not errors, errors
+        ctx.close()
+    print("Phone install, touch, share sheet, keyboard and offline reopening passed.", flush=True)
+
+
 if __name__ == "__main__":
     with sync_playwright() as pw:
         # Keep native scrollbars enabled to exercise the margins on long pages.
@@ -1011,4 +1147,5 @@ if __name__ == "__main__":
         previous_test(browser)
         update_test(browser)
         portable_test(browser)
+        phone_test(browser, os.environ.get("PHONE_SCREENSHOTS"))
         browser.close()

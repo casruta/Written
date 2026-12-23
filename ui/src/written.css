@@ -101,6 +101,9 @@ body {
   margin: 0;
   overflow: hidden;
 }
+html {
+  background: var(--paper);
+}
 body {
   font: 430 12.5px/1.45 var(--ui);
   font-variant-ligatures: none;
@@ -713,6 +716,74 @@ button.primary:hover:not(:disabled) {
 @media (max-width: 440px) {
   :root {
     --edge: 18px;
+  }
+}
+/* Touch screens. --visible is the height above the on-screen keyboard. */
+.touch {
+  --edge: 24px;
+  --visible: 100vh;
+  -webkit-text-size-adjust: 100%;
+}
+.touch button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch #scroll {
+  bottom: auto;
+  height: calc(var(--visible) - var(--clearance));
+}
+.touch #page {
+  padding-bottom: calc(var(--visible) * 0.46);
+}
+.touch #menu-button {
+  --width: 60px;
+  height: 44px;
+  top: 4px;
+  font-size: 15px;
+}
+.touch #menu {
+  --width: min(100vw - 20px, 300px);
+  top: 50px;
+  max-height: calc(var(--visible) - 62px);
+  font-size: 15px;
+}
+.touch #menu button {
+  height: 44px;
+  padding-inline: 10px;
+}
+.touch #menu #view button {
+  padding-inline: 2px;
+}
+.touch .details {
+  font-size: 13px;
+}
+.touch #filename {
+  font-size: 15px;
+}
+.touch :is(kbd, [data-act='pdf'], [data-act='print'], [data-act='capture'], [data-act='help']) {
+  display: none !important;
+}
+.touch #toast {
+  font-size: 14px;
+  width: max-content;
+  bottom: auto;
+  top: calc(var(--visible) - 22px);
+  transform: translate(-50%, -100%);
+}
+.touch dialog {
+  font-size: 15px;
+}
+.touch form button {
+  height: 44px;
+}
+/* A document keeps its two columns. A phone shows them as one. */
+@media (max-width: 700px) {
+  .touch #layout {
+    display: none;
+  }
+  .touch[data-columns='2'] .tiptap {
+    column-count: 1;
+    column-height: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {

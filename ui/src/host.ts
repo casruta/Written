@@ -48,6 +48,22 @@ function download(data: BlobPart, name: string, type: string) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 20000)
 }
+// The share sheet is how iOS saves a file, sends it or opens it elsewhere.
+// Returns false when the author closes it without choosing anything.
+async function handOver(data: BlobPart, name: string, type: string) {
+  const file = new File([data], name, { type })
+  if (!touch || !navigator.canShare?.({ files: [file] })) {
+    download(data, name, type)
+    return true
+  }
+  try {
+    await navigator.share({ files: [file] })
+    return true
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') return false
+    throw err
+  }
+}
 const key = 'written.preview.v1'
 const browserHost: Host = {
   async Restore() {
@@ -98,12 +114,9 @@ const browserHost: Host = {
     })
   },
   async Save(encoded, suggestion) {
-    download(
-      fromBase64(encoded),
-      suggestion + '.docx',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    )
-    return suggestion + '.docx'
+    const name = suggestion + '.docx'
+    const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    return (await handOver(fromBase64(encoded), name, type)) ? name : ''
   },
   async Export(text, suggestion, kind) {
     if (kind === 'pdf') {
@@ -111,10 +124,10 @@ const browserHost: Host = {
       return ''
     }
     const name = suggestion + '.md'
-    download(text, name, 'text/markdown;charset=utf-8')
-    return name
+    return (await handOver(text, name, 'text/markdown;charset=utf-8')) ? name : ''
   },
 }
 export const native = Boolean(window.go?.main?.Desktop)
+export const touch = !native && matchMedia('(pointer: coarse)').matches
 export const host = window.go?.main?.Desktop ?? browserHost
 export const runtime = window.runtime
