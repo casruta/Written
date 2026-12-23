@@ -172,6 +172,7 @@ export function setupWindow() {
     const edges = byId('edges')
     const max = byId('max')
     caption.hidden = false
+    byId('update').hidden = false
     // Keep the document selection when a window button is clicked.
     caption.addEventListener('mousedown', (event) => event.preventDefault())
     // Wails has thin borders of its own, whose cursor the page covers and

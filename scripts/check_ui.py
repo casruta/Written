@@ -87,7 +87,12 @@ window.chrome.webview={postMessage(data) {
     else if(window.cancelExport) result=''
     else {result=args[1]+'.'+args[2];window.disk[result]=args[0]; if(args[2]==='md')window.textFile=true}
   }
-  else if(!['Ready','Finish'].includes(method))error='unexpected method '+method;
+  else if(method==='CheckUpdate'){
+    if(window.offline) error='Couldn’t reach the download page.'
+    else result={current:'1.0.0',latest:window.latest||''}
+  }
+  else if(method==='InstallUpdate'){ if(window.failUpdate) error='Nothing was changed.' }
+  else if(!['Ready','Finish','Restart'].includes(method))error='unexpected method '+method;
   setTimeout(()=>window.wails.Callback(JSON.stringify({callbackid:callbackID,result,error})),3)
 }};
 """
@@ -286,6 +291,57 @@ def check_resizing(p):
     expect(p.locator("#max")).to_have_attribute("aria-label", "Maximize")
     expect(p.locator("#edges")).not_to_have_attribute("hidden", "")
     p.locator(".tiptap").click()
+
+
+def update_test(b):
+    ctx = b.new_context(reduced_motion="reduce")
+    p, errors = render(ctx)
+    l = p.locator
+    p.keyboard.type("keep this draft")
+    expect(l("#status")).to_have_text("Draft saved")
+    ran = "name => window.commands.filter(x => x === name).length"
+    # Nothing goes online until the button is used.
+    assert not p.evaluate(ran, "CheckUpdate")
+
+    def dismiss(text):
+        expect(l("#description")).to_contain_text(text)
+        l("#accept").click()
+        expect(l("#scroll")).not_to_have_attribute("inert", "")
+
+    tool(p, "#update")
+    expect(l("#toast")).to_have_text("Written 1.0.0 is the latest version.")
+    p.evaluate("window.offline = true")
+    tool(p, "#update")
+    dismiss("reach the download page")
+    expect(l("#toast")).to_be_hidden()
+    p.evaluate("window.offline = false; window.latest = '1.1.0'")
+    tool(p, "#update")
+    expect(l("#heading")).to_have_text("Update to Written 1.1.0?")
+    l("#cancel").click()
+    expect(l("#scroll")).not_to_have_attribute("inert", "")
+    assert not p.evaluate(ran, "InstallUpdate")
+    p.evaluate("window.failUpdate = true")
+    tool(p, "#update")
+    l("#accept").click()
+    dismiss("Nothing was changed")
+    assert not p.evaluate(ran, "Restart")
+    p.evaluate("window.failUpdate = false")
+    p.keyboard.type(" too")
+    tool(p, "#update")
+    l("#accept").click()
+    # The page's security policy blocks wait_for_function.
+    for _ in range(40):
+        if p.evaluate(ran, "Restart"):
+            break
+        p.wait_for_timeout(50)
+    assert p.evaluate(ran, "Restart") == 1
+    # The latest words are in the recovery draft before Written restarts.
+    assert p.evaluate("window.commands.lastIndexOf('Remember') < window.commands.indexOf('Restart')")
+    assert "keep this draft too" in p.evaluate("localStorage.testdraft")
+    assert not p.evaluate(ran, "Finish")
+    assert not errors, errors
+    ctx.close()
+    print("Update check, offline, cancel, failed download and restart passed.", flush=True)
 
 
 def choose(p, name, data):
@@ -918,6 +974,7 @@ def portable_test(b):
     p, errors = render(ctx, False)
     p.locator("#menu-button").click()
     expect(p.locator("#caption")).to_be_hidden()
+    expect(p.locator("#update")).to_be_hidden()
     p.keyboard.insert_text("A portable page")
     expect(p.locator("#menu")).to_be_hidden()
     p.keyboard.press("Enter")
@@ -952,5 +1009,6 @@ if __name__ == "__main__":
         immediate_paste_test(browser)
         screenshot_test(browser)
         previous_test(browser)
+        update_test(browser)
         portable_test(browser)
         browser.close()

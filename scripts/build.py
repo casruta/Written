@@ -147,7 +147,7 @@ def pack(arch, label):
         "-tags",
         TAGS,
         "-ldflags",
-        "-s -w -H windowsgui",
+        "-s -w -H windowsgui -X main.version=" + VERSION,
         "-o",
         exe,
         ".",
@@ -173,6 +173,7 @@ def source():
         "go.mod",
         "go.sum",
         "main_windows.go",
+        "update_windows.go",
         "desktop_windows.go",
         "desktop_windows_test.go",
         "LICENSE",
@@ -243,8 +244,14 @@ def stage_release():
     for name, src in assets.items():
         shutil.copyfile(OUT / src, folder / name)
         checks.append(hashlib.sha256((folder / name).read_bytes()).hexdigest() + "  " + name)
+    # The app reads this file to find and verify an update.
+    builds = {"amd64": "Written.exe", "arm64": "Written-ARM64.exe"}
+    sums = {arch: hashlib.sha256((folder / n).read_bytes()).hexdigest() for arch, n in builds.items()}
+    manifest = json.dumps({"version": VERSION, "sha256": sums}, indent=2) + "\n"
+    (folder / "update.json").write_text(manifest, encoding="ascii", newline="\n")
+    checks.append(hashlib.sha256(manifest.encode()).hexdigest() + "  update.json")
     (folder / "SHA256SUMS.txt").write_text("\n".join(checks) + "\n", encoding="ascii", newline="\n")
-    assert {p.name for p in folder.iterdir()} == set(assets) | {"SHA256SUMS.txt"}
+    assert {p.name for p in folder.iterdir()} == set(assets) | {"SHA256SUMS.txt", "update.json"}
 
 
 if __name__ == "__main__":

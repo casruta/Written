@@ -1,6 +1,7 @@
 # Open the built app on Windows, type and paste a draft, restart and compare.
 # Uses a fresh local profile, so run it only on a disposable machine.
-param([Parameter(Mandatory)][string]$App)
+# Old is a build with a lower version that looks for updates at 127.0.0.1:8123.
+param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Old)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Native -Name Win -MemberDefinition @'
@@ -15,6 +16,7 @@ public struct Rect { public int Left, Top, Right, Bottom; }
 '@
 
 $App = (Resolve-Path $App).Path
+$Old = (Resolve-Path $Old).Path
 $data = Join-Path $env:LOCALAPPDATA 'Written'
 $draft = Join-Path $data 'Resume.dat'
 if (Test-Path $data) { throw "Refusing to run over an existing Written profile: $data" }
@@ -39,8 +41,11 @@ function Save-Screen([string]$name) {
   $canvas.Dispose(); $image.Dispose()
 }
 
-function Open-App {
-  $p = Start-Process $App -PassThru
+function Open-App([string]$path = $App) {
+  return Wait-App (Start-Process $path -PassThru)
+}
+
+function Wait-App($p) {
   Wait-For 'the window' 60 { $p.Refresh(); if ($p.HasExited) { throw "Written exited with $($p.ExitCode)" }; $p.MainWindowHandle -ne 0 }
   # The editor sets this title once it has started. The error dialog is just "Written".
   Wait-For 'the editor' 30 { $p.Refresh(); $p.MainWindowTitle -like '* Written' }
@@ -164,3 +169,34 @@ if (-not [Native.Win]::IsZoomed($h)) { Save-Screen 'failed'; throw 'Maximize did
 Click-At ($right - 1) 0
 if (-not $p.WaitForExit(20000)) { Save-Screen 'failed'; throw 'The Close button did not work' }
 Write-Host "Written $version opened, accepted typing and paste, restored its draft, resized from every side and closed."
+
+# Update an older copy from the menu. It should replace itself and reopen.
+$folder = Split-Path $Old
+$server = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', "`"$(Split-Path $App)`"" -PassThru -WindowStyle Hidden
+try {
+  $p = Open-App $Old
+  [System.Windows.Forms.SendKeys]::SendWait('{F10}')
+  Start-Sleep -Milliseconds 500
+  # Check for updates is the ninth item in the menu.
+  [System.Windows.Forms.SendKeys]::SendWait('{DOWN 8}')
+  Start-Sleep -Milliseconds 300
+  Save-Screen 'update-menu'
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  Start-Sleep -Seconds 4
+  Save-Screen 'update-offer'
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  if (-not $p.WaitForExit(60000)) { Save-Screen 'failed'; throw 'The old version did not close for the update' }
+  Wait-For 'the updated app' 30 { @(Get-Process Written -ErrorAction SilentlyContinue).Count -eq 1 }
+  $p = Wait-App (Get-Process Written)
+  Save-Screen 'updated'
+  if ($p.Path -ne $Old) { throw "The update opened $($p.Path)" }
+  if ((Get-FileHash $Old).Hash -ne (Get-FileHash $App).Hash) { throw 'The updated file is not the new build' }
+  $left = @(Get-ChildItem $folder -Force).Name
+  if ("$left" -ne (Split-Path $Old -Leaf)) { throw "The update left files behind: $left" }
+  $text = Copy-All
+  if ($text -ne $expected) { throw "The updated app opened with '$text'" }
+  Close-App $p
+} finally {
+  Stop-Process $server
+}
+Write-Host "An older copy updated itself to $version, reopened with its draft and left one file."

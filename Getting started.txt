@@ -1,4 +1,4 @@
-WRITTEN 1.2.7
+WRITTEN 1.2.8
 A quiet writing app for Windows
 
 OPEN
@@ -12,6 +12,14 @@ warning. Follow your device’s security policy. Windows 11 and most
 Windows 10 PCs include Microsoft Edge WebView2. If yours needs it, the
 Evergreen Runtime is available from Microsoft at
 https://developer.microsoft.com/microsoft-edge/webview2/
+
+UPDATE
+
+Open Menu and choose Check for updates. If there is a newer version,
+Written downloads it, replaces its own file and reopens with your
+draft. You keep one copy of the app, in the same place and under the
+same name. Written only goes online when you choose this. It reads the
+download page on GitHub and sends nothing about you or your writing.
 
 WRITE
 

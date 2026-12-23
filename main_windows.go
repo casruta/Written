@@ -19,6 +19,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"written.local/written/internal/files"
+	"written.local/written/internal/update"
 )
 
 //go:embed all:ui/public
@@ -33,6 +34,8 @@ type Desktop struct {
 	active, pending, source *files.Target
 	launch                  string
 	ready, closing          atomic.Bool
+	release                 *update.Release
+	updated, installed      bool
 }
 
 func reportError(err error) {
@@ -67,6 +70,7 @@ func fitScreen(ctx context.Context) {
 }
 
 func main() {
+	updated := afterUpdate()
 	dir, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, 0)
 	if err != nil {
 		reportError(err)
@@ -78,6 +82,7 @@ func main() {
 		return
 	}
 	app := &Desktop{
+		updated:    updated,
 		saveDialog: rt.SaveFileDialog,
 		recovery:   files.Recovery{Path: filepath.Join(dir, "Resume.dat"), Seal: files.Seal, Open: files.Open},
 		legacyPath: filepath.Join(dir, "..", "Linen", "Resume.dat"),

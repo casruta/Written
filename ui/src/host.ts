@@ -1,11 +1,14 @@
 // The production host exposes narrow file-dialog and recovery operations.
 // A browser version uses downloads and local browser storage for previews.
-export type Startup = { snapshot: string; filename: string; warning: string; hasLaunch: boolean }
+export type Startup = { snapshot: string; filename: string; warning: string; hasLaunch: boolean; updated: string }
 export type Choice = { name: string; base64: string }
 export interface Host {
   Restore(): Promise<Startup>
   Ready(): Promise<void>
   Finish(): Promise<void>
+  CheckUpdate(): Promise<{ current: string; latest: string }>
+  InstallUpdate(): Promise<void>
+  Restart(): Promise<void>
   Remember(snapshot: string): Promise<void>
   Choose(fromLaunch: boolean): Promise<Choice>
   Begin(useChosen: boolean, plainText: boolean, snapshot: string): Promise<void>
@@ -53,10 +56,17 @@ const browserHost: Host = {
       filename: '',
       warning: '',
       hasLaunch: false,
+      updated: '',
     }
   },
   async Ready() {},
   async Finish() {},
+  // Only the Windows app shows the update button.
+  async CheckUpdate() {
+    return { current: '', latest: '' }
+  },
+  async InstallUpdate() {},
+  async Restart() {},
   async Remember(snapshot) {
     localStorage.setItem(key, snapshot)
   },
