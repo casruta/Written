@@ -33,9 +33,9 @@ func main() {
 		UseCommonControlsV6: true, LongPathAware: true, Compatibility: winres.Win10AndAbove,
 	})
 	var vi version.Info
-	vi.SetProductVersion("1.2.8.0")
-	vi.SetFileVersion("1.2.8.0")
-	for k, v := range map[string]string{"ProductName": "Written", "FileDescription": "Written · Focused writing", "InternalName": "Written", "OriginalFilename": "Written.exe", "FileVersion": "1.2.8", "ProductVersion": "1.2.8"} {
+	vi.SetProductVersion("1.2.9.0")
+	vi.SetFileVersion("1.2.9.0")
+	for k, v := range map[string]string{"ProductName": "Written", "FileDescription": "Written · Focused writing", "InternalName": "Written", "OriginalFilename": "Written.exe", "FileVersion": "1.2.9", "ProductVersion": "1.2.9"} {
 		must(vi.Set(0x409, k, v))
 	}
 	rs.SetVersionInfo(vi)
