@@ -191,6 +191,9 @@ try {
   Write-Host "F10 opened the menu: $((Get-Pixel 20 330) -ne $page)"
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
   Start-Sleep -Milliseconds 500
+  $open = (Get-Pixel 20 330) -ne $page
+  Write-Host "Esc closed the menu: $(-not $open)"
+  if ($open) { Click-At 81 42 }
   # On this 1024-pixel desktop, Menu and Check for updates are both at x = 81.
   Click-At 81 42
   Save-Screen 'update-menu'

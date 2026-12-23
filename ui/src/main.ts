@@ -438,6 +438,15 @@ async function init() {
   label()
   readyStatus()
   document.addEventListener('keydown', shortcut, true)
+  // Windows opens the hidden system menu when F10 is released, which would
+  // take the next keys away from Written's own menu.
+  document.addEventListener(
+    'keyup',
+    (e) => {
+      if (e.key === 'F10' && !e.shiftKey) e.preventDefault()
+    },
+    true,
+  )
   buttons('[data-act]').forEach((b) => {
     b.addEventListener('click', () => activate(b.dataset.act!))
   })
