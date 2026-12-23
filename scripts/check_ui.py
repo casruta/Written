@@ -1037,25 +1037,24 @@ def pictures(b):
         p.wait_for_timeout(300)
         show(name, p.screenshot())
 
+    p.keyboard.press("Control+Home")
     for mode in ("light", "dark"):
-        tool(p, "[data-theme=" + mode + "]")
-        for template in ("mono", "essay", "brief"):
-            tool(p, "button[data-template=" + template + "]")
-            p.evaluate("document.activeElement.blur()")
-            shot(template + "-" + mode)
+        for size in ((1280, 860), (460, 600)):
+            p.set_viewport_size({"width": size[0], "height": size[1]})
+            tool(p, "[data-theme=" + mode + "]")
+            for template in ("mono", "essay", "brief"):
+                tool(p, "button[data-template=" + template + "]")
+                p.evaluate("document.activeElement.blur()")
+                shot(f"{template}-{mode}-{size[0]}")
+        p.set_viewport_size({"width": 1280, "height": 860})
         tool(p, "button[data-template=essay]")
+        p.wait_for_timeout(4000)
         p.locator("#menu-button").click()
         shot("menu-" + mode)
         p.keyboard.press("Escape")
-        p.keyboard.press("Control+Shift+2")
-        p.evaluate("document.activeElement.blur()")
-        shot("columns-" + mode)
-        p.keyboard.press("Control+Shift+1")
-        p.keyboard.press("F1")
-        shot("help-" + mode)
-        p.keyboard.press("Escape")
     print("Picture errors", errors)
     ctx.close()
+    raise SystemExit
 
 
 def previous_test(b):
