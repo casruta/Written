@@ -15,7 +15,7 @@ jobs:
           with sync_playwright() as s:
               b = s.chromium.launch()
               for mode in ("light", "dark"):
-                  for name, w, h in (("desktop", 1360, 900), ("phone", 390, 844)):
+                  for name, w, h in (("desktop", 1360, 4600),):
                       p = b.new_context(viewport={"width": w, "height": h}, color_scheme=mode, device_scale_factor=1.5 if w > 500 else 2).new_page()
                       p.goto("https://github.com/casruta/Written", wait_until="load")
                       p.wait_for_timeout(5000)
