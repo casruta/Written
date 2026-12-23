@@ -41,6 +41,31 @@ func reportError(err error) {
 	windows.MessageBox(0, msg, title, windows.MB_ICONERROR)
 }
 
+// The size Written returns to when it is restored for the first time.
+const normalWidth, normalHeight = 1120, 790
+
+// fitScreen shrinks the restored window on a small or heavily scaled display,
+// where some of its edges would otherwise be out of reach. The window is still
+// hidden here and opens maximized later.
+func fitScreen(ctx context.Context) {
+	screens, err := rt.ScreenGetAll(ctx)
+	if err != nil || rt.WindowIsMaximised(ctx) {
+		return
+	}
+	for _, screen := range screens {
+		if !screen.IsCurrent {
+			continue
+		}
+		width := min(normalWidth, screen.Size.Width*9/10)
+		height := min(normalHeight, screen.Size.Height*8/10)
+		if width < normalWidth || height < normalHeight {
+			rt.WindowSetSize(ctx, width, height)
+			rt.WindowCenter(ctx)
+		}
+		return
+	}
+}
+
 func main() {
 	dir, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, 0)
 	if err != nil {
@@ -66,13 +91,16 @@ func main() {
 		return
 	}
 	err = wails.Run(&options.App{
-		Title: "Written", Width: 1120, Height: 790, MinWidth: 360, MinHeight: 320,
+		Title: "Written", Width: normalWidth, Height: normalHeight, MinWidth: 360, MinHeight: 320,
 		Frameless:        true,
 		WindowStartState: options.Maximised,
 		BackgroundColour: options.NewRGB(22, 22, 22),
 		AssetServer:      &assetserver.Options{Assets: web},
 		Bind:             []interface{}{app},
-		OnStartup:        func(ctx context.Context) { app.ctx = ctx },
+		OnStartup: func(ctx context.Context) {
+			app.ctx = ctx
+			fitScreen(ctx)
+		},
 		OnBeforeClose: func(ctx context.Context) bool {
 			if app.closing.Load() || !app.ready.Load() {
 				return false

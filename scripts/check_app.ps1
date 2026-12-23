@@ -106,7 +106,7 @@ function Test-Drag($p, [string]$edge, [int]$dx, [int]$dy) {
   foreach ($i in 0..3) {
     if ([Math]::Abs($moved[$i] - $wanted[$i]) -gt 3) {
       Save-Screen 'failed'
-      throw "Dragging $edge moved the sides by $moved instead of $wanted"
+      throw "Dragging $edge from $x, $y moved the sides by $moved instead of $wanted. The window was at $($a.Left), $($a.Top), $($a.Right), $($a.Bottom)."
     }
   }
   Write-Host "Dragged the $edge edge by $dx, $dy."
@@ -137,6 +137,12 @@ $right = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Right
 Click-At ($right - 69) 18
 if ([Native.Win]::IsZoomed($h)) { Save-Screen 'failed'; throw 'Restore did not work' }
 Save-Screen 'restored'
+$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$r = Get-Rect $p
+Write-Host "Restored to $($r.Left), $($r.Top), $($r.Right), $($r.Bottom) on a $($area.Width) x $($area.Height) desktop."
+if ($r.Left -lt $area.Left -or $r.Top -lt $area.Top -or $r.Right -gt $area.Right -or $r.Bottom -gt $area.Bottom) {
+  throw 'The restored window does not fit on the screen'
+}
 Test-Drag $p 'e' -160 0
 Test-Drag $p 's' 0 -120
 Test-Drag $p 'w' 90 0
