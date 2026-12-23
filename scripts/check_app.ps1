@@ -126,6 +126,50 @@ function Test-Drag($p, [string]$edge, [int]$dx, [int]$dy) {
   Write-Host "Dragged the $edge edge by $dx, $dy."
 }
 
+
+# Preview only: pictures of the real app on Windows, printed to the log.
+function Show-Picture([string]$name) {
+  Start-Sleep -Milliseconds 1200
+  Save-Screen $name
+  $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $PWD "screenshots/$name.png")))
+  Write-Host "PICTURE-START $name"
+  for ($i = 0; $i -lt $data.Length; $i += 4000) { Write-Host ('PIC:' + $data.Substring($i, [Math]::Min(4000, $data.Length - $i))) }
+  Write-Host "PICTURE-END $name"
+}
+function Keys([string]$k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 500 }
+function Paste([string]$s) { Set-Clipboard -Value $s; Keys '^v' }
+try { Set-DisplayResolution -Width 1600 -Height 1000 -Force } catch { Write-Host $_ }
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
+Start-Sleep -Seconds 2
+Write-Host "Version $((Get-Item $App).VersionInfo.ProductVersion), screen $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+$p = Open-App
+Paste 'The first ferry'
+Keys '^%1'
+Keys '{ENTER}'
+Paste 'The light on the opposite bank was hardly visible through the rain. A flash of yellow and it was gone. She stood for a while under the roof of the first ferry office and listened to the water move against the pilings, thinking about the letter she had not answered.'
+Keys '{ENTER}'
+Paste 'Waiting at the office'
+Keys '^%2'
+Keys '{ENTER}'
+Paste 'When the ferry finally came around the point it was later than the schedule said it would be, and nobody on the platform seemed surprised. The first passengers off were two women carrying a crate of plums between them. They laughed at something the younger one had said and set the crate down on the wet boards to rest their hands.'
+Keys '{ENTER}'
+Paste 'In the office a radio was reading out the weather for the northern districts, and the clerk turned it down so that he could hear what an old man at the window wanted. It turned out that he wanted to know whether the evening boat still stopped at the island, because his sister lived there and he had not told her that he was coming.'
+Keys '{ENTER}'
+Paste 'The clerk said that it did, on most days, if someone asked the captain.'
+Keys '^{HOME}'
+$steps = @{ mono = 6; essay = 5; brief = 4; light = 2; dark = 3 }
+foreach ($mode in 'dark', 'light') {
+  Keys '{F10}'; Keys "{UP $($steps[$mode])}"; Keys '{ENTER}'
+  foreach ($template in 'mono', 'essay', 'brief') {
+    Keys '{F10}'; Keys "{UP $($steps[$template])}"; Keys '{ENTER}'
+    Show-Picture "$template-$mode"
+  }
+}
+Keys '{F10}'; Keys '{UP 3}'; Keys '{ENTER}'
+Keys '{F10}'
+Show-Picture 'menu-dark'
+exit 0
+
 $version = (Get-Item $App).VersionInfo.ProductVersion
 $p = Open-App
 [System.Windows.Forms.SendKeys]::SendWait('Typed on Windows ')
