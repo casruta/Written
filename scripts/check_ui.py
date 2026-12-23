@@ -366,7 +366,7 @@ def desktop_test(b):
     expect(loc(".tiptap")).to_have_css("text-align", "left")
     expect(loc(".tiptap [data-placeholder]")).to_have_count(0)
     expect(loc("body")).to_have_css("background-color", "rgb(22, 22, 22)")
-    expect(loc(".tiptap")).to_have_css("color", "rgb(241, 241, 241)")
+    expect(loc(".tiptap")).to_have_css("color", "rgb(220, 220, 220)")
     expect(loc(".tiptap")).to_have_css("font-size", "16px")
     expect(loc(".tiptap")).to_have_css("line-height", "25px")
     assert p.evaluate("""async () => {
@@ -918,6 +918,90 @@ def screenshot_test(b):
     )
 
 
+def reading_test(b):
+    ctx = b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    p, errors = render(ctx)
+    p.keyboard.press("Control+Alt+1")
+    p.keyboard.insert_text("The first office")
+    p.keyboard.press("Enter")
+    p.keyboard.insert_text(
+        "The first ferry left the office pier before the fog had lifted from the flat water. "
+        "Nobody on the platform seemed surprised that it was later than the schedule said, "
+        "and the clerk turned the radio down so that he could hear what an old man at the "
+        "window wanted to know about the evening boat to the island. "
+        * 3
+    )
+
+    def style():
+        return p.evaluate("""() => {
+          const css = getComputedStyle(document.querySelector('.tiptap'))
+          const title = getComputedStyle(document.querySelector('.tiptap h1'))
+          const em = (s) => s.letterSpacing === 'normal' ? 0
+            : Math.round(1000 * parseFloat(s.letterSpacing) / parseFloat(s.fontSize)) / 1000
+          return {color: css.color, weight: css.fontWeight, spacing: em(css), title: em(title),
+            joined: css.fontVariantLigatures === 'common-ligatures' && css.fontFeatureSettings === 'normal'}
+        }""")
+
+    def line_length():
+        # Characters on each full line of the paragraph, leaving out the last.
+        return p.locator(".tiptap p").evaluate("""el => {
+          const text = el.firstChild, range = document.createRange(), lines = []
+          let top = null
+          for (let i = 0; i < text.length; i++) {
+            range.setStart(text, i)
+            range.setEnd(text, i + 1)
+            const box = range.getClientRects()[0]
+            if (!box) continue
+            if (top === null || box.top - top > 5) { lines.push(0); top = box.top }
+            lines[lines.length - 1]++
+          }
+          lines.pop()
+          return lines.reduce((a, b) => a + b) / lines.length
+        }""")
+
+    gray, black = "rgb(220, 220, 220)", "rgb(0, 0, 0)"
+    for template in ("mono", "essay", "brief"):
+        mono = template == "mono"
+        tool(p, "button[data-template=" + template + "]")
+        p.evaluate("document.fonts.ready")
+        for mode in ("light", "dark"):
+            tool(p, "[data-theme=" + mode + "]")
+            p.emulate_media(media="screen")
+            assert style() == {
+                "color": gray if mode == "dark" else black,
+                "weight": "450" if mono and mode == "light" else "400",
+                "spacing": 0,
+                "title": -0.025 if mono else -0.026,
+                "joined": not mono,
+            }, (template, mode, style())
+            # Paper keeps its own type, whatever the screen shows.
+            p.emulate_media(media="print")
+            assert style() == {
+                "color": black,
+                "weight": "400",
+                "spacing": 0.008 if mono else 0,
+                "title": -0.047 if mono else -0.026,
+                "joined": False,
+            }, (template, mode, style())
+            p.emulate_media(media="screen")
+        length = line_length()
+        print(template, "sets", round(length, 1), "characters a line.", flush=True)
+        assert 64 < length < 74, (template, length)
+        width = p.locator(".tiptap").bounding_box()["width"]
+        assert width == (700 if mono else 600), (template, width)
+        p.keyboard.press("Control+Shift+2")
+        expect(p.locator("html")).to_have_attribute("data-columns", "2")
+        assert p.locator(".tiptap").bounding_box()["width"] == 700, template
+        p.keyboard.press("Control+Shift+1")
+        expect(p.locator("html")).to_have_attribute("data-columns", "1")
+    # The menu still fits beside the narrower column.
+    tool(p, "button[data-template=essay]")
+    check_layout(p)
+    assert not errors, errors
+    print("Text color, weight, spacing, line length and unchanged print type passed.", flush=True)
+    ctx.close()
+
+
 def previous_test(b):
     ctx = b.new_context(reduced_motion="reduce")
     p, errors = render(ctx)
@@ -1008,6 +1092,7 @@ if __name__ == "__main__":
         verbatim_export_test(browser)
         immediate_paste_test(browser)
         screenshot_test(browser)
+        reading_test(browser)
         previous_test(browser)
         update_test(browser)
         portable_test(browser)
