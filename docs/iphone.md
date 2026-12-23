@@ -4,7 +4,7 @@ Written installs from Safari. It needs no App Store account, opens full screen a
 
 ## Install
 
-1. Open <https://casruta.github.io/written/> in Safari on your iPhone.
+1. Open <https://casruta.github.io/Written/> in Safari on your iPhone.
 2. Tap Share, then Add to Home Screen. Leave Open as Web App on, then tap Add.
 3. Open Written from the Home Screen once while you are online. After that it also opens offline.
 
