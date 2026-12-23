@@ -187,7 +187,6 @@ def source():
         ".gitignore",
         ".gitattributes",
         "docs/development.md",
-        "docs/banner.svg",
         "docs/download.svg",
         ".github/workflows/build.yml",
         "ui/build.mjs",
@@ -204,6 +203,7 @@ def source():
         "ui/src/*.css",
         "ui/src/*.html",
         "ui/src/*.svg",
+        "docs/images/*.png",
         "ui/test/*.test.mjs",
     ):
         names.extend(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern) if p.is_file())
