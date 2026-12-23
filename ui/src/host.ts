@@ -24,6 +24,8 @@ declare global {
   interface Window {
     go?: { main?: { Desktop?: Host } }
     runtime?: Runtime
+    wails?: { flags: { borderThickness: number } }
+    WailsInvoke?(message: string): void
   }
 }
 export function toBase64(bytes: Uint8Array) {

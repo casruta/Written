@@ -59,7 +59,10 @@
   --measure: 700px;
   --clearance: 52px;
   --edge: clamp(24px, 3.3vw, 51px);
-  --page-top: clamp(78px, 12.5vh, 110px);
+  --side: max(var(--edge), (100vw - var(--measure)) / 2);
+  /* Match the side margins. In a wide, short window, stop at a third of the
+     height so the first line stays in the upper part of the screen. */
+  --page-top: max(clamp(78px, 12.5vh, 110px), min(var(--side), 100vh / 3));
 }
 :root[data-template='essay'] {
   --heading: 'IBM Plex Sans', sans-serif;
@@ -215,7 +218,7 @@ button > * {
 /* One fixed control in the left margin. Opening it never moves the text. */
 #controls {
   --side-margin: calc((100vw - var(--measure)) / 2);
-  --menu-top: clamp(14px, 100vh - 696px, var(--page-top) - 5px);
+  --menu-top: clamp(14px, 100vh - 696px, clamp(73px, 12.5vh - 5px, 105px));
   color: var(--muted);
 }
 #menu-button,
@@ -295,8 +298,7 @@ button > * {
   border-radius: 5px;
   white-space: nowrap;
 }
-#menu [data-act='clear'],
-#menu [data-act='close'] {
+#menu [data-act='clear'] {
   grid-column: 1 / -1;
 }
 #menu #files {
@@ -339,6 +341,84 @@ button > * {
   height: var(--clearance);
   --wails-draggable: drag;
   cursor: default;
+}
+#caption {
+  position: fixed;
+  z-index: 4;
+  top: 0;
+  right: 0;
+  display: flex;
+  color: var(--muted);
+}
+#caption button {
+  width: 46px;
+  height: 36px;
+  padding: 0;
+  border-radius: 0;
+}
+#caption button:focus-visible {
+  outline-offset: -2px;
+}
+#caption [data-act='close']:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+#caption svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+}
+#caption:not(.full) .restore,
+#caption.full .maximize {
+  display: none;
+}
+/* Invisible handles along the window border, above the page and buttons. */
+#edges i {
+  --grip: 8px;
+  --corner: 18px;
+  position: fixed;
+  z-index: 70;
+}
+#edges :is([data-edge='n'], [data-edge='s']) {
+  inset-inline: 0;
+  height: var(--grip);
+  cursor: ns-resize;
+}
+#edges :is([data-edge='e'], [data-edge='w']) {
+  inset-block: 0;
+  width: var(--grip);
+  cursor: ew-resize;
+}
+#edges :is([data-edge='ne'], [data-edge='se'], [data-edge='sw'], [data-edge='nw']) {
+  width: var(--corner);
+  height: var(--corner);
+}
+#edges :is([data-edge='ne'], [data-edge='sw']) {
+  cursor: nesw-resize;
+}
+#edges :is([data-edge='nw'], [data-edge='se']) {
+  cursor: nwse-resize;
+}
+#edges [data-edge^='n'] {
+  top: 0;
+}
+#edges [data-edge^='s'] {
+  bottom: 0;
+}
+#edges [data-edge$='e'] {
+  right: 0;
+}
+#edges [data-edge$='w'] {
+  left: 0;
+}
+/* Leave most of the Close button clickable. */
+#edges [data-edge='n'] {
+  height: 5px;
+}
+#edges [data-edge='ne'] {
+  width: 10px;
+  height: 10px;
 }
 
 /* Keep scrolled lines clear of the window drag area and the button
@@ -665,6 +745,8 @@ button.primary:hover:not(:disabled) {
   }
   #intro,
   #controls,
+  #caption,
+  #edges,
   #drag,
   #toast,
   dialog {
@@ -704,7 +786,7 @@ button.primary:hover:not(:disabled) {
   }
 }
 
-.capturing :is(#controls, #toast) {
+.capturing :is(#controls, #caption, #edges, #toast) {
   visibility: hidden;
 }
 #grab {

@@ -66,7 +66,7 @@ func main() {
 		return
 	}
 	err = wails.Run(&options.App{
-		Title: "Written", Width: 1120, Height: 790, MinWidth: 480, MinHeight: 420,
+		Title: "Written", Width: 1120, Height: 790, MinWidth: 360, MinHeight: 320,
 		Frameless:        true,
 		WindowStartState: options.Maximised,
 		BackgroundColour: options.NewRGB(22, 22, 22),

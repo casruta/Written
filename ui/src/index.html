@@ -72,14 +72,18 @@
         <button data-theme="light">Light</button>
         <button data-theme="auto">System</button>
       </div>
-      <div id="caption" role="group" aria-label="Window" hidden>
-        <button data-act="min">Minimize</button>
-        <button id="max" data-act="max">Maximize</button>
-        <button data-act="close">Close Written</button>
-      </div>
     </div>
   </aside>
   <div id="drag" aria-hidden="true"></div>
+  <div id="caption" role="group" aria-label="Window" hidden>
+    <button data-act="min" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 12 12"><path d="M1 6.5h10"/></svg></button>
+    <button id="max" data-act="max" aria-label="Maximize" title="Maximize"><svg viewBox="0 0 12 12"><path class="maximize" d="M1.5 1.5h9v9h-9z"/><path class="restore" d="M1.5 3.5h7v7h-7z M3.5 3.5v-2h7v7h-2"/></svg></button>
+    <button data-act="close" aria-label="Close" title="Close"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9m0-9-9 9"/></svg></button>
+  </div>
+  <div id="edges" aria-hidden="true" hidden>
+    <i data-edge="n"></i><i data-edge="e"></i><i data-edge="s"></i><i data-edge="w"></i>
+    <i data-edge="ne"></i><i data-edge="se"></i><i data-edge="sw"></i><i data-edge="nw"></i>
+  </div>
   <main id="scroll" aria-label="Writing surface">
     <div id="page"><div id="editor"></div></div>
   </main>

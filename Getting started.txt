@@ -1,4 +1,4 @@
-WRITTEN 1.2.6
+WRITTEN 1.2.7
 A quiet writing app for Windows
 
 OPEN
@@ -26,12 +26,14 @@ uses plain text. A system keyboard or other typing utility may have
 its own settings.
 
 Click Menu on the left or press F10 or Alt + F. The menu shows
-your word count, save status, file options, formatting, layout and
-window controls. Scroll inside the menu on a short screen. Press
+your word count, save status, file options, formatting and layout.
+Scroll inside the menu on a short screen. Press
 Esc or click back in the document to return to writing.
 
-Drag the blank area at the top to move the window. Choose Minimize,
-Maximize, Restore or Close Written from the bottom of the menu.
+Drag the blank area at the top to move the window. Minimize,
+Maximize or Restore, and Close are in the top right corner. Written
+opens maximized. Choose Restore, then drag any edge or corner to
+make the window wider, narrower, taller or shorter.
 
 Choose a template for the whole document. Your words and punctuation
 stay the same.

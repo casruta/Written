@@ -3,7 +3,16 @@
 param([Parameter(Mandatory)][string]$App)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -Namespace Native -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
+Add-Type -Namespace Native -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int command);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Rect r);
+public struct Rect { public int Left, Top, Right, Bottom; }
+'@
 
 $App = (Resolve-Path $App).Path
 $data = Join-Path $env:LOCALAPPDATA 'Written'
@@ -55,6 +64,54 @@ function Copy-All {
   return ((Get-Clipboard -Raw) -replace "`r", '').Trim()
 }
 
+function Get-Rect($p) {
+  $r = New-Object Native.Win+Rect
+  [Native.Win]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+  return $r
+}
+
+function Move-Mouse([int]$x, [int]$y) {
+  [Native.Win]::SetCursorPos($x, $y) | Out-Null
+  Start-Sleep -Milliseconds 150
+}
+
+function Click-At([int]$x, [int]$y) {
+  Move-Mouse $x $y
+  [Native.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 100
+  [Native.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 900
+}
+
+function Drag-Mouse([int]$x, [int]$y, [int]$dx, [int]$dy) {
+  Move-Mouse $x $y
+  [Native.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 400
+  foreach ($step in 1..10) { Move-Mouse ($x + $dx * $step / 10) ($y + $dy * $step / 10) }
+  [Native.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 900
+}
+
+# Drag one edge or corner and compare how far each side of the window moved.
+function Test-Drag($p, [string]$edge, [int]$dx, [int]$dy) {
+  $a = Get-Rect $p
+  $x = if ($edge -match 'w') { $a.Left + 3 } elseif ($edge -match 'e') { $a.Right - 4 } else { [int](($a.Left + $a.Right) / 2) }
+  $y = if ($edge -match 'n') { $a.Top + 2 } elseif ($edge -match 's') { $a.Bottom - 5 } else { [int](($a.Top + $a.Bottom) / 2) }
+  Drag-Mouse $x $y $dx $dy
+  $b = Get-Rect $p
+  $moved = @(($b.Left - $a.Left), ($b.Top - $a.Top), ($b.Right - $a.Right), ($b.Bottom - $a.Bottom))
+  $wanted = @(
+    $(if ($edge -match 'w') { $dx } else { 0 }), $(if ($edge -match 'n') { $dy } else { 0 }),
+    $(if ($edge -match 'e') { $dx } else { 0 }), $(if ($edge -match 's') { $dy } else { 0 }))
+  foreach ($i in 0..3) {
+    if ([Math]::Abs($moved[$i] - $wanted[$i]) -gt 3) {
+      Save-Screen 'failed'
+      throw "Dragging $edge moved the sides by $moved instead of $wanted"
+    }
+  }
+  Write-Host "Dragged the $edge edge by $dx, $dy."
+}
+
 $version = (Get-Item $App).VersionInfo.ProductVersion
 $p = Open-App
 [System.Windows.Forms.SendKeys]::SendWait('Typed on Windows ')
@@ -72,5 +129,32 @@ $p = Open-App
 $text = Copy-All
 Save-Screen 'reopened'
 if ($text -ne $expected) { throw "Recovered text was '$text'" }
-Close-App $p
-Write-Host "Written $version opened, accepted typing and paste, closed and restored its draft."
+
+# The window buttons sit in the top right corner, each 46 pixels wide.
+$h = $p.MainWindowHandle
+if (-not [Native.Win]::IsZoomed($h)) { throw 'Written did not open maximized' }
+$right = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Right
+Click-At ($right - 69) 18
+if ([Native.Win]::IsZoomed($h)) { Save-Screen 'failed'; throw 'Restore did not work' }
+Save-Screen 'restored'
+Test-Drag $p 'e' -160 0
+Test-Drag $p 's' 0 -120
+Test-Drag $p 'w' 90 0
+Test-Drag $p 'n' 0 40
+Test-Drag $p 'se' 70 50
+Test-Drag $p 'nw' 40 30
+Test-Drag $p 'sw' -30 -40
+Test-Drag $p 'ne' -50 -20
+Save-Screen 'resized'
+$r = Get-Rect $p
+Click-At ($r.Right - 115) ($r.Top + 18)
+if (-not [Native.Win]::IsIconic($h)) { Save-Screen 'failed'; throw 'Minimize did not work' }
+[Native.Win]::ShowWindow($h, 9) | Out-Null
+Start-Sleep -Seconds 1
+$r = Get-Rect $p
+Click-At ($r.Right - 69) ($r.Top + 18)
+if (-not [Native.Win]::IsZoomed($h)) { Save-Screen 'failed'; throw 'Maximize did not work' }
+# The very corner of a maximized window must reach Close.
+Click-At ($right - 1) 0
+if (-not $p.WaitForExit(20000)) { Save-Screen 'failed'; throw 'The Close button did not work' }
+Write-Host "Written $version opened, accepted typing and paste, restored its draft, resized from every side and closed."
