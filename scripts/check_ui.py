@@ -1002,6 +1002,46 @@ def reading_test(b):
     ctx.close()
 
 
+def pictures(b):
+    old = """:root{--measure:700px!important}
+      .tiptap{color:var(--ink)!important}
+      :root[data-template=mono] .tiptap{font-weight:400!important;letter-spacing:.008em!important}
+      :root[data-template=mono] .tiptap :is(h2,h3){letter-spacing:-.036em!important}
+      :root[data-template=mono] .tiptap h1{letter-spacing:-.047em!important}
+      .tiptap{font-variant-ligatures:none!important;font-feature-settings:'calt' 0,'liga' 0!important}"""
+    text = [
+        "The light on the opposite bank was hardly visible through the rain. A flash of yellow and it was gone. He stood for a while under the roof of the first ferry office and listened to the water move against the pilings, thinking about the letter he had not answered.",
+        "When the ferry finally came around the point it was later than the schedule said it would be, and nobody on the platform seemed surprised. The first passengers off were two women carrying a crate of plums between them. They laughed at something the younger one had said and set the crate down on the wet boards to rest their hands.",
+        "In the office a radio was reading out the weather for the northern districts, and the clerk turned it down so that he could hear what an old man at the window wanted.",
+    ]
+    out = ROOT / "dist/release/pictures"
+    out.mkdir(parents=True, exist_ok=True)
+    for scale in (1, 1.5):
+        ctx = b.new_context(viewport={"width": 1200, "height": 760}, reduced_motion="reduce", device_scale_factor=scale)
+        p, errors = render(ctx)
+        p.keyboard.press("Control+Alt+1")
+        p.keyboard.insert_text("The First Ferry")
+        for i, para in enumerate(text):
+            p.keyboard.press("Enter")
+            p.keyboard.insert_text(para)
+            if i == 0:
+                p.keyboard.press("Enter")
+                p.keyboard.press("Control+Alt+2")
+                p.keyboard.insert_text("Waiting at the office")
+        for version in ("after", "before"):
+            if version == "before":
+                p.add_style_tag(content=old)
+            for template in ("mono", "essay", "brief"):
+                tool(p, "button[data-template=" + template + "]")
+                for mode in ("light", "dark"):
+                    tool(p, "[data-theme=" + mode + "]")
+                    p.evaluate("document.fonts.ready")
+                    p.evaluate("document.querySelector('#toast').hidden=true; document.activeElement.blur(); document.querySelector('#scroll').scrollTop=0")
+                    p.wait_for_timeout(200)
+                    p.screenshot(path=out / f"{template}-{mode}-{version}-{scale}.png")
+        ctx.close()
+
+
 def previous_test(b):
     ctx = b.new_context(reduced_motion="reduce")
     p, errors = render(ctx)
@@ -1086,6 +1126,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(
             executable_path=BROWSER, headless=True, ignore_default_args=["--hide-scrollbars"]
         )
+        pictures(browser)
         desktop_test(browser)
         long_document_test(browser)
         literal_test(browser)
