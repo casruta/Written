@@ -85,3 +85,52 @@ jobs:
         with:
           name: windows-screenshots
           path: screenshots
+
+  # Only a version tag such as v1.2.9 publishes. Every other push just tests.
+  # Installed copies update from the downloads branch.
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: source
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: downloads
+          path: downloads
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: written-windows
+          path: built
+      - name: Check that the tag is a newer version on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(jq -r .version built/release/update.json)"
+          published="$(jq -r .version downloads/update.json)"
+          echo "Published $published, tagged $TAG, built $version"
+          test "$TAG" = "v$version"
+          test "$version" != "$published"
+          test "$(printf '%s\n' "$published" "$version" | sort -V | tail -1)" = "$version"
+          git -C source merge-base --is-ancestor HEAD origin/main
+      - name: Publish the tested build
+        run: |
+          cp built/release/* downloads/
+          cp source/LICENSE "source/Getting started.txt" "built/Third-party notices.txt" downloads/
+          cd downloads
+          sha256sum LICENSE "Getting started.txt" "Third-party notices.txt" >> SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish Written $(jq -r .version update.json) for Windows" \
+            -m "Built and tested from $GITHUB_REPOSITORY@$GITHUB_SHA."
+          git push origin HEAD:downloads
