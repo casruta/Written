@@ -645,6 +645,18 @@ def column_flow_test(b):
         assert before[0] != after[0] or before[1] < after[1], (before, after)
     caret = p.evaluate("getSelection().getRangeAt(0).getBoundingClientRect().top")
     assert 0 < caret < 800, caret
+    # An engine without column-wrap has no column height to fill. It should
+    # still use both columns instead of leaving the right one empty.
+    removed = p.evaluate("""() => {
+      let count = 0
+      for (const sheet of document.styleSheets)
+        for (let i = sheet.cssRules.length - 1; i >= 0; i--)
+          if (sheet.cssRules[i].conditionText?.includes('column-wrap')) { sheet.deleteRule(i); count++ }
+      return count
+    }""")
+    assert removed == 1, removed
+    sides = [side for side, _ in flow()]
+    assert sides == ["left"] * 24 + ["right"] * 24, sides
     assert not errors, errors
     ctx.close()
     print("Two columns fill the left side before the right while typing.", flush=True)
