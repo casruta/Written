@@ -60,7 +60,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 
 ## Controls
 
-- **Menu.** A plain word in the left margin, in `--muted`. It opens a panel up to 222px wide just below it. File name, word count and save status sit at the top.
+- **Menu.** A plain word in the left margin, in `--muted`. It opens a panel up to 222px wide just below it. File name, word count and save status sit at the top. It stays open, and stays in place, while someone tries formatting, columns, templates and themes. A click on the page, typing, Esc or a file action closes it.
 - **Buttons.** No border and no fill until hovered or selected. In a dialog, the main action is filled with `--brand` and the others with `--hover`.
 - **Discard.** Plain text on the far left of the dialog, away from Save. It is not red.
 - **Messages.** One small box, bottom center, that goes away by itself after about 3 seconds. Errors and warnings stay about 7.
@@ -68,7 +68,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 
 ## Motion
 
-- Hover changes take 0.12 seconds. The menu rolls down in 0.165 seconds.
+- Hover changes take 0.12 seconds. The menu unrolls in 0.42 seconds, each group settling just after the one above it, and rolls up in 0.34. The page takes clicks and typing the whole time.
 - On opening, tiny scattered pixels in `--ink` gather into the W from the icon, left to right, then turn into the smooth letter. It plays once, for 2.25 seconds, and never blocks typing.
 - Nothing else moves. When the system asks for reduced motion, turn off all of it.
 

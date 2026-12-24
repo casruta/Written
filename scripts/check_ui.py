@@ -152,7 +152,132 @@ def tool(p, button):
     p.locator("#menu-button").click()
     expect(p.locator("#menu")).to_be_visible()
     p.locator(button).click()
+    # Only the file group closes the menu. The other choices leave it open.
+    if not p.locator("#files").locator(button).count():
+        expect(p.locator("#menu-button")).to_have_attribute("aria-expanded", "true")
+        p.keyboard.press("Escape")
     expect(p.locator("#menu")).to_be_hidden()
+
+
+def menu_test(b):
+    """The menu stays open and in place for page choices, and closes gently."""
+    ctx = b.new_context(viewport={"width": 1440, "height": 900})
+    p, errors = render(ctx)
+    l = p.locator
+    menu, toggle, text = l("#menu"), l("#menu-button"), l(".tiptap")
+    p.keyboard.insert_text("A quiet crossing")
+    p.keyboard.press("Shift+Home")
+    toggle.click()
+    place = menu.bounding_box()
+    # Essay is narrower than Mono with one column, which moves the margin.
+    for button, state in [
+        ("#two", "data-columns=2"),
+        ("#one", "data-columns=1"),
+        ("[data-template=essay]", "data-template=essay"),
+        ("[data-theme=light]", "data-mode=light"),
+        ("[data-act=bold]", ""),
+        ("[data-act=title]", ""),
+    ]:
+        l("#menu " + button).click()
+        expect(l("#menu " + button)).to_have_attribute("aria-pressed", "true")
+        if state:
+            expect(l("html")).to_have_attribute(*state.split("="))
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        assert menu.bounding_box() == place, button
+        expect(text).to_be_focused()
+    expect(l(".tiptap h1 strong")).to_have_text("A quiet crossing")
+    # A click between the buttons keeps the menu and the selection.
+    l("#filename").click()
+    expect(menu).to_be_visible()
+    expect(l("#count")).to_have_text("3 words selected")
+
+    # A click on the text closes the menu and reaches the text at once.
+    old = toggle.bounding_box()["x"]
+    l(".tiptap h1").click()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    assert menu.evaluate("e => !e.hidden && e.inert && e.getAnimations().length > 0")
+    p.keyboard.press("End")
+    p.keyboard.insert_text("!")
+    expect(text).to_have_text("A quiet crossing!")
+    expect(menu).to_be_hidden()
+    # Menu then moves to the middle of the new margin.
+    p.wait_for_timeout(400)
+    button = toggle.bounding_box()
+    assert abs(button["x"] * 2 + button["width"] - text.bounding_box()["x"]) < 0.05
+    assert button["x"] > old
+
+    # Opening again while it closes, however often, ends in the last state.
+    p.evaluate("for (let i = 0; i < 5; i++) document.querySelector('#menu-button').click()")
+    p.wait_for_timeout(600)
+    expect(menu).to_be_visible()
+    expect(menu).to_have_css("opacity", "1")
+    p.evaluate("for (let i = 0; i < 5; i++) document.querySelector('#menu-button').click()")
+    expect(menu).to_be_hidden()
+
+    # From the keyboard, the chosen item keeps the focus until the menu closes.
+    p.keyboard.press("F10")
+    l("#two").focus()
+    p.keyboard.press("Enter")
+    expect(l("html")).to_have_attribute("data-columns", "2")
+    expect(l("#two")).to_be_focused()
+    p.keyboard.press("ArrowUp")
+    expect(l("#one")).to_be_focused()
+    p.keyboard.press("Enter")
+    expect(l("html")).to_have_attribute("data-columns", "1")
+    p.keyboard.press("Escape")
+    expect(text).to_be_focused()
+    expect(menu).to_be_hidden()
+
+    # A click hands the keys back to the text, even in a menu opened with F10.
+    p.keyboard.press("End")
+    p.keyboard.press("F10")
+    expect(l("[data-act=new]")).to_be_focused()
+    l("#menu [data-act=bold]").click()
+    expect(l("#menu [data-act=bold]")).to_have_attribute("aria-pressed", "false")
+    l("#menu [data-act=bold]").click()
+    expect(l("#menu [data-act=bold]")).to_have_attribute("aria-pressed", "true")
+    p.keyboard.type(" at dawn")
+    expect(menu).to_be_hidden()
+    expect(l(".tiptap strong")).to_have_text("A quiet crossing! at dawn")
+    toggle.click()
+    l("#menu [data-act=title]").click()
+    p.keyboard.press("Tab")
+    p.keyboard.type("x")
+    expect(menu).to_be_hidden()
+    expect(l(".tiptap strong")).to_have_text("A quiet crossing! at dawn\tx")
+
+    # Typing on a menu item, after choosing it by key, reaches the text whole.
+    p.keyboard.press("F10")
+    l("#menu [data-act=bold]").focus()
+    p.keyboard.press("Enter")
+    p.keyboard.type("yes no")
+    expect(menu).to_be_hidden()
+    expect(l(".tiptap h1")).to_contain_text("dawn\txyes no")
+    expect(l(".tiptap strong")).to_have_text("A quiet crossing! at dawn\tx")
+
+    # A shortcut, typing and printing each put the menu away.
+    p.evaluate("window.print = () => {}")
+    for leave in [
+        lambda: p.keyboard.press("Control+Shift+2"),
+        lambda: p.keyboard.insert_text("?"),
+        lambda: l("[data-act=print]").click(),
+    ]:
+        toggle.click()
+        expect(menu).to_have_css("opacity", "1")
+        leave()
+        expect(menu).to_be_hidden()
+        expect(text).to_be_focused()
+    # Print styles hide the menu halfway through closing.
+    toggle.click()
+    expect(menu).to_have_css("opacity", "1")
+    toggle.click()
+    p.emulate_media(media="print")
+    p.wait_for_timeout(50)
+    p.emulate_media(media="screen")
+    expect(menu).to_have_attribute("hidden", "")
+    assert not errors, errors
+    print("Menu that stays open, closes on the page and survives interruption passed.", flush=True)
+    ctx.close()
 
 
 def check_margins(p):
@@ -1261,6 +1386,9 @@ def phone_test(b, screenshots=None):
         def menu(target):
             l("#menu-button").tap()
             l("#menu " + target).tap()
+            if l("#menu").is_visible():
+                p.touchscreen.tap(380, 800)
+            expect(l("#menu")).to_be_hidden()
 
         p.goto(address)
         p.evaluate("navigator.serviceWorker.ready.then(() => true)")
@@ -1284,8 +1412,18 @@ def phone_test(b, screenshots=None):
             expect(l(f"#menu [data-act={hidden}]")).to_be_hidden()
         l("#menu [data-act=undo]").tap()
         expect(editor).not_to_contain_text("longer.")
-        menu("[data-act=redo]")
+        # With the keyboard down, a theme leaves it down. Bold raises it.
+        p.evaluate("document.activeElement.blur()")
+        l("#menu [data-theme=dark]").tap()
+        expect(editor).not_to_be_focused()
+        l("#menu [data-act=bold]").tap()
+        expect(editor).to_be_focused()
+        l("#menu [data-act=bold]").tap()
+        # Undo leaves the menu open, so Redo is one tap away.
+        l("#menu [data-act=redo]").tap()
         expect(editor).to_contain_text("longer.")
+        p.touchscreen.tap(380, 800)
+        expect(l("#menu")).to_be_hidden()
         assert p.evaluate("document.documentElement.scrollWidth") == 393
 
         # Closing the share sheet keeps the draft. Sharing saves it.
@@ -1355,6 +1493,7 @@ if __name__ == "__main__":
             executable_path=BROWSER, headless=True, ignore_default_args=["--hide-scrollbars"]
         )
         desktop_test(browser)
+        menu_test(browser)
         column_flow_test(browser)
         long_document_test(browser)
         intro_test(browser)

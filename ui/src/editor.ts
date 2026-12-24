@@ -5,7 +5,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import { closeHistory } from '@tiptap/pm/history'
 import { type Columns, type Draft, type Node, type Template, templateKey } from './model.ts'
 import { touch } from './host.ts'
-import { byId, buttons, closeMenu, pressed } from './views.ts'
+import { byId, buttons, closeMenu, menuOpen, pressed } from './views.ts'
 
 // Make columns part of the document so that undo, autosave and recovery all
 // use the same value. Changing it never splits text into separate editors.
@@ -128,7 +128,10 @@ function controls() {
   window.clearTimeout(statTimer)
   statTimer = window.setTimeout(renderCount, 100)
 }
+// While the menu is open, an item chosen by key keeps the focus, and a phone
+// keeps its on-screen keyboard as it was.
 export function refocus() {
+  if (menuOpen() && (touch || byId('menu').contains(document.activeElement))) return
   if (!editor.isDestroyed) editor.view.focus()
 }
 
@@ -249,7 +252,8 @@ export function mount(snapshot: Draft, changed: () => void) {
       changed()
       controls()
       if (!layout()) {
-        closeMenu()
+        // Typing puts the menu away. Formatting chosen from it does not.
+        if (!formatting) closeMenu()
         centreCaret()
       }
     },
@@ -271,9 +275,23 @@ export function modelForFile(): Node {
   return editor.getJSON()
 }
 
+let formatting = false
 export function format(command: string) {
-  // Return focus in this event, before the next character or shortcut.
-  refocus()
+  formatting = true
+  try {
+    return run(command)
+  } finally {
+    formatting = false
+    // Bold at a bare cursor changes no text, but its button should show it.
+    controls()
+  }
+}
+function run(command: string) {
+  // Return focus in this event, before the next character or shortcut. Bold at
+  // a bare cursor is for the next words, and a later tap would clear it.
+  const byKey = byId('menu').contains(document.activeElement)
+  if (touch && !byKey && command === 'bold' && editor.state.selection.empty) editor.view.focus()
+  else refocus()
   const c = editor.chain()
   if (command !== 'undo' && command !== 'redo') {
     c.command(({ tr }) => {
