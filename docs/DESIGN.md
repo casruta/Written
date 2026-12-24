@@ -53,6 +53,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 ## Space and shape
 
 - Center the text column and keep its side margins equal. The space above the first line matches the side margins, up to a third of the window height.
+- Two columns read like an academic paper. Fill the left column, then continue at the top of the right one. Never split the text evenly, except in engines without `column-wrap`.
 - Corners are 13px on the menu and dialogs, 10px on messages, 7px on buttons and 5px on menu items.
 - Panels have a 1px `--line` border and one soft shadow. Nothing else casts a shadow.
 - Group menu items with a thin divider and no group headings.
