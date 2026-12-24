@@ -202,6 +202,10 @@ export function withLines(doc: Content): Content {
         8,
       )
     }
+    // The empty line after a line break at the very end has no text to measure.
+    const end = text.parts[text.parts.length - 1]
+    if (lines.length && end.node.nodeName === 'BR')
+      lines.push([end.from, column(boxes[boxes.length - 1])])
     if (!lines.length) lines.push([0, column(boxes[0])])
     lines[0][0] = 0
   })

@@ -2,7 +2,7 @@
 // number below the text, and a view of all pages to swipe through.
 import { TextSelection } from '@tiptap/pm/state'
 import type { Transaction } from '@tiptap/pm/state'
-import { editor, refocus } from './editor.ts'
+import { editor, refocus, revealAfterReflow } from './editor.ts'
 import { drawPage, pageStarts, sheet } from './paper.ts'
 import { byId } from './views.ts'
 
@@ -116,16 +116,16 @@ function label() {
 let leaves: HTMLElement[] = []
 let position = 0
 let target = 0
-let opened = 0
 let running = 0
 let settle = 0
+let filling = 0
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 const within = (page: number) => Math.max(0, Math.min(leaves.length - 1, page))
 
 export function showPages() {
   if (view.open) return
   measure()
-  opened = position = target = currentPage() - 1
+  position = target = currentPage() - 1
   leaves = Array.from({ length: starts.length + 1 }, (_, i) => {
     const leaf = document.createElement('div')
     leaf.className = 'leaf'
@@ -150,13 +150,22 @@ function arrange() {
   const width = sheet.width * scale
   stage.style.setProperty('--scale', String(scale))
   const front = Math.round(position)
+  // Only the pages in sight hold a copy of the text. Each copy lays out the
+  // whole document, so add one at a time and none while many pages fly past.
+  if (Math.abs(target - position) < 2) {
+    const empty = leaves
+      .map((leaf, i) => ({ leaf, i, away: Math.abs(i - position) }))
+      .filter(({ leaf, away }) => away < 5 && !leaf.firstChild)
+      .sort((a, b) => a.away - b.away)
+    if (empty.length) empty[0].leaf.append(drawPage(empty[0].i))
+    cancelAnimationFrame(filling)
+    if (empty.length > 1) filling = requestAnimationFrame(arrange)
+  }
   leaves.forEach((leaf, i) => {
     const away = i - position
     const near = Math.abs(away) < 5
     leaf.hidden = !near
-    // Only the pages in sight hold a copy of the text.
-    if (near && !leaf.firstChild) leaf.append(drawPage(i))
-    else if (Math.abs(away) > 12) leaf.replaceChildren()
+    if (Math.abs(away) > 7 && leaf.firstChild) leaf.replaceChildren()
     if (!near) return
     const turn = Math.max(-1, Math.min(1, away))
     const x = turn * width * 0.62 + (away - turn) * width * 0.3
@@ -190,7 +199,10 @@ function turnTo(page: number) {
 // Close the view and continue writing at the start of the chosen page.
 function choose(page: number) {
   hidePages()
-  if (page === opened) return
+  if (page === pageAt(editor.state.selection.head) - 1) {
+    revealAfterReflow()
+    return
+  }
   const at = page ? starts[page - 1] : 1
   const { state, view: text } = editor
   text.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(at))))
@@ -229,6 +241,12 @@ export function setupPages() {
   })
   stage.addEventListener('pointermove', (e) => {
     if (drag?.id !== e.pointerId) return
+    // The button was released outside the view.
+    if (!e.buttons) {
+      drag = undefined
+      turnTo(Math.round(position))
+      return
+    }
     if (!drag.moved) {
       if (Math.abs(e.clientX - drag.x) < 6) return
       drag.moved = true
@@ -301,8 +319,10 @@ export function setupPages() {
   window.addEventListener('written:reflow', redraw)
   document.fonts.addEventListener('loadingdone', () => pagesChanged())
   let scrolled = 0
-  byId('scroll').addEventListener('scroll', () => {
+  const follow = () => {
     cancelAnimationFrame(scrolled)
     scrolled = requestAnimationFrame(label)
-  })
+  }
+  byId('scroll').addEventListener('scroll', follow)
+  document.addEventListener('selectionchange', follow)
 }

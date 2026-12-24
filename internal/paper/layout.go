@@ -284,7 +284,9 @@ type flow struct {
 	lines   []line
 	advance advanceFunc
 	style   style
-	cap     string // opens the next paragraph
+	// The editor sent the lines, so indent as print does.
+	measured bool
+	cap      string // opens the next paragraph
 }
 
 // Give a group of blocks its own space above and below.
@@ -324,6 +326,11 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 				label = strconv.Itoa(start+i) + "."
 			}
 			extra := max(18.0, markerWidth(label))
+			if f.measured {
+				// The lines were cut at the indent of the print rules, where a wide
+				// number hangs out to the left.
+				extra = 1.68 * bodySize
+			}
 			for _, part := range item.Content {
 				from := len(f.lines)
 				if err := f.block(part, indent+extra, quote, label, depth+1); err != nil {
@@ -461,7 +468,7 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		columns = 2
 	}
 	look := styleFor(doc.Attrs.Template)
-	body := flow{width: fullWidth, advance: advance, style: look}
+	body := flow{width: fullWidth, advance: advance, style: look, measured: hasFlow(doc)}
 	if columns == 2 {
 		body.width = (fullWidth - gap) / 2.0
 	}
@@ -532,6 +539,13 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 	return pages, nil
 }
 
+func hasFlow(n node) bool {
+	if n.Type == "paragraph" || n.Type == "heading" {
+		return len(n.Attrs.Flow) > 0
+	}
+	return slices.ContainsFunc(n.Content, hasFlow)
+}
+
 func measuredFlow(lines []line) bool {
 	last := 0
 	for _, l := range lines {
@@ -546,6 +560,8 @@ func measuredFlow(lines []line) bool {
 // placeMeasured puts each line in the column that the editor measured. A
 // column number counts from the first page, two to a page in two columns.
 func placeMeasured(pages []sheet, body flow, columns int, top float64) []sheet {
+	// A long title can end on a later page, with the text below it.
+	titlePage := len(pages) - 1
 	for lines := body.lines; len(lines) > 0; {
 		column := lines[0].column
 		end := 1
@@ -556,7 +572,7 @@ func placeMeasured(pages []sheet, body flow, columns int, top float64) []sheet {
 		for len(pages) <= page {
 			pages = append(pages, sheet{})
 		}
-		if page > 0 {
+		if page > titlePage {
 			top = margin
 		}
 		x := margin + float64(column%columns)*(body.width+gap)

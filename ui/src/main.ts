@@ -250,6 +250,7 @@ async function fileAction(action: string) {
   }
   if (!initialized) return
   closeMenu()
+  hidePages()
   busy = true
   // Native file pickers block the window. Also prevent edits during async work.
   byId('scroll').inert = true
@@ -508,7 +509,6 @@ async function init() {
     })
   runtime?.EventsOn('written:close', () => {
     if (help.open) help.close()
-    hidePages()
     closeMenu()
     void fileAction('close')
   })
