@@ -1,4 +1,4 @@
-# Written 1.2.9
+# Written 1.2.10
 
 Written is a portable Windows writing app built with Go, Wails and a local Tiptap editor. See [Getting started](../Getting%20started.txt) for controls, file formats, compatibility and privacy.
 
@@ -10,7 +10,7 @@ Run commands from the repository root. Use Go 1.26 or newer, Node.js 24 with npm
 python scripts/build.py
 ```
 
-The script installs locked dependencies, checks the TypeScript types, runs tests, generates icons, verifies Go modules and builds both Windows targets. The editor and PDF renderer use the same pinned Fira Code, IBM Plex Sans and IBM Plex Serif packages. Written uses the installed WebView2 runtime and runs with ordinary user privileges. These builds are unsigned.
+The script installs locked dependencies, checks the TypeScript types, runs tests, generates icons, verifies Go modules and builds both Windows targets. The editor and PDF renderer use the same pinned Fira Code, IBM Plex Sans and IBM Plex Serif packages. Written uses the installed WebView2 runtime and runs with ordinary user privileges. These builds are unsigned. They keep their symbols, because virus scanners distrust stripped Go programs.
 
 The build checks the Windows GUI headers, CPU architecture, embedded resources and ZIP contents. The files for distribution are in `dist/release`. Each Windows ZIP contains the corresponding executable, instructions, Apache 2.0 license, third-party notices and optional fonts for Word. Both executables embed the license and notices.
 
@@ -53,7 +53,7 @@ On Windows, run the native tests after building.
 go test -tags desktop,production,wv2runtime.browser ./...
 ```
 
-GitHub Actions runs the build, the interface test and the native Windows tests on every push. It also opens the x64 app on Windows, types a draft, checks that the draft survives a restart, and installs the build over an older one with Check for updates. Each run keeps `dist/release` and the screenshots as downloads.
+GitHub Actions runs the build, the interface test and the native Windows tests on every push. It also opens the x64 app on Windows, types a draft, checks that the draft survives a restart, and installs the build over an older one with Check for updates. Before that, it scans the release files with current Microsoft Defender definitions, and nothing is published if Defender reports one. A pass doesn't rule out a warning on another computer, because Defender also weighs how new and how widely used an unsigned file is. Each run keeps `dist/release` and the screenshots as downloads.
 
 For hardware validation, launch on both Windows architectures, check maximize, restore and snapping, try Alt + F4, reopen a draft, use the native Save dialogs for all three formats and verify the PDF fallback with the deployed WebView2 runtime. Save a fresh Word document, take an area screenshot and verify the PNG next to the document. Repeat with an opened Markdown file, different scaling factors and a scrolled two-column article.
 

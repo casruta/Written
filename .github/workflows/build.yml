@@ -101,6 +101,10 @@ jobs:
         with:
           name: written-windows
           path: built
+      - name: Scan the release with Microsoft Defender
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./scripts/check_defender.ps1 -Folder built/release
       - name: Install the pinned fonts
         run: npm ci --no-fund --no-audit
         working-directory: ui

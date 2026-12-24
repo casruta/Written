@@ -149,7 +149,8 @@ def pack(arch, label):
         "-tags",
         TAGS,
         "-ldflags",
-        "-s -w -H windowsgui -X main.version=" + VERSION,
+        # Keep the symbols. Virus scanners distrust stripped Go programs.
+        "-H windowsgui -X main.version=" + VERSION,
         "-o",
         exe,
         ".",
