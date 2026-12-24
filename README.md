@@ -11,7 +11,7 @@
 
 <p align="center">
   Free, for Windows 10 and 11. One file, nothing to install.<br>
-  Windows may warn you the first time. <a href="#the-windows-warning">Here is why</a>.<br>
+  Windows will warn you the first time. <a href="#the-windows-warning">Here is why, and what to do</a>.<br>
   <a href="https://github.com/casruta/Written/raw/refs/heads/downloads/Written-ARM64.exe">Windows on ARM</a> · <a href="Getting%20started.txt">Getting started</a>
 </p>
 
@@ -60,9 +60,12 @@ Click Menu or press F10 for files, formatting, one or two columns, and light or 
 
 ## The Windows warning
 
-Written isn't signed with a paid certificate, so Windows can't show who made it. Your browser may say the file isn't commonly downloaded, and Windows may say it protected your PC. If you're happy to run it, choose More info, then Run anyway. If Windows gives you no such choice, your PC only allows apps it already trusts.
+Windows will say it protected your PC, because Written is new and isn't signed with a paid certificate.
 
-To check that your copy is the published one, compare it with the [checksums](https://github.com/casruta/Written/blob/downloads/SHA256SUMS.txt).
+1. If you like, check the file first. Run `Get-FileHash .\Written.exe` in PowerShell, in the folder you saved it to, and compare the result with the [checksums](https://github.com/casruta/Written/blob/downloads/SHA256SUMS.txt) of the latest version.
+2. Open Written, choose More info, then Run anyway.
+
+If Windows gives you no such choice, your PC may only allow apps it already trusts. If it names a virus or threat, leave the file blocked and [report it here](https://github.com/casruta/Written/issues).
 
 ## Good to know
 
