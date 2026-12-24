@@ -267,10 +267,6 @@ type region struct {
 }
 type sheet []region
 
-func paginate(doc node) ([]sheet, error) {
-	return layoutDocument(doc, func(glyph, bool) float64 { return cell })
-}
-
 func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 	if doc.Type != "doc" || len(doc.Content) == 0 {
 		return nil, errContent

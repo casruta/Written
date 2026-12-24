@@ -150,9 +150,6 @@ button:hover:not(:disabled),
   background: var(--hover);
   color: var(--ink);
 }
-button:disabled {
-  opacity: 0.33;
-}
 button[aria-pressed='true'],
 button[aria-pressed='true']:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 10%, var(--paper));
