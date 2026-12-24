@@ -72,7 +72,9 @@ function escape(s: string) {
 }
 
 // The two half-inch layouts are only used to recognize older Written files.
-type WordLayout = 'left' | 'center' | 'legacy'
+// Files saved before 1.2.11 split the last page evenly between two columns.
+// Keep their exact format so that they still open in place.
+export type WordLayout = 'left' | 'balanced' | 'center' | 'legacy'
 function styles(doc: Node, layout: WordLayout) {
   const pair = templates[templateKey(doc.attrs?.template)]
   const fonts = (face: string) =>
@@ -83,7 +85,7 @@ function styles(doc: Node, layout: WordLayout) {
   const base =
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>' +
     '<w:pPr><w:spacing w:after="160" w:line="288" w:lineRule="auto"/>' +
-    (layout === 'legacy' ? '' : '<w:jc w:val="' + layout + '"/>') +
+    (layout === 'legacy' ? '' : '<w:jc w:val="' + (layout === 'center' ? 'center' : 'left') + '"/>') +
     '</w:pPr><w:rPr>' +
     font +
     '<w:noProof/><w:sz w:val="22"/></w:rPr></w:style>'
@@ -177,7 +179,7 @@ function numbering(lists: List[]) {
 // A continuous section below the title allows Word to flow the body into
 // real newspaper columns. The document remains a single stream of text.
 function section(columns: Columns, continuous: boolean, layout: WordLayout) {
-  const margin = layout === 'left' ? 2160 : 720 // twips
+  const margin = layout === 'left' || layout === 'balanced' ? 2160 : 720 // twips
   return (
     '<w:sectPr>' +
     (continuous ? '<w:type w:val="continuous"/>' : '') +
@@ -246,9 +248,10 @@ function documentBody(doc: Node, layout: WordLayout) {
     paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map(run).join('') + '</w:p>'
   }
   emit(doc)
-  // Close the final column pair with a continuous section of the same width.
-  // This balances the last page without inserting a blank paragraph.
-  if (columns === 2) {
+  // A continuous break after the last paragraph makes Word even out the two
+  // columns. Without one, the text fills the left column before the right.
+  const balanced = columns === 2 && layout !== 'left'
+  if (balanced) {
     const end = paragraphs.lastIndexOf('</w:pPr>')
     if (end >= 0)
       paragraphs = paragraphs.slice(0, end) + section(2, spanTitle, layout) + paragraphs.slice(end)
@@ -259,7 +262,7 @@ function documentBody(doc: Node, layout: WordLayout) {
     wns +
     '"><w:body>' +
     paragraphs +
-    section(columns, columns === 2, layout) +
+    section(columns, balanced || spanTitle, layout) +
     '</w:body></w:document>'
   return { body, nums: numbering(lists) }
 }

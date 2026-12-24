@@ -243,24 +243,6 @@ func height(lines []line) float64 {
 	return h
 }
 
-// Balance only the last pair of columns. Earlier pages read down the entire
-// left column and continue at the top of the right.
-func balance(lines []line, limit float64, first int) int {
-	best := math.Abs(height(lines[:first]) - height(lines[first:]))
-	limitCut := first
-	for cut := 1; cut < limitCut; cut++ {
-		if lines[cut-1].keepNext {
-			continue
-		}
-		a, b := height(lines[:cut]), height(lines[cut:])
-		if b <= limit && math.Abs(a-b) < best {
-			first = cut
-			best = math.Abs(a - b)
-		}
-	}
-	return first
-}
-
 type region struct {
 	x, y float64
 	rows []line
@@ -304,6 +286,7 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		top += height(rows) + 12
 		title.lines = title.lines[count:]
 	}
+	// Read down the whole left column, then continue at the top of the right.
 	for lines := body.lines; len(lines) > 0; {
 		available := pageHeight - bottomMargin - top
 		last := len(pages) - 1
@@ -311,9 +294,6 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		end := first
 		if columns == 2 && first > 0 {
 			end += fit(lines[first:], available)
-			if end == len(lines) {
-				first = balance(lines, available, first)
-			}
 		}
 		if first > 0 {
 			pages[last] = append(pages[last], region{margin, top, lines[:first]})

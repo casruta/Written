@@ -1,0 +1,143 @@
+# Design
+
+This is the look and behavior of Written. Read it before changing the interface here, or before giving another project the same style.
+
+The values come from [written.css](../ui/src/written.css). If the two differ, the CSS is right and this file needs an update. Change both in the same commit.
+
+## Principles
+
+1. **The page comes first.** The screen is a sheet of paper with words on it. Controls stay out of the way until someone asks for them.
+2. **Black, white and gray.** Weight, size and space show what matters. Color does not. The one exception is the red Close button in the window corner, which follows Windows.
+3. **One place for controls.** Everything is in a single menu. There are no toolbars, tabs, sidebars or floating buttons.
+4. **Nothing moves the text.** Menus and messages open over the page and never push it.
+5. **Labels are words.** Buttons say what they do. Only the window buttons use icons.
+6. **Leave the writer's words alone.** No spelling marks, suggestions or automatic formatting.
+
+## Color
+
+| Name | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--paper` | `#fff` | `#161616` | Page background |
+| `--surface` | `#fff` | `#1d1d1d` | Menu, dialogs and messages |
+| `--ink` | `#000` | `#f1f1f1` | Strongest text, and hovered or selected labels |
+| `--text` | `#333` | `#dcdcdc` | Interface text |
+| `--words` | `#000` | `#dcdcdc` | Document text |
+| `--muted` | `#666` | `#b4b4b4` | Counts, status, shortcuts and the closed Menu button |
+| `--line` | `#ccc` | `#5c5c5c` | Borders and dividers |
+| `--hover` | `#f8f8f8` | `#212121` | Background under the pointer |
+| `--brand` | `#333` | `#dcdcdc` | Main button, focus outline, text cursor and list markers |
+
+- Light and dark are equal. Design and check both. Offer Dark, Light and System.
+- Dark mode is near black, with document text in soft gray. Bright white letters glare on a dark page.
+- A selected button has a background of 10% `--ink` mixed into `--paper`.
+- Selected text is reversed: white on `#333` in light mode, black on `#dcdcdc` in dark mode.
+
+## Type
+
+The interface is always in Fira Code. A document uses one of three pairs:
+
+| Template | Headings | Body | Column width |
+| --- | --- | --- | --- |
+| Mono | Fira Code | Fira Code | 700px |
+| Essay | IBM Plex Sans | IBM Plex Serif | 600px |
+| Brief | IBM Plex Serif | IBM Plex Sans | 600px |
+
+- Include the font files with the project. Do not depend on installed fonts or a font service.
+- Interface text is 12.5px, weight 430, with a line height of 1.45. Menu items are 12px, details 11px and shortcuts 10px.
+- Document text starts at 16px in Mono and 18px in Essay and Brief. Line height is 1.5625 in Mono and 1.54 in the others.
+- Essay and Brief run about 70 characters a line. Two columns use the full 700px in every template.
+- Headings are close to the text in size and tighter in spacing. In Mono, the three levels are 1.94, 1.4 and 1.16 times the body size at weight 570. Essay and Brief use weight 700, with titles at 2.05 and 2.25 times.
+- Text is aligned left, never justified.
+- Fira Code shows every character separately. Essay and Brief join letters such as fi.
+
+## Space and shape
+
+- Center the text column and keep its side margins equal. The space above the first line matches the side margins, up to a third of the window height.
+- Corners are 13px on the menu and dialogs, 10px on messages, 7px on buttons and 5px on menu items.
+- Panels have a 1px `--line` border and one soft shadow. Nothing else casts a shadow.
+- Group menu items with a thin divider and no group headings.
+
+## Controls
+
+- **Menu.** A plain word in the left margin, in `--muted`. It opens a panel up to 222px wide just below it. File name, word count and save status sit at the top.
+- **Buttons.** No border and no fill until hovered or selected. In a dialog, the main action is filled with `--brand` and the others with `--hover`.
+- **Discard.** Plain text on the far left of the dialog, away from Save. It is not red.
+- **Messages.** One small box, bottom center, that goes away by itself after about 3 seconds. Errors and warnings stay about 7.
+- **Shortcuts.** Show them in the menu, right-aligned in `--muted`. Hide them when the window is under 1200px wide.
+
+## Motion
+
+- Hover changes take 0.12 seconds. The menu rolls down in 0.165 seconds.
+- The opening line and name play once, for 2.25 seconds, and never block typing.
+- Nothing else moves. When the system asks for reduced motion, turn off all of it.
+
+## Access
+
+- Everything works from the keyboard. Focus shows as a 2px `--brand` outline.
+- On touch screens, buttons are 44px high and menu text is 15px.
+- Show a selected state with `aria-pressed` as well as shading, and keep it visible in high-contrast mode.
+- Keep body text and `--muted` text at a contrast of at least 4.5 to 1.
+
+## Wording
+
+- Use sentence case and short, plain labels: "Save Word", "New document", "Check for updates".
+- End a label with … when it opens another step.
+- Say what happened and what to do next: "The last draft couldn't be restored. Save your work as a Word file."
+
+## Print
+
+Printed pages do not follow the screen settings. They are black on white, 11pt, on letter paper with 1.5-inch top and side margins and a half-inch bottom margin.
+
+## Icon
+
+A white blackletter W, tilted 12 degrees, on black. Use the plainer W in `ui/src/written.svg` at 32px and below. The W belongs to Written, so other projects need their own mark.
+
+## Using this style in another project
+
+Take the principles, color, type, space, controls, motion, access and wording. Leave out the icon, the opening animation, the print settings and the three document templates unless the project needs them. For a page people read, start with the Essay pair.
+
+Put this in the other repository's `AGENTS.md`, or in `CLAUDE.md` if it has one:
+
+```md
+## Design
+
+Before any interface work, read the design file for Written and follow it:
+https://raw.githubusercontent.com/casruta/Written/main/docs/DESIGN.md
+
+If you can't open it, say so and stop. Don't guess the style.
+Where this repository differs:
+- (list the exceptions, or write "none")
+```
+
+The link always gives the latest version. To hold a project to one version, replace `main` with a commit ID.
+
+Starting point for a web page:
+
+```css
+:root {
+  color-scheme: light;
+  --paper: #fff;
+  --surface: #fff;
+  --ink: #000;
+  --text: #333;
+  --words: #000;
+  --muted: #666;
+  --line: #ccc;
+  --hover: #f8f8f8;
+  --brand: #333;
+  --shadow: 0 16px 52px -14px #0002, 0 3px 9px -3px #0001;
+}
+:root[data-mode='dark'] {
+  color-scheme: dark;
+  --paper: #161616;
+  --surface: #1d1d1d;
+  --ink: #f1f1f1;
+  --text: #dcdcdc;
+  --words: #dcdcdc;
+  --muted: #b4b4b4;
+  --line: #5c5c5c;
+  --hover: #212121;
+  --brand: #dcdcdc;
+  --shadow: 0 15px 42px #0006;
+}
+```

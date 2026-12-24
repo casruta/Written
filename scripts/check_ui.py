@@ -447,22 +447,33 @@ def desktop_test(b):
             '<w:type w:val="continuous"',
         ]:
             assert value in xml, value
+        # One section for the title and one that fills its left column first.
+        assert xml.count("<w:sectPr>") == 2, xml
         assert "<w:i/>" not in xml and "<w:u " not in xml
     p.keyboard.press("Control+n")
     expect(loc("#status")).to_have_text("New document")
     p.keyboard.press("Control+z")
     assert not loc(".tiptap").inner_text().strip()
-    # Both older half-inch formats should open in place with the new view.
-    for name, alignment in [("Legacy", b""), ("Centered", b'<w:jc w:val="center"/>')]:
+    # The format before 1.2.11 and both older half-inch formats should open in
+    # place with the new view. All three ended with an extra section.
+    left = b'<w:jc w:val="left"/>'
+    for name, alignment, margin in [
+        ("Balanced", left, b'="2160"'),
+        ("Legacy", b"", b'="720"'),
+        ("Centered", b'<w:jc w:val="center"/>', b'="720"'),
+    ]:
         previous = io.BytesIO()
         with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(previous, "w") as dst:
             for path in src.namelist():
                 data = src.read(path)
                 if path == "word/document.xml":
-                    data = data.replace(b'="2160"', b'="720"')
+                    section = data[data.rindex(b"<w:sectPr>") : data.index(b"</w:body>")]
+                    end = data.rindex(b"</w:pPr>")
+                    data = data[:end] + section + data[end:]
+                    data = data.replace(b'="2160"', margin)
                 if path == "word/styles.xml":
-                    data = data.replace(b'<w:jc w:val="left"/>', alignment)
-                    if alignment:
+                    data = data.replace(left, alignment)
+                    if name == "Centered":
                         data = data.replace(
                             b'w:left="360" w:right="120"', b'w:left="240" w:right="240"'
                         )
@@ -588,6 +599,67 @@ def desktop_test(b):
     print("Failed recovery warning, cancelled close, final flush and exit passed.", flush=True)
     assert not errors, errors
     ctx.close()
+
+
+def column_flow_test(b):
+    ctx = b.new_context(viewport={"width": 1280, "height": 800})
+    p, errors = render(ctx)
+
+    def flow():
+        # The side of the page that each line of text is on, and its height.
+        return p.evaluate("""() => {
+          const root = document.querySelector('.tiptap').getBoundingClientRect()
+          const lines = []
+          for (const el of document.querySelectorAll('.tiptap p')) {
+            const range = document.createRange()
+            range.selectNodeContents(el)
+            for (const box of range.getClientRects())
+              lines.push([box.left - root.left < root.width / 2 ? 'left' : 'right', box.top - root.top])
+          }
+          return lines
+        }""")
+
+    p.keyboard.press("Control+Alt+1")
+    p.keyboard.insert_text("Night notes")
+    p.keyboard.press("Enter")
+    p.keyboard.press("Control+Shift+2")
+    sides = []
+    for i in range(48):
+        p.keyboard.insert_text("Line " + str(i + 1))
+        lines = flow()
+        # Text already written never moves to the other column.
+        assert [side for side, _ in lines[:-1]] == sides, (i, lines)
+        sides = [side for side, _ in lines]
+        if i < 47:
+            p.keyboard.press("Enter")
+    order = [side for i, side in enumerate(sides) if not i or side != sides[i - 1]]
+    assert order[:3] == ["left", "right", "left"], sides
+    # The left column runs to the bottom of the window before the right begins,
+    # and each column reads downward.
+    first = sides.index("right")
+    limit = p.locator(".tiptap").evaluate("e => parseFloat(getComputedStyle(e).columnHeight)")
+    step = lines[1][1] - lines[0][1]
+    assert limit - step < lines[first - 1][1] + step < limit + step, (limit, lines)
+    assert abs(lines[first][1] - lines[0][1]) < 1, lines
+    for before, after in zip(lines, lines[1:]):
+        assert before[0] != after[0] or before[1] < after[1], (before, after)
+    caret = p.evaluate("getSelection().getRangeAt(0).getBoundingClientRect().top")
+    assert 0 < caret < 800, caret
+    # An engine without column-wrap has no column height to fill. It should
+    # still use both columns instead of leaving the right one empty.
+    removed = p.evaluate("""() => {
+      let count = 0
+      for (const sheet of document.styleSheets)
+        for (let i = sheet.cssRules.length - 1; i >= 0; i--)
+          if (sheet.cssRules[i].conditionText?.includes('column-wrap')) { sheet.deleteRule(i); count++ }
+      return count
+    }""")
+    assert removed == 1, removed
+    sides = [side for side, _ in flow()]
+    assert sides == ["left"] * 24 + ["right"] * 24, sides
+    assert not errors, errors
+    ctx.close()
+    print("Two columns fill the left side before the right while typing.", flush=True)
 
 
 def long_document_test(b):
@@ -1223,6 +1295,7 @@ if __name__ == "__main__":
             executable_path=BROWSER, headless=True, ignore_default_args=["--hide-scrollbars"]
         )
         desktop_test(browser)
+        column_flow_test(browser)
         long_document_test(browser)
         literal_test(browser)
         verbatim_export_test(browser)
