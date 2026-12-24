@@ -33,9 +33,11 @@ function dropCapIn({ doc }: EditorState) {
       if (!text) break
       const { tail, tall } = dropCapShape(text)
       const style = { class: 'drop-cap' + (tail ? ' tail' : '') + (tall ? ' tall' : '') }
-      return DecorationSet.create(doc, [
-        Decoration.inline(pos + 1, pos + 1 + text.length, style),
-      ])
+      const marks = [Decoration.inline(pos + 1, pos + 1 + text.length, style)]
+      // Without enough lines beside it, the letter could land in the next column.
+      if (block.textContent.length < 200)
+        marks.push(Decoration.node(pos, pos + block.nodeSize, { class: 'short' }))
+      return DecorationSet.create(doc, marks)
     }
     pos += block.nodeSize
   }

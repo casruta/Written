@@ -336,3 +336,36 @@ func TestMeasuredListAndLongTitle(t *testing.T) {
 		t.Fatal("text over the end of a long title")
 	}
 }
+
+func TestDropCapBelowLongTitle(t *testing.T) {
+	for _, columns := range []int{1, 2} {
+		for length := 60; length < 90; length++ {
+			d := node{Type: "doc", Content: []node{block("heading", 1, strings.Repeat("A title ", length)), block("heading", 2, "Part"), block("paragraph", 0, strings.Repeat("Wide words ", 30))}}
+			d.Attrs.Columns = columns
+			d.Attrs.DropCap = true
+			pages, err := paginate(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, page := range pages {
+				for _, box := range page {
+					if box.y+height(box.rows) > pageHeight-bottomMargin+.001 {
+						t.Fatal("text below the margin")
+					}
+					for i, row := range box.rows {
+						if row.cap != nil {
+							found = true
+							if len(box.rows) < i+capLines {
+								t.Fatalf("title of %d words split the drop cap from its lines", 2*length)
+							}
+						}
+					}
+				}
+			}
+			if !found {
+				t.Fatal("no drop cap")
+			}
+		}
+	}
+}

@@ -564,6 +564,9 @@ button > * {
   display: flow-root;
   orphans: 3;
 }
+.tiptap p.short {
+  break-inside: avoid;
+}
 .tiptap .drop-cap {
   --height: calc(2 * var(--leading) + 0.7);
   --top: 0.64;
