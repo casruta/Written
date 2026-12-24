@@ -1,0 +1,86 @@
+# Temporary: scans the published and rebuilt apps with Microsoft Defender.
+name: Defender probe
+on:
+  push:
+    branches: [claude/project-thread-jcdt9d]
+permissions:
+  contents: read
+jobs:
+  variants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: '1.26.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+      - run: |
+          python3 scripts/build.py
+          mkdir variants
+          cp dist/x64/Written.exe variants/current.exe
+          b() { GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -buildvcs=false -trimpath -tags desktop,production,wv2runtime.browser -ldflags "$2 -H windowsgui -X main.version=1.2.9" -o "variants/$1.exe" .; }
+          b symbols "" &
+          b no-dwarf "-w" &
+          wait
+          ls -l variants
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: variants
+          path: variants
+          retention-days: 1
+  scan:
+    needs: variants
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: variants
+          path: C:\probe
+      - shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Set-Service WinDefend -StartupType Automatic; Start-Service WinDefend
+          $pref = Get-MpPreference
+          "Exclusions before: $($pref.ExclusionPath -join ', ')"
+          if ($pref.ExclusionPath) { Remove-MpPreference -ExclusionPath $pref.ExclusionPath }
+          if ($pref.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $pref.ExclusionProcess }
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -DisableBehaviorMonitoring $false -DisableBlockAtFirstSeen $false -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -PUAProtection Enabled
+          Update-MpSignature
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -ValidateMapsConnection
+          Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, IoavProtectionEnabled, BehaviorMonitorEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated, AMEngineVersion, AMProductVersion | Out-String
+          "Exclusions now: $((Get-MpPreference).ExclusionPath -join ', ')"
+          cd C:\probe
+          $base = 'https://github.com/casruta/Written/raw/'
+          @{ 'published-1.2.9' = 'refs/heads/downloads/Written.exe'; 'published-1.2.9-arm' = 'refs/heads/downloads/Written-ARM64.exe'
+             'published-1.2.8' = '62e2f37/Written.exe'; 'published-1.2.5' = 'a6d303e/Written.exe' }.GetEnumerator() | ForEach-Object {
+            curl.exe -sSL -o "$($_.Key).exe" "$base$($_.Value)" }
+          curl.exe -sSL -o published-1.2.9.zip "${base}refs/heads/downloads/Written-Windows-x64.zip"
+          # A harmless industry test file, to prove that the scanner reports threats.
+          $e = 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-' + 'ANTIVIRUS-TEST-FILE!$H+H*'
+          [IO.File]::WriteAllText('C:\probe\control.txt', $e)
+          Start-Sleep 10
+          foreach ($f in Get-ChildItem C:\probe -File) {
+            "=== $($f.Name) $($f.Length) $((Get-FileHash $f.FullName -ErrorAction SilentlyContinue).Hash)"
+            Set-Content -Path $f.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" -ErrorAction SilentlyContinue
+            & $mp -Scan -ScanType 3 -File $f.FullName -DisableRemediation
+            "exit $LASTEXITCODE"
+          }
+          "=== control still present: $(Test-Path C:\probe\control.txt)"
+          foreach ($n in 'published-1.2.9', 'symbols') {
+            $p = Start-Process "C:\probe\$n.exe" -PassThru
+            Start-Sleep 20
+            "$n running: $(-not $p.HasExited)"
+            Stop-Process $p -ErrorAction SilentlyContinue
+            Start-Sleep 3
+          }
+          "=== Detections"
+          Get-MpThreatDetection | Format-List ThreatID, Resources, ActionSuccess, DetectionSourceTypeID | Out-String
+          Get-MpThreat | Format-List ThreatName, SeverityID, Resources | Out-String
+          Get-ChildItem C:\probe | Select-Object Name, Length | Out-String
+          exit 0
