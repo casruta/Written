@@ -78,6 +78,7 @@ func (a *Desktop) Restore() Startup {
 
 func (a *Desktop) Ready() { a.ready.Store(true) }
 func (a *Desktop) Finish() {
+	a.RememberWindow()
 	a.closing.Store(true)
 	go rt.Quit(a.ctx)
 }

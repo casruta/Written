@@ -1,4 +1,4 @@
-import { runtime } from './host.ts'
+import { host, runtime } from './host.ts'
 
 export const byId = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T
@@ -240,6 +240,11 @@ export function setupWindow() {
       edges.hidden = full
     }
     window.addEventListener('resize', maximised)
+    let resized = 0
+    window.addEventListener('resize', () => {
+      clearTimeout(resized)
+      resized = window.setTimeout(() => void host.RememberWindow().catch(() => {}), 500)
+    })
     void maximised()
   }
 }

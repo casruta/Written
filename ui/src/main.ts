@@ -331,7 +331,11 @@ function activate(action: string) {
       break
     case 'min':
       refocus()
-      runtime?.WindowMinimise()
+      // Windows doesn't tell where a minimized window was snapped.
+      void host
+        .RememberWindow()
+        .catch(() => {})
+        .finally(() => runtime?.WindowMinimise())
       break
     case 'max':
       refocus()
@@ -500,7 +504,10 @@ async function init() {
   function flush() {
     if (!busy && revision !== persisted) void remember().catch(() => {})
   }
-  window.addEventListener('blur', flush)
+  window.addEventListener('blur', () => {
+    flush()
+    void host.RememberWindow().catch(() => {})
+  })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) flush()
   })

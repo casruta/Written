@@ -6,6 +6,7 @@ export interface Host {
   Restore(): Promise<Startup>
   Ready(): Promise<void>
   Finish(): Promise<void>
+  RememberWindow(): Promise<void>
   CheckUpdate(): Promise<{ current: string; latest: string }>
   InstallUpdate(): Promise<void>
   Restart(): Promise<void>
@@ -77,6 +78,7 @@ const browserHost: Host = {
   },
   async Ready() {},
   async Finish() {},
+  async RememberWindow() {},
   // Only the Windows app shows the update button.
   async CheckUpdate() {
     return { current: '', latest: '' }

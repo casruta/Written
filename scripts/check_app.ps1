@@ -126,6 +126,19 @@ function Test-Drag($p, [string]$edge, [int]$dx, [int]$dy) {
   Write-Host "Dragged the $edge edge by $dx, $dy."
 }
 
+# Compare the window with an earlier size and position.
+function Test-Place($p, $wanted, [string]$when) {
+  $r = Get-Rect $p
+  Write-Host "$when, the window was at $($r.Left), $($r.Top), $($r.Right), $($r.Bottom)."
+  if ([Native.Win]::IsZoomed($p.MainWindowHandle)) { Save-Screen 'failed'; throw "$when, the window was maximized" }
+  foreach ($side in 'Left', 'Top', 'Right', 'Bottom') {
+    if ([Math]::Abs($r.$side - $wanted.$side) -gt 1) {
+      Save-Screen 'failed'
+      throw "$when, the window should be at $($wanted.Left), $($wanted.Top), $($wanted.Right), $($wanted.Bottom)"
+    }
+  }
+}
+
 $version = (Get-Item $App).VersionInfo.ProductVersion
 $p = Open-App
 [System.Windows.Forms.SendKeys]::SendWait('Typed on Windows ')
@@ -166,6 +179,14 @@ Test-Drag $p 'nw' 40 30
 Test-Drag $p 'sw' -30 -40
 Test-Drag $p 'ne' -50 -20
 Save-Screen 'resized'
+
+# Written opens the way it was closed.
+$kept = Get-Rect $p
+Close-App $p
+$p = Open-App
+$h = $p.MainWindowHandle
+Test-Place $p $kept 'After a restart'
+Save-Screen 'same-size'
 $r = Get-Rect $p
 Click-At ($r.Right - 115) ($r.Top + 18)
 if (-not [Native.Win]::IsIconic($h)) { Save-Screen 'failed'; throw 'Minimize did not work' }
@@ -177,13 +198,15 @@ if (-not [Native.Win]::IsZoomed($h)) { Save-Screen 'failed'; throw 'Maximize did
 # The very corner of a maximized window must reach Close.
 Click-At ($right - 1) 0
 if (-not $p.WaitForExit(20000)) { Save-Screen 'failed'; throw 'The Close button did not work' }
-Write-Host "Written $version opened, accepted typing and paste, restored its draft, resized from every side and closed."
+Write-Host "Written $version opened, accepted typing and paste, restored its draft, resized from every side, kept its size and closed."
 
 # Update an older copy from the menu. It should replace itself and reopen.
 $folder = Split-Path $Old
 $server = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', "`"$(Split-Path $App)`"" -PassThru -WindowStyle Hidden -RedirectStandardError server.log
 try {
   $p = Open-App $Old
+  $h = $p.MainWindowHandle
+  if (-not [Native.Win]::IsZoomed($h)) { Save-Screen 'failed'; throw 'Written was closed maximized and opened smaller' }
   # The window is maximized. The menu panel is lighter than the page.
   $page = Get-Pixel 20 330
   [System.Windows.Forms.SendKeys]::SendWait('{F10}')
@@ -201,11 +224,18 @@ try {
   Click-At 81 373
   Start-Sleep -Seconds 4
   Save-Screen 'update-offer'
-  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  # Restoring a window that opened maximized gives its earlier size back.
+  [Native.Win]::ShowWindow($h, 9) | Out-Null
+  Start-Sleep -Seconds 1
+  Test-Place $p $kept 'Restored before the update'
+  $r = Get-Rect $p
+  # Update, from the middle
+  Click-At ([int][Math]::Floor(($r.Left + $r.Right) / 2) + 138) ([int][Math]::Floor(($r.Top + $r.Bottom) / 2) + 48)
   if (-not $p.WaitForExit(60000)) { Save-Screen 'failed'; throw 'The old version did not close for the update' }
   Wait-For 'the updated app' 30 { @(Get-Process Written -ErrorAction SilentlyContinue).Count -eq 1 }
   $p = Wait-App (Get-Process Written)
   Save-Screen 'updated'
+  Test-Place $p $kept 'After the update'
   if ($p.Path -ne $Old) { throw "The update opened $($p.Path)" }
   if ((Get-FileHash $Old).Hash -ne (Get-FileHash $App).Hash) { throw 'The updated file is not the new build' }
   $left = @(Get-ChildItem $folder -Force).Name

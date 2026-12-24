@@ -36,7 +36,10 @@ ORIGIN = "http://127.0.0.1:47809"
 BROWSER = os.environ.get("CHROMIUM") or shutil.which("chromium")
 BINDINGS = re.findall(
     r"func \(a \*Desktop\) ([A-Z][A-Za-z]*)\(",
-    (ROOT / "desktop_windows.go").read_text(encoding="utf-8"),
+    "".join(
+        (ROOT / name).read_text(encoding="utf-8")
+        for name in ("desktop_windows.go", "window_windows.go")
+    ),
 )
 INJECTION = '<script src="/wails/ipc.js"></script><script src="/wails/runtime.js"></script>'
 RUNTIME = (
@@ -95,7 +98,7 @@ window.chrome.webview={postMessage(data) {
     else result={current:'1.0.0',latest:window.latest||''}
   }
   else if(method==='InstallUpdate'){ if(window.failUpdate) error='Nothing was changed.' }
-  else if(!['Ready','Finish','Restart'].includes(method))error='unexpected method '+method;
+  else if(!['Ready','Finish','Restart','RememberWindow'].includes(method))error='unexpected method '+method;
   setTimeout(()=>window.wails.Callback(JSON.stringify({callbackid:callbackID,result,error})),3)
 }};
 """
@@ -377,7 +380,10 @@ def check_layout(p):
     p.set_viewport_size(original)
     p.locator("[data-act=max]").click()
     p.locator("[data-act=min]").click()
+    # Minimizing waits until the window's place is stored.
+    p.wait_for_timeout(100)
     assert p.evaluate("window.messages.includes('Wt') && window.messages.includes('Wm')")
+    assert "RememberWindow" in p.evaluate("window.commands")
     expect(p.locator(".tiptap")).to_be_focused()
 
 
@@ -431,6 +437,16 @@ def update_click_test(b):
     p.wait_for_timeout(100)
     hit = p.evaluate("([x, y]) => document.elementFromPoint(x, y).id", [int(x), int(y)])
     assert hit == "update", (x, y, hit, p.locator("#update").bounding_box())
+    # It restores the window while the question is open, then clicks Update.
+    [(dx, dy)] = re.findall(r"# Update, from the middle\s+Click-At .*? \+ (\d+)\) .*? \+ (\d+)\)", script)
+    p.evaluate("window.latest = '1.2.14'")
+    p.locator("#update").click()
+    expect(p.locator("#confirm")).to_be_visible()
+    for width, height in ((681, 454), (1024, 720)):
+        p.set_viewport_size({"width": width, "height": height})
+        point = [width // 2 + int(dx), height // 2 + int(dy)]
+        hit = p.evaluate("([x, y]) => document.elementFromPoint(x, y).id", point)
+        assert hit == "accept", (width, height, point, p.locator("#accept").bounding_box())
     assert not errors, errors
     ctx.close()
 
@@ -442,6 +458,14 @@ def update_test(b):
     p.keyboard.type("keep this draft")
     expect(l("#status")).to_have_text("Draft saved")
     ran = "name => window.commands.filter(x => x === name).length"
+    # Leaving the window keeps its size for the next start.
+    before = p.evaluate(ran, "RememberWindow")
+    p.evaluate("window.dispatchEvent(new Event('blur'))")
+    assert p.evaluate(ran, "RememberWindow") == before + 1
+    # A run of resize events is stored once, after the last one.
+    p.evaluate("for (let i = 0; i < 9; i++) window.dispatchEvent(new Event('resize'))")
+    p.wait_for_timeout(700)
+    assert p.evaluate(ran, "RememberWindow") == before + 2
     # Nothing goes online until the button is used.
     assert not p.evaluate(ran, "CheckUpdate")
 
