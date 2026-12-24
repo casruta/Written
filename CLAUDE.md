@@ -2,6 +2,8 @@
 
 A quiet, portable writing app for Windows, with a phone version for Safari. Go and Wails host a local Tiptap editor.
 
+@AGENTS.md
+
 Read before changing the matching part:
 
 - docs/PRODUCT.md: what the app is for and what it leaves out
