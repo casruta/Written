@@ -1,7 +1,13 @@
 import { Editor, Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Slice, Fragment } from '@tiptap/pm/model'
-import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state'
+import {
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type EditorState,
+  type Transaction,
+} from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { closeHistory } from '@tiptap/pm/history'
 import {
@@ -212,7 +218,11 @@ export function refocus() {
   if (!editor.isDestroyed) editor.view.focus()
 }
 
-export function mount(snapshot: Draft, changed: () => void) {
+export function mount(
+  snapshot: Draft,
+  changed: () => void,
+  edited: (change: Transaction) => void,
+) {
   // A fresh editor state gives every document an independent undo history.
   editor?.destroy()
   const root = byId('editor')
@@ -325,8 +335,9 @@ export function mount(snapshot: Draft, changed: () => void) {
     onContentError: () => {
       throw Error('Written couldn’t read the structure of this document.')
     },
-    onUpdate: () => {
+    onUpdate: ({ transaction }) => {
       changed()
+      edited(transaction)
       controls()
       if (!layout()) {
         // Typing puts the menu away. Formatting chosen from it does not.

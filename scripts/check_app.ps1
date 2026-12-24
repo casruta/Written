@@ -195,9 +195,10 @@ try {
   Write-Host "Esc closed the menu: $(-not $open)"
   if ($open) { Click-At 81 42 }
   # On this 1024-pixel desktop, Menu and Check for updates are both at x = 81.
+  # check_ui.py checks that this click lands on the button.
   Click-At 81 42
   Save-Screen 'update-menu'
-  Click-At 81 356
+  Click-At 81 373
   Start-Sleep -Seconds 4
   Save-Screen 'update-offer'
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')

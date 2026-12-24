@@ -126,7 +126,7 @@ async function renderRegion(box: Rect) {
   const root = document.documentElement
   const editor = byId('editor')
   const bounds = editor.getBoundingClientRect()
-  const visibleTop = byId('scroll').getBoundingClientRect().top
+  const visible = byId('scroll').getBoundingClientRect()
   const surface = document.createElement('div')
   surface.className = 'surface'
   Object.assign(surface.dataset, root.dataset)
@@ -165,7 +165,12 @@ async function renderRegion(box: Rect) {
     left: bounds.left + 'px',
     top: bounds.top + 'px',
     width: bounds.width + 'px',
-    clipPath: 'inset(' + Math.max(0, visibleTop - bounds.top) + 'px 0 0)',
+    clipPath:
+      'inset(' +
+      Math.max(0, visible.top - bounds.top) +
+      'px 0 ' +
+      Math.max(0, bounds.bottom - visible.bottom) +
+      'px)',
   })
   const original = getComputedStyle(editor.querySelector('.tiptap')!)
   const content = copy.querySelector<HTMLElement>('.tiptap')!

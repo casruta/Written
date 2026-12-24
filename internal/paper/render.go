@@ -21,12 +21,14 @@ type face struct {
 type writer struct {
 	pdf                         gopdf.GoPdf
 	body, bold, heading, gothic *face
+	style                       style
 	err                         error
 }
 
 func (w *writer) setup(template string, fonts Fonts) {
 	w.pdf.Start(gopdf.Config{PageSize: gopdf.Rect{W: pageWidth, H: pageHeight}})
 	makeFace := func(name string, data []byte) *face { return &face{name: name, data: data} }
+	w.style = styleFor(template)
 	w.gothic = makeFace("ManufacturingConsent-Regular", fonts.Gothic)
 	switch template {
 	case "essay":
@@ -57,6 +59,13 @@ func (w *writer) font(g glyph, heading bool) *face {
 	return w.body
 }
 
+func (w *writer) tracking(heading bool) float64 {
+	if heading {
+		return w.style.headTracking
+	}
+	return w.style.tracking
+}
+
 // Measure in ems once per distinct character and face. Use the PDF library's
 // actual advances for wrapping and positioning adjacent runs of bold text.
 func (w *writer) advance(g glyph, heading bool) float64 {
@@ -64,8 +73,12 @@ func (w *writer) advance(g glyph, heading bool) float64 {
 		return cell
 	}
 	f := w.font(g, heading)
+	tracking := w.tracking(heading)
+	if g.cap {
+		tracking = 0
+	}
 	if val, ok := f.widths[g.ch]; ok {
-		return val
+		return val + tracking
 	}
 	if f.widths == nil {
 		if len(f.data) == 0 {
@@ -96,15 +109,13 @@ func (w *writer) advance(g glyph, heading bool) float64 {
 		return cell
 	}
 	f.widths[g.ch] = measured / 1000
-	return measured / 1000
+	return measured/1000 + tracking
 }
 
 func (w *writer) draw(box region) error {
 	y := box.y
 	for i, l := range box.rows {
-		if i > 0 {
-			y += l.before
-		}
+		y += between(box.rows, i)
 		baseline := y + l.size
 		x := box.x + l.indent
 		if l.quoted {
@@ -155,8 +166,14 @@ func (w *writer) draw(box region) error {
 			if err := w.pdf.SetFont(w.font(chars[0], heading).name, "", l.size); err != nil {
 				return err
 			}
+			if err := w.pdf.SetCharSpacing(w.tracking(heading) * l.size); err != nil {
+				return err
+			}
 			w.pdf.SetXY(x, baseline)
 			if err := w.pdf.Text(part.String()); err != nil {
+				return err
+			}
+			if err := w.pdf.SetCharSpacing(0); err != nil {
 				return err
 			}
 			x += width * l.size

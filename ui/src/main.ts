@@ -20,6 +20,8 @@ import {
   toggleDropCap,
   modelForFile,
 } from './editor.ts'
+import { hidePages, pagesChanged, setupPages, showPages } from './pages.ts'
+import { withLines } from './paper.ts'
 import { setupPhone } from './phone.ts'
 import { dismissIntro, playIntro } from './intro.ts'
 import {
@@ -193,7 +195,8 @@ async function replace(action: 'open' | 'launch' | 'new') {
   revision = persisted = 0
   name = nextName
   dirty = next.dirty
-  mount(next, changed)
+  mount(next, changed, pagesChanged)
+  pagesChanged()
   label()
   readyStatus()
   if (notice) toast(notice, 6800)
@@ -245,10 +248,12 @@ async function fileAction(action: string) {
   }
   if (!initialized) return
   closeMenu()
+  hidePages()
   busy = true
   // Native file pickers block the window. Also prevent edits during async work.
   byId('scroll').inert = true
   byId('controls').inert = true
+  byId('number').inert = true
   try {
     if (action === 'new' || action === 'open' || action === 'launch') await replace(action)
     else if (action === 'save' || action === 'saveAs') await save(action === 'saveAs')
@@ -273,7 +278,7 @@ async function fileAction(action: string) {
       await drain()
       const doc = modelForFile()
       const suggestion = name ? name.replace(/\.docx$/i, '') : suggestedTitle(doc)
-      const source = action === 'pdf' ? JSON.stringify(doc) : serialize(doc, true)
+      const source = action === 'pdf' ? JSON.stringify(withLines(doc)) : serialize(doc, true)
       try {
         const saved = await host.Export(source, suggestion, action)
         if (saved && native && action === 'md' && !name) {
@@ -297,7 +302,7 @@ async function fileAction(action: string) {
     await ask('Couldn’t finish that action', message(err))
   } finally {
     busy = false
-    byId('scroll').inert = byId('controls').inert = false
+    byId('scroll').inert = byId('controls').inert = byId('number').inert = false
     if (persisted !== revision) void remember().catch(() => {})
     refocus()
     if (pendingClose && action !== 'close') {
@@ -336,6 +341,10 @@ function activate(action: string) {
       closeMenu()
       refocus()
       window.print()
+      break
+    case 'pages':
+      closeMenu()
+      showPages()
       break
     case 'help':
       closeMenu()
@@ -380,6 +389,7 @@ function shortcut(e: KeyboardEvent) {
     if (e.code === 'Digit1' || key === '1') command = 'one'
     if (e.code === 'Digit2' || key === '2') command = 'two'
     if (e.code === 'Digit4' || key === '4') command = 'capture'
+    if (e.code === 'Digit5' || key === '5') command = 'pages'
   }
   if (key === 'f1') command = 'help'
   if (mod && !e.altKey && !command) {
@@ -421,6 +431,7 @@ async function init() {
   }
   setupWindow()
   setupMenu(refocus)
+  setupPages()
   if (!native) setupPhone()
   buttons('button[data-template]').forEach((button) => {
     button.onclick = () => {
@@ -450,16 +461,17 @@ async function init() {
     if (start.warning) toast(start.warning, 7800)
     else if (start.updated) toast('Updated to Written ' + start.updated)
     dirty = current.dirty
-    mount(current, changed)
+    mount(current, changed, pagesChanged)
     if (start.hasLaunch) window.setTimeout(() => void fileAction('launch'), 150)
   } catch {
     name = ''
     dirty = false
     dismissIntro()
-    mount(fresh(prefersDropCap()), changed)
+    mount(fresh(prefersDropCap()), changed, pagesChanged)
     toast('The last draft couldn’t be restored. Save your work as a Word file.', 7000)
   }
   initialized = true
+  pagesChanged()
   label()
   readyStatus()
   document.addEventListener('keydown', shortcut, true)

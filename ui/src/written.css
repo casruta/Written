@@ -73,6 +73,7 @@
   --title-tracking: -0.025em;
   --measure: 700px;
   --clearance: 52px;
+  --footer: 36px;
   --edge: clamp(24px, 3.3vw, 51px);
   --side: max(var(--edge), (100vw - var(--measure)) / 2);
   /* Match the side margins. In a wide, short window, stop at a third of the
@@ -428,7 +429,7 @@ button > * {
    when the window is too narrow for a full side margin. */
 #scroll {
   position: absolute;
-  inset: var(--clearance) 0 0;
+  inset: var(--clearance) 0 var(--footer);
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -436,6 +437,7 @@ button > * {
   scrollbar-width: none;
 }
 #page {
+  position: relative;
   min-height: 100%;
   cursor: text;
   padding-block: calc(var(--page-top) - var(--clearance)) 46vh;
@@ -743,7 +745,7 @@ button.primary:hover:not(:disabled) {
   font-size: 12px;
   font-weight: 510;
   line-height: 1.55;
-  bottom: 22px;
+  bottom: 44px;
   left: 50%;
   transform: translateX(-50%);
   padding: 10px 15px;
@@ -757,6 +759,138 @@ button.primary:hover:not(:disabled) {
     --edge: 18px;
   }
 }
+/* Where each printed page starts. The line steps around the words when a page
+   starts in the middle of a line on screen. */
+#marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mark-page {
+  position: absolute;
+  --rule: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.mark-page::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 var(--indent);
+  height: 100%;
+  border-top: var(--rule);
+}
+.mark-page:not([style*='height: 0'])::before {
+  border-left: var(--rule);
+}
+.mark-page:not([style*='height: 0'])::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--indent);
+  border-top: var(--rule);
+}
+/* The number of the page, in the margin. */
+.mark-page span {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--muted);
+}
+.mark-page.outer span {
+  left: auto;
+  right: calc(100% + 8px);
+}
+#number {
+  position: fixed;
+  z-index: 3;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 72px;
+  color: var(--muted);
+  touch-action: none;
+}
+/* The pages side by side. The one in the middle faces the reader. */
+#pages {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--paper);
+  overflow: hidden;
+}
+/* The empty strip along the top still moves the window. */
+.desktop #pages {
+  --wails-draggable: drag;
+}
+.desktop #pages > * {
+  --wails-draggable: no-drag;
+}
+body:has(#pages[open]) :is(#controls, #number) {
+  visibility: hidden;
+}
+#close-pages {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 14px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#stage {
+  position: absolute;
+  inset: var(--clearance) 0 var(--footer);
+  outline: none;
+  overflow: hidden;
+  perspective: 1500px;
+  touch-action: none;
+}
+.leaf {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: calc(816px * var(--scale));
+  height: calc(1056px * var(--scale));
+  background: #fff;
+  outline: 1px solid var(--line);
+  will-change: transform;
+  /* A faint reflection, as below the album covers. */
+  -webkit-box-reflect: below 3px linear-gradient(transparent 86%, #0002);
+}
+.printed {
+  position: absolute;
+  inset: 0;
+  padding: calc(144px * var(--scale)) calc(144px * var(--scale)) 0;
+  overflow: hidden;
+  color: #000;
+  pointer-events: none;
+}
+#page-label {
+  position: absolute;
+  inset: auto 0 10px;
+  text-align: center;
+  color: var(--muted);
+}
+/* A copy of the document that is only measured. */
+.measure {
+  position: fixed;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  contain: strict;
+  visibility: hidden;
+}
+
 /* Touch screens. --visible is the height above the on-screen keyboard. */
 .touch {
   --edge: 24px;
@@ -769,7 +903,7 @@ button.primary:hover:not(:disabled) {
 }
 .touch #scroll {
   bottom: auto;
-  height: calc(var(--visible) - var(--clearance));
+  height: calc(var(--visible) - var(--clearance) - var(--footer));
 }
 .touch #page {
   padding-bottom: calc(var(--visible) * 0.46);
@@ -801,6 +935,17 @@ button.primary:hover:not(:disabled) {
 }
 .touch :is(kbd, [data-act='pdf'], [data-act='print'], [data-act='capture'], [data-act='help']) {
   display: none !important;
+}
+.touch #number {
+  height: 44px;
+  bottom: auto;
+  top: calc(var(--visible) - 40px);
+  font-size: 14px;
+}
+.touch #close-pages {
+  height: 44px;
+  top: 4px;
+  font-size: 15px;
 }
 .touch #toast {
   font-size: 14px;
@@ -863,6 +1008,9 @@ button.primary:hover:not(:disabled) {
   #caption,
   #edges,
   #drag,
+  #marks,
+  #number,
+  .measure,
   #toast,
   dialog {
     display: none !important;
@@ -904,9 +1052,14 @@ button.primary:hover:not(:disabled) {
   .tiptap > h1:first-child:is(:empty, :has(> br:only-child)) {
     display: none;
   }
+  /* A space at the end of a full line sticks out past the text. Without this,
+     the browser shrinks every page a little to make room for it. */
+  #page#page {
+    overflow-x: clip !important;
+  }
 }
 
-.capturing :is(#controls, #caption, #edges, #toast) {
+.capturing :is(#controls, #caption, #number, #edges, #toast) {
   visibility: hidden;
 }
 #grab {
