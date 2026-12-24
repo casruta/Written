@@ -185,6 +185,16 @@ export function setupMenu(refocus: () => void) {
         const dir = event.key === 'ArrowUp' || event.shiftKey ? -1 : 1
         const index = current < 0 && dir < 0 ? 0 : current
         items[(index + dir + items.length) % items.length].focus()
+      } else if (
+        event.key.length === 1 &&
+        event.key !== ' ' &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        // Typing on a menu item goes to the text. Space presses the item.
+        closeMenu()
+        refocus()
       }
     },
     true,

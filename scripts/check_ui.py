@@ -246,6 +246,15 @@ def menu_test(b):
     expect(menu).to_be_hidden()
     expect(l(".tiptap strong")).to_have_text("A quiet crossing! at dawn\tx")
 
+    # Typing on a menu item, after choosing it by key, reaches the text whole.
+    p.keyboard.press("F10")
+    l("#menu [data-act=bold]").focus()
+    p.keyboard.press("Enter")
+    p.keyboard.type("yes no")
+    expect(menu).to_be_hidden()
+    expect(l(".tiptap h1")).to_contain_text("dawn\txyes no")
+    expect(l(".tiptap strong")).to_have_text("A quiet crossing! at dawn\tx")
+
     # A shortcut, typing and printing each put the menu away.
     p.evaluate("window.print = () => {}")
     for leave in [
@@ -1343,6 +1352,13 @@ def phone_test(b, screenshots=None):
             expect(l(f"#menu [data-act={hidden}]")).to_be_hidden()
         l("#menu [data-act=undo]").tap()
         expect(editor).not_to_contain_text("longer.")
+        # With the keyboard down, a theme leaves it down. Bold raises it.
+        p.evaluate("document.activeElement.blur()")
+        l("#menu [data-theme=dark]").tap()
+        expect(editor).not_to_be_focused()
+        l("#menu [data-act=bold]").tap()
+        expect(editor).to_be_focused()
+        l("#menu [data-act=bold]").tap()
         # Undo leaves the menu open, so Redo is one tap away.
         l("#menu [data-act=redo]").tap()
         expect(editor).to_contain_text("longer.")
