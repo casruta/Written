@@ -1281,12 +1281,15 @@ def drop_cap_test(b):
     l("#discard").click()
     expect(l("#status")).to_have_text("New document")
     expect(button).to_have_attribute("aria-pressed", "false")
-    # A file with no letter to enlarge follows the last choice.
+    # A file with no letter to enlarge keeps its setting too, whatever the last choice.
     tool(p, "#dropCap")
     p.keyboard.type("1984")
     p.keyboard.press("Control+s")
     expect(l("#filename")).to_have_text("1984")
     number = base64.b64decode(p.evaluate("window.disk['1984.docx']"))
+    tool(p, "#dropCap")
+    p.keyboard.press("Control+s")
+    expect(l("#status")).to_have_text("Saved")
     choose(p, "Number.docx", number)
     expect(l("#filename")).to_have_text("Number")
     expect(l("#status")).to_have_text("Saved")
@@ -1311,7 +1314,7 @@ def drop_cap_test(b):
     other = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(other, "w") as dst:
         for path in src.namelist():
-            dst.writestr(path, re.sub(rb"<w:framePr [^>]*>", b"", src.read(path)))
+            dst.writestr(path, re.sub(rb"<w:framePr [^>]*>|DropCap", b"", src.read(path)))
     for pressed in ("false", "true"):
         choose(p, "Other.docx", other.getvalue())
         l("#discard").click()

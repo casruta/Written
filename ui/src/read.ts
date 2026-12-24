@@ -186,11 +186,11 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
     ) ?? 'mono'
   const doc: Node = {
     type: 'doc',
-    attrs: { columns, template, dropCap: Boolean(capText) },
+    attrs: { columns, template, dropCap: Boolean(capText || style('DropCap')) },
     content: blocks,
   }
   // Another file may have its drop cap where Written doesn't show one.
-  if (dropCap(doc)?.text !== capText) doc.attrs!.dropCap = false
+  if (capText && dropCap(doc)?.text !== capText) doc.attrs!.dropCap = false
   // Alignment selects a candidate format. All six parts must still match
   // exactly, including the margins on every section.
   const alignment = value(child(child(style('Normal'), 'pPr'), 'jc'))

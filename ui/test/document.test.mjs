@@ -201,6 +201,10 @@ test('Word stores the drop cap in one standard frame and keeps every character',
   const letters = (xml) => [...xml.matchAll(/<w:t [^>]*>([^<]*)/g)].map((m) => m[1]).join('')
   assert.equal(letters(body), letters(parts(example)['word/document.xml']))
   assert.equal(serialize(capped, true), serialize(example, true))
-  for (const name of ['word/styles.xml', 'word/numbering.xml'])
-    assert.equal(parts(capped)[name], parts(example)[name])
+  assert.equal(parts(capped)['word/numbering.xml'], parts(example)['word/numbering.xml'])
+  // The setting is saved even when there is no letter to enlarge.
+  const number = { ...doc(paragraph(text('1984'))), attrs: { dropCap: true } }
+  assert.doesNotMatch(parts(number)['word/document.xml'], /framePr/)
+  assert.match(parts(number)['word/styles.xml'], /w:styleId="DropCap"/)
+  assert.doesNotMatch(parts(example)['word/styles.xml'], /DropCap/)
 })

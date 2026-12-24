@@ -60,9 +60,6 @@ export function dropCap(doc: Node): { block: number; text: string } | undefined 
   const text = block < 0 ? '' : openingLetter(blocks[block])
   return text ? { block, text } : undefined
 }
-export const canDropCap = (doc: Node) =>
-  Boolean(dropCap({ ...doc, attrs: { ...doc.attrs, dropCap: true } }))
-
 // Sizes in ems of the body text. The letter reaches from the top of the first
 // line's capitals to the third baseline. Letters with a long tail or an accent
 // are smaller, so that neither runs into the lines around them, and a tail also
