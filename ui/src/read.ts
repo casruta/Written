@@ -205,6 +205,8 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
     layouts.some((layout) =>
       Object.entries(parts(doc, layout)).every(([name, text]) => strings[name] === text),
     )
+  // Word keeps the style after someone removes the drop cap there.
+  if (!ours && !capText) doc.attrs!.dropCap = false
   return { doc, ours }
 }
 

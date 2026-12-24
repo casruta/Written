@@ -1377,6 +1377,41 @@ def drop_cap_test(b):
     l("#discard").click()
     expect(l("#status")).to_have_text("New document")
     expect(button).to_have_attribute("aria-pressed", "false")
+    # Removed in Word, which keeps the style. The last choice is off.
+    removed = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(removed, "w") as dst:
+        for path in src.namelist():
+            dst.writestr(path, re.sub(rb"<w:framePr [^>]*>", b"", src.read(path)))
+    choose(p, "Removed.docx", removed.getvalue())
+    expect(l(".tiptap p")).to_have_count(3)
+    expect(button).to_have_attribute("aria-pressed", "false")
+    settle(p)
+    p.keyboard.press("Control+n")
+    l("#discard").click()
+    expect(l("#status")).to_have_text("New document")
+    settle(p)
+    # A short opening paragraph never leaves its letter in the other column.
+    tool(p, "#dropCap")
+    tool(p, "#two")
+    p.keyboard.type("Yes.")
+    p.keyboard.press("Enter")
+    p.keyboard.type("Another paragraph.")
+    for _ in range(18):
+        p.keyboard.press("Control+Home")
+        p.keyboard.press("Enter")
+        gap = cap.evaluate('''e => {
+          const rest = document.createRange()
+          rest.setStartAfter(e)
+          rest.setEndAfter(e.parentNode.lastChild)
+          return rest.getBoundingClientRect().left - e.getBoundingClientRect().right
+        }''')
+        assert abs(gap) < 6, gap
+    p.keyboard.press("Control+n")
+    l("#discard").click()
+    expect(l("#status")).to_have_text("New document")
+    settle(p)
+    tool(p, "#dropCap")
+    tool(p, "#one")
     # A file with no letter to enlarge keeps its setting too, whatever the last choice.
     tool(p, "#dropCap")
     p.keyboard.type("1984")

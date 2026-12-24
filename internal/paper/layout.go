@@ -323,6 +323,18 @@ func fit(lines []line, height float64) int {
 	}
 	return len(lines)
 }
+
+// fitBelow is fit for a region under a title. If the drop cap's lines would be
+// split there, everything waits for the next page.
+func fitBelow(lines []line, height float64) int {
+	n := fit(lines, height)
+	for i := max(0, n-capLines+1); i < n; i++ {
+		if lines[i].cap != nil {
+			return 0
+		}
+	}
+	return n
+}
 func height(lines []line) float64 {
 	h := 0.0
 	for i, l := range lines {
@@ -385,10 +397,14 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 	for lines := body.lines; len(lines) > 0; {
 		available := pageHeight - bottomMargin - top
 		last := len(pages) - 1
-		first := fit(lines, available)
+		place := fit
+		if top > margin {
+			place = fitBelow
+		}
+		first := place(lines, available)
 		end := first
 		if columns == 2 && first > 0 {
-			end += fit(lines[first:], available)
+			end += place(lines[first:], available)
 		}
 		if first > 0 {
 			pages[last] = append(pages[last], region{margin, top, lines[:first]})
