@@ -316,3 +316,23 @@ func TestDropCapLettersMatchTheEditor(t *testing.T) {
 		}
 	}
 }
+
+func TestMeasuredListAndLongTitle(t *testing.T) {
+	text := block("paragraph", 0, "Item")
+	text.Attrs.Flow = [][2]int{{0, 0}}
+	list := node{Type: "orderedList", Content: []node{{Type: "listItem", Content: []node{text}}}}
+	list.Attrs.Start = 100
+	pages, err := paginate(node{Type: "doc", Content: []node{list}})
+	if err != nil || pages[0][0].rows[0].indent != 1.68*bodySize {
+		t.Fatal("a wide number must not push the measured line to the right", err)
+	}
+	title := block("heading", 1, strings.Repeat("Long title ", 80))
+	text.Attrs.Flow = [][2]int{{0, 1}}
+	pages, err = paginate(node{Type: "doc", Content: []node{title, text}})
+	if err != nil || len(pages) != 2 || len(pages[1]) != 2 {
+		t.Fatal(err, len(pages))
+	}
+	if above := pages[1][0]; pages[1][1].y < above.y+height(above.rows) {
+		t.Fatal("text over the end of a long title")
+	}
+}

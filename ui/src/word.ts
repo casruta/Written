@@ -124,7 +124,12 @@ function styles(doc: Node, layout: WordLayout) {
       ? '<w:ind w:left="240" w:right="240"/>'
       : '<w:ind w:left="360" w:right="120"/>') +
     '</w:pPr></w:style>'
-  return xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + '</w:styles>'
+  // Records the setting even while the text has no letter to enlarge.
+  const cap = doc.attrs?.dropCap
+    ? '<w:style w:type="paragraph" w:styleId="DropCap"><w:name w:val="Drop Cap"/>' +
+      '<w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
+    : ''
+  return xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + cap + '</w:styles>'
 }
 
 function run(n: Node, face = '', size = ''): string {
@@ -162,7 +167,7 @@ function dropCapFrame(letter: Node, doc: Node) {
   // Word puts the baseline of an exact line four fifths of the way down.
   const position = Math.round(22 * (0.4 * leading - ascent + raise))
   return (
-    '<w:p><w:pPr><w:pStyle w:val="Normal"/><w:keepNext/>' +
+    '<w:p><w:pPr><w:pStyle w:val="DropCap"/><w:keepNext/>' +
     '<w:framePr w:dropCap="drop" w:lines="3" w:hSpace="60" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>' +
     `<w:spacing w:after="0" w:line="${Math.round(660 * leading)}" w:lineRule="exact"/>` +
     '<w:textAlignment w:val="baseline"/></w:pPr>' +

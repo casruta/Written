@@ -172,71 +172,19 @@ button:focus-visible {
 button > * {
   pointer-events: none;
 }
-/* One quick pass, independent of the document's initialization or input. */
+/* The icon's letter gathers from scattered pixels. intro.ts draws and times it. */
 #intro {
   position: fixed;
   inset: 0;
   z-index: 50;
   background: var(--paper);
   color: var(--ink);
-  overflow: hidden;
   pointer-events: none;
-  animation: arrive 2.25s both;
 }
-.monitor {
-  position: absolute;
-  left: 0;
-  top: 46%;
-  transform: translateY(-50%);
+#intro canvas {
+  display: block;
   width: 100%;
-  height: clamp(86px, 13vw, 190px);
-  stroke-width: 1.8;
-}
-.trail {
-  animation: sweep 2.09s linear both;
-}
-.signature {
-  position: absolute;
-  top: calc(46% + clamp(44px, 5.7vw, 88px));
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  font-size: 18px;
-  font-weight: 540;
-  letter-spacing: -0.04em;
-  animation: signature 0.35s ease-out both;
-}
-.signature .mark {
-  width: 26px;
-  height: 26px;
-}
-@keyframes sweep {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(1510px);
-  }
-}
-@keyframes signature {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes arrive {
-  0%,
-  90% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    visibility: hidden;
-  }
+  height: 100%;
 }
 /* One fixed control in the left margin. Opening it never moves the text. */
 #controls {
