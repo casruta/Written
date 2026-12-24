@@ -20,7 +20,7 @@ Written is a single-user desktop app and a static web page. There is no server, 
 - The interface sends document content to the Go host, never a path to read or overwrite. Paths come from Windows dialogs, Open With or the active file.
 - Opened files have a size limit. No Markdown, HTML or template code is evaluated.
 - The recovery draft is protected with the Windows account (DPAPI).
-- The app checks for updates only when asked, over HTTPS, and checks the SHA-256 before replacing itself.
+- The Windows app checks for updates only when asked, over HTTPS, and checks the SHA-256 before replacing itself. The phone version updates itself from GitHub Pages over HTTPS, with no separate checksum.
 - In GitHub Actions, only the publish job can write to the repository and only the phone job can publish the web version. Actions are pinned to a commit.
 - Never run code from a stranger's pull request where it could reach secrets or publish.
 

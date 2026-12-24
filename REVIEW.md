@@ -10,7 +10,7 @@ Report these as Important when the change adds them or makes them worse:
 - A file is replaced without staging it first and checking that it hasn't changed on disk
 - A Word file saved by an earlier version no longer opens in place, or a saved file no longer opens in Word
 - The updater can install a file that doesn't match its checksum, or leave no working app behind
-- The app makes a network request the user didn't ask for, or sends anything about the user or their text
+- The Windows app makes a network request the user didn't ask for, the phone version contacts anything but its own site, or either sends anything about the user or their text
 - The interface can pass the Go host a path to read or write that the user didn't choose
 - The workflow can publish without passing tests, or gives a job more access than it needs
 - Screen, PDF, print and Word disagree on columns, order or template
