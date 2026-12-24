@@ -5,7 +5,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import { closeHistory } from '@tiptap/pm/history'
 import { type Columns, type Draft, type Node, type Template, templateKey } from './model.ts'
 import { touch } from './host.ts'
-import { byId, buttons, closeMenu, pressed } from './views.ts'
+import { byId, buttons, closeMenu, menuOpen, pressed } from './views.ts'
 
 // Make columns part of the document so that undo, autosave and recovery all
 // use the same value. Changing it never splits text into separate editors.
@@ -128,8 +128,10 @@ function controls() {
   window.clearTimeout(statTimer)
   statTimer = window.setTimeout(renderCount, 100)
 }
+// An open menu keeps the focus where it is: in the text after a click, on the
+// chosen item after a key, and nowhere on a phone with its keyboard down.
 export function refocus() {
-  if (!editor.isDestroyed) editor.view.focus()
+  if (!editor.isDestroyed && !menuOpen()) editor.view.focus()
 }
 
 export function mount(snapshot: Draft, changed: () => void) {
@@ -249,7 +251,8 @@ export function mount(snapshot: Draft, changed: () => void) {
       changed()
       controls()
       if (!layout()) {
-        closeMenu()
+        // Typing puts the menu away. Formatting chosen from it does not.
+        if (!formatting) closeMenu()
         centreCaret()
       }
     },
@@ -271,7 +274,16 @@ export function modelForFile(): Node {
   return editor.getJSON()
 }
 
+let formatting = false
 export function format(command: string) {
+  formatting = true
+  try {
+    return run(command)
+  } finally {
+    formatting = false
+  }
+}
+function run(command: string) {
   // Return focus in this event, before the next character or shortcut.
   refocus()
   const c = editor.chain()
