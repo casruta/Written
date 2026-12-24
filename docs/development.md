@@ -1,4 +1,4 @@
-# Written 1.2.12
+# Written 1.2.13
 
 Written is a portable Windows writing app built with Go, Wails and a local Tiptap editor. See [Getting started](../Getting%20started.txt) for controls, file formats, compatibility and privacy.
 
@@ -45,7 +45,7 @@ Run the following after building in a Python environment with Playwright and Chr
 python scripts/check_ui.py
 ```
 
-The test loads the production JavaScript and Wails bridge on a loopback origin with simulated native file dialogs. It covers literal typing, paste, the opening animation, narrow layouts, keyboard access, appearance, columns, Word round trips, area and full-view PNGs, exports, recovery failure and earlier drafts. Requests outside the test origin fail the test. The optional standalone HTML stores a draft in browser local storage and uses the browser print dialog for PDF. Browser downloads follow browser settings. Only the Windows app creates document folders. The phone test installs `dist/web` from a local server, writes with touch, simulates the share sheet and on-screen keyboard, then reopens the app with the server stopped. Set `PHONE_SCREENSHOTS` to a folder to keep its pictures.
+The test loads the production JavaScript and Wails bridge on a loopback origin with simulated native file dialogs. It covers literal typing, paste, the opening animation, the menu, narrow layouts, keyboard access, appearance, columns, Word round trips, area and full-view PNGs, exports, recovery failure and earlier drafts. Requests outside the test origin fail the test. The optional standalone HTML stores a draft in browser local storage and uses the browser print dialog for PDF. Browser downloads follow browser settings. Only the Windows app creates document folders. The phone test installs `dist/web` from a local server, writes with touch, simulates the share sheet and on-screen keyboard, then reopens the app with the server stopped. Set `PHONE_SCREENSHOTS` to a folder to keep its pictures.
 
 On Windows, run the native tests after building.
 

@@ -268,17 +268,50 @@ button > * {
   scrollbar-color: var(--line) transparent;
   padding: 6px;
   font-size: 12px;
-  animation: roll-down 165ms ease-out;
+  /* Rolled up. These times are for closing. The space around the open panel
+     leaves room for its shadow. */
+  clip-path: inset(0 -60px 100%);
+  opacity: 0;
+  transition:
+    clip-path 0.34s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.34s ease-in;
 }
-@keyframes roll-down {
-  from {
-    clip-path: inset(0 0 100% 0 round 10px);
-    opacity: 0;
-  }
-  to {
-    clip-path: inset(0 round 10px);
-    opacity: 1;
-  }
+#menu.open {
+  clip-path: inset(0 -60px -80px);
+  opacity: 1;
+  transition:
+    clip-path 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease-out;
+}
+/* Each group settles just after the one above it. */
+#menu > * {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 0.28s ease-in,
+    transform 0.34s ease-in;
+}
+#menu.open > * {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.3s ease-out var(--wait, 0s),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1) var(--wait, 0s);
+}
+#menu > :nth-child(2) {
+  --wait: 0.03s;
+}
+#menu > :nth-child(3) {
+  --wait: 0.06s;
+}
+#menu > :nth-child(4) {
+  --wait: 0.09s;
+}
+#menu > :nth-child(5) {
+  --wait: 0.12s;
+}
+#menu > :nth-child(6) {
+  --wait: 0.15s;
 }
 .details {
   color: var(--muted);

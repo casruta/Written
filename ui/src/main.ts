@@ -308,7 +308,7 @@ async function fileAction(action: string) {
 }
 function activate(action: string) {
   if (!initialized || busy) return
-  closeMenu()
+  // Choices that change the page leave the menu open, to try several in a row.
   switch (action) {
     case 'one':
     case 'two':
@@ -333,10 +333,12 @@ function activate(action: string) {
       runtime?.WindowToggleMaximise()
       break
     case 'print':
+      closeMenu()
       refocus()
       window.print()
       break
     case 'help':
+      closeMenu()
       help.showModal()
       break
     case 'save':
@@ -405,6 +407,7 @@ function shortcut(e: KeyboardEvent) {
   if (command) {
     e.preventDefault()
     e.stopPropagation()
+    closeMenu()
     activate(command)
   }
 }
@@ -416,7 +419,6 @@ async function init() {
   buttons('button[data-template]').forEach((button) => {
     button.onclick = () => {
       if (!initialized || busy) return
-      closeMenu()
       setTemplate(button.dataset.template!)
     }
   })

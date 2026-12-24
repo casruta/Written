@@ -1,4 +1,4 @@
-WRITTEN 1.2.12
+WRITTEN 1.2.13
 A quiet writing app for Windows
 
 OPEN
@@ -35,8 +35,9 @@ its own settings.
 
 Click Menu on the left or press F10 or Alt + F. The menu shows
 your word count, save status, file options, formatting and layout.
-Scroll inside the menu on a short screen. Press
-Esc or click back in the document to return to writing.
+Scroll inside the menu on a short screen. It stays open while you
+choose formatting, columns, a template or a theme. Click back in the
+document, press Esc or start typing to close it.
 
 Drag the blank area at the top to move the window. Minimize,
 Maximize or Restore, and Close are in the top right corner. Written

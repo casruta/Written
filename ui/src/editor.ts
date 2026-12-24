@@ -14,7 +14,7 @@ import {
   templateKey,
 } from './model.ts'
 import { touch } from './host.ts'
-import { byId, buttons, closeMenu, pressed, rememberDropCap } from './views.ts'
+import { byId, buttons, closeMenu, menuOpen, pressed, rememberDropCap } from './views.ts'
 
 // Style the first letter in place. The text itself never changes.
 function dropCapIn({ doc }: EditorState) {
@@ -190,8 +190,10 @@ function controls() {
   window.clearTimeout(statTimer)
   statTimer = window.setTimeout(renderCount, 100)
 }
+// An open menu keeps the focus where it is: in the text after a click, on the
+// chosen item after a key, and nowhere on a phone with its keyboard down.
 export function refocus() {
-  if (!editor.isDestroyed) editor.view.focus()
+  if (!editor.isDestroyed && !menuOpen()) editor.view.focus()
 }
 
 export function mount(snapshot: Draft, changed: () => void) {
@@ -311,7 +313,8 @@ export function mount(snapshot: Draft, changed: () => void) {
       changed()
       controls()
       if (!layout()) {
-        closeMenu()
+        // Typing puts the menu away. Formatting chosen from it does not.
+        if (!formatting) closeMenu()
         centreCaret()
       }
     },
@@ -333,7 +336,16 @@ export function modelForFile(): Node {
   return editor.getJSON()
 }
 
+let formatting = false
 export function format(command: string) {
+  formatting = true
+  try {
+    return run(command)
+  } finally {
+    formatting = false
+  }
+}
+function run(command: string) {
   // Return focus in this event, before the next character or shortcut.
   refocus()
   const c = editor.chain()
