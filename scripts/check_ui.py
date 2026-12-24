@@ -459,6 +459,10 @@ def update_test(b):
     before = p.evaluate(ran, "RememberWindow")
     p.evaluate("window.dispatchEvent(new Event('blur'))")
     assert p.evaluate(ran, "RememberWindow") == before + 1
+    # A run of resize events is stored once, after the last one.
+    p.evaluate("for (let i = 0; i < 9; i++) window.dispatchEvent(new Event('resize'))")
+    p.wait_for_timeout(700)
+    assert p.evaluate(ran, "RememberWindow") == before + 2
     # Nothing goes online until the button is used.
     assert not p.evaluate(ran, "CheckUpdate")
 

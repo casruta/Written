@@ -40,6 +40,7 @@ type Desktop struct {
 	windowMu                sync.Mutex
 	windowPath              string
 	windowSaved             window.State
+	windowLast              visiblePlace
 }
 
 func reportError(err error) {
@@ -115,7 +116,7 @@ func main() {
 		Bind:             []interface{}{app},
 		OnStartup: func(ctx context.Context) {
 			app.ctx = ctx
-			if !remembered || !placeWindow(previous.Rect) {
+			if !remembered || !placeWindow(previous) {
 				fitScreen(ctx)
 			}
 		},
@@ -137,7 +138,10 @@ func main() {
 				if !app.ready.Load() {
 					return
 				}
-				rt.WindowUnminimise(app.ctx)
+				// This would also restore a maximized window.
+				if rt.WindowIsMinimised(app.ctx) {
+					rt.WindowUnminimise(app.ctx)
+				}
 				rt.WindowShow(app.ctx)
 				if len(d.Args) == 0 {
 					return

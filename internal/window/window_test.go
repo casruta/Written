@@ -32,7 +32,7 @@ func TestState(t *testing.T) {
 	if _, ok := Load(path); ok {
 		t.Fatal("found a state before one was saved")
 	}
-	for _, want := range []State{{Rect{-900, 40, 100, 800}, false}, {Rect{10, 20, 810, 620}, true}} {
+	for _, want := range []State{{Rect{-900, 40, 100, 800}, false, 96}, {Rect{10, 20, 810, 620}, true, 144}} {
 		if err := Save(path, want); err != nil {
 			t.Fatal(err)
 		}
@@ -40,7 +40,7 @@ func TestState(t *testing.T) {
 			t.Fatal(got, ok)
 		}
 	}
-	if Save(path, State{Rect{0, 0, 0, 0}, false}) == nil {
+	if Save(path, State{Rect{0, 0, 0, 0}, false, 96}) == nil {
 		t.Fatal("saved a window without a size")
 	}
 	if got, ok := Load(path); !ok || !got.Maximized {
@@ -48,16 +48,32 @@ func TestState(t *testing.T) {
 	}
 	for _, damaged := range []string{
 		"", "null", "{", "[]", `{"Left":0}`,
-		`{"Left":5,"Top":5,"Right":1,"Bottom":1}`,
-		`{"Left":-2147483648,"Top":0,"Right":2147483647,"Bottom":600}`,
-		`{"Left":0,"Top":0,"Right":99999999999,"Bottom":600}`,
-		`{"Left":0,"Top":0,"Right":800,"Bottom":600}` + strings.Repeat(" ", maxFile),
+		`{"Left":5,"Top":5,"Right":1,"Bottom":1,"DPI":96}`,
+		`{"Left":-2147483648,"Top":0,"Right":2147483647,"Bottom":600,"DPI":96}`,
+		`{"Left":0,"Top":0,"Right":800,"Bottom":600}`,
+		`{"Left":0,"Top":0,"Right":800,"Bottom":600,"DPI":-96}`,
+		`{"Left":0,"Top":0,"Right":99999999999,"Bottom":600,"DPI":96}`,
+		`{"Left":0,"Top":0,"Right":800,"Bottom":600,"DPI":96}` + strings.Repeat(" ", maxFile),
 	} {
 		if err := os.WriteFile(path, []byte(damaged), 0600); err != nil {
 			t.Fatal(err)
 		}
 		if got, ok := Load(path); ok {
 			t.Fatalf("%.60q gave %v", damaged, got)
+		}
+	}
+}
+
+func TestScaled(t *testing.T) {
+	state := State{Rect{-100, 40, 700, 640}, false, 96}
+	for dpi, want := range map[int32]Rect{
+		96:  state.Rect,
+		192: {-100, 40, 1500, 1240},
+		144: {-100, 40, 1100, 940},
+		0:   state.Rect,
+	} {
+		if got := state.Scaled(dpi); got != want {
+			t.Errorf("%d: %v, want %v", dpi, got, want)
 		}
 	}
 }

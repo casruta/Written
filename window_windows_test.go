@@ -59,7 +59,7 @@ func TestWindowReturns(t *testing.T) {
 			t.Fatalf("%s: %+v %v", when, state, ok)
 		}
 	}
-	if !placeWindow(want) {
+	if !placeWindow(window.State{Rect: want, DPI: windowDPI(hwnd)}) {
 		t.Fatal("could not place the hidden window")
 	}
 	app.RememberWindow()
@@ -75,10 +75,37 @@ func TestWindowReturns(t *testing.T) {
 	check("maximized", true)
 	command(minimize)
 	check("minimized from maximized", true)
+	command(restore)
+	command(restore)
+	check("restored", false)
+
+	// Windows keeps the earlier placement of a snapped window. Minimizing it
+	// must not lose the snapped place.
+	app.windowLast.rect = window.Rect{Left: 0, Top: 0, Right: 640, Bottom: 700}
+	command(minimize)
+	want = app.windowLast.rect
+	check("minimized while snapped", false)
+	command(restore)
 	command(hide)
 
 	// A position from a monitor that is gone comes back fully on screen.
-	if !placeWindow(window.Rect{Left: 30000, Top: -20000, Right: 30600, Bottom: -19600}) {
-		t.Fatal("could not place the window")
+	dpi := windowDPI(hwnd)
+	placed := func(state window.State) (r window.Rect) {
+		t.Helper()
+		if !placeWindow(state) {
+			t.Fatal("could not place the window")
+		}
+		procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
+		return r
+	}
+	r := placed(window.State{Rect: window.Rect{Left: 30000, Top: -20000, Right: 30600, Bottom: -19600}, DPI: dpi})
+	if info, _ := nearestMonitor(r); r != window.Fit(r, info.work) || r.Width() != 600 || r.Height() != 400 {
+		t.Fatalf("not on screen: %+v", r)
+	}
+
+	// A size saved at half the current scale doubles in pixels.
+	r = placed(window.State{Rect: window.Rect{Left: 20, Top: 20, Right: 320, Bottom: 220}, DPI: dpi / 2})
+	if (r != window.Rect{Left: 20, Top: 20, Right: 620, Bottom: 420}) {
+		t.Fatalf("not scaled: %+v", r)
 	}
 }

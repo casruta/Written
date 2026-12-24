@@ -20,6 +20,8 @@ var (
 	procSetWindowPos       = user32.NewProc("SetWindowPos")
 	procMonitorFromRect    = user32.NewProc("MonitorFromRect")
 	procGetMonitorInfo     = user32.NewProc("GetMonitorInfoW")
+	procGetDpiForWindow    = user32.NewProc("GetDpiForWindow")
+	procIsZoomed           = user32.NewProc("IsZoomed")
 )
 
 type windowPlacement struct {
@@ -54,19 +56,51 @@ func mainWindow() uintptr {
 	}
 }
 
+const (
+	monitorOrNone    = 0
+	monitorOrNearest = 2
+)
+
+func monitorAt(r window.Rect, otherwise uintptr) uintptr {
+	monitor, _, _ := procMonitorFromRect.Call(uintptr(unsafe.Pointer(&r)), otherwise)
+	return monitor
+}
+
 // nearestMonitor also answers when r is on a monitor that is gone.
 func nearestMonitor(r window.Rect) (monitorInfo, bool) {
-	const defaultToNearest = 2
 	info := monitorInfo{size: uint32(unsafe.Sizeof(monitorInfo{}))}
-	monitor, _, _ := procMonitorFromRect.Call(uintptr(unsafe.Pointer(&r)), defaultToNearest)
-	if monitor == 0 {
-		return info, false
-	}
-	ok, _, _ := procGetMonitorInfo.Call(monitor, uintptr(unsafe.Pointer(&info)))
+	ok, _, _ := procGetMonitorInfo.Call(monitorAt(r, monitorOrNearest), uintptr(unsafe.Pointer(&info)))
 	return info, ok != 0
 }
 
-func windowState(hwnd uintptr) (window.State, bool) {
+// spansMonitors reports whether r reaches across several monitors and all of
+// its corners are on one. Such a window doesn't have to fit on a single one.
+func spansMonitors(r window.Rect) bool {
+	found := map[uintptr]bool{}
+	for _, x := range []int32{r.Left, r.Right - 1} {
+		for _, y := range []int32{r.Top, r.Bottom - 1} {
+			found[monitorAt(window.Rect{Left: x, Top: y, Right: x + 1, Bottom: y + 1}, monitorOrNone)] = true
+		}
+	}
+	return !found[0] && len(found) > 1
+}
+
+func windowDPI(hwnd uintptr) int32 {
+	if procGetDpiForWindow.Find() == nil {
+		if dpi, _, _ := procGetDpiForWindow.Call(hwnd); dpi != 0 {
+			return int32(dpi)
+		}
+	}
+	return 96
+}
+
+// visiblePlace is where the window last was while it was neither minimized nor
+// maximized, and the placement Windows gave for it then.
+type visiblePlace struct {
+	rect, normal window.Rect
+}
+
+func windowState(hwnd uintptr, last *visiblePlace) (window.State, bool) {
 	const (
 		showMinimized      = 2
 		showMaximized      = 3
@@ -77,11 +111,22 @@ func windowState(hwnd uintptr) (window.State, bool) {
 		return window.State{}, false
 	}
 	minimized := place.showCmd == showMinimized
-	state := window.State{Maximized: place.showCmd == showMaximized || minimized && place.flags&restoreToMaximized != 0}
+	state := window.State{
+		Maximized: place.showCmd == showMaximized || minimized && place.flags&restoreToMaximized != 0,
+		DPI:       windowDPI(hwnd),
+	}
 	if !state.Maximized && !minimized {
 		// Unlike the placement, this includes a window snapped to one side.
-		ok, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&state.Rect)))
-		return state, ok != 0
+		if ok, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&state.Rect))); ok == 0 {
+			return state, false
+		}
+		*last = visiblePlace{rect: state.Rect, normal: place.normal}
+		return state, true
+	}
+	if !state.Maximized && last.normal == place.normal {
+		// The same window, minimized. It may have been snapped.
+		state.Rect = last.rect
+		return state, true
 	}
 	state.Rect = place.normal
 	// A placement is measured from the work area, which a taskbar at the top or
@@ -95,42 +140,51 @@ func windowState(hwnd uintptr) (window.State, bool) {
 }
 
 // placeWindow runs while the window is still hidden.
-func placeWindow(saved window.Rect) bool {
+func placeWindow(saved window.State) bool {
 	const noZOrder, noActivate = 0x4, 0x10
 	hwnd := mainWindow()
-	info, ok := nearestMonitor(saved)
-	if hwnd == 0 || !ok {
+	if hwnd == 0 {
 		return false
 	}
-	r := window.Fit(saved, info.work)
-	// Moving to a monitor with another scale makes Windows resize the window.
-	// It is already there the second time, so the size stays as asked.
+	if zoomed, _, _ := procIsZoomed.Call(hwnd); zoomed != 0 {
+		// Startup was slow and the window is already maximized. Leave it.
+		return true
+	}
+	// Moving to a monitor with another scale makes Windows resize the window,
+	// and only then is that scale known. The second round gives the final size.
+	r := saved.Rect
 	for range 2 {
+		if !spansMonitors(r) {
+			info, ok := nearestMonitor(r)
+			if !ok {
+				return false
+			}
+			r = window.Fit(r, info.work)
+		}
 		done, _, _ := procSetWindowPos.Call(hwnd, 0, uintptr(r.Left), uintptr(r.Top),
 			uintptr(r.Width()), uintptr(r.Height()), noZOrder|noActivate)
 		if done == 0 {
 			return false
 		}
+		r = saved.Scaled(windowDPI(hwnd))
 	}
 	return true
 }
 
 // RememberWindow stores the size and position for the next start. The
-// interface calls it when the window loses focus, which also covers Windows
-// shutting down, and Finish calls it on closing.
+// interface calls it after a resize and when the window loses focus, which
+// also covers Windows shutting down. Finish calls it on closing.
 func (a *Desktop) RememberWindow() {
 	hwnd := mainWindow()
 	// A hidden window is still starting and isn't maximized yet.
 	if hwnd == 0 || a.windowPath == "" || !windows.IsWindowVisible(windows.HWND(hwnd)) {
 		return
 	}
-	state, ok := windowState(hwnd)
-	if !ok {
-		return
-	}
+	// Read the state under the lock, so an older one is never written last.
 	a.windowMu.Lock()
 	defer a.windowMu.Unlock()
-	if state == a.windowSaved {
+	state, ok := windowState(hwnd, &a.windowLast)
+	if !ok || state == a.windowSaved {
 		return
 	}
 	// Losing the position is harmless, so a failure never interrupts writing.

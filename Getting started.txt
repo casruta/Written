@@ -44,7 +44,7 @@ Maximize or Restore, and Close are in the top right corner. Written
 opens maximized the first time. Choose Restore, then drag any edge or
 corner to make the window wider, narrower, taller or shorter. After
 that, Written opens with the size and position it had when you closed
-it. If that screen is gone or smaller, the window moves to fit.
+it. If part of it would be off the screen, the window moves to fit.
 
 Choose a template for the whole document. Your words and punctuation
 stay the same.

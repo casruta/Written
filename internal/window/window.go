@@ -15,6 +15,7 @@ const (
 	// Anything outside these limits is a damaged file, not a real window.
 	minSide, maxSide = 100, 1 << 15
 	maxOffset        = 1 << 17
+	minDPI, maxDPI   = 48, 1920
 )
 
 // Rect holds screen pixels, with right and bottom just outside the area.
@@ -30,6 +31,8 @@ func (r Rect) Height() int32 { return r.Bottom - r.Top }
 type State struct {
 	Rect
 	Maximized bool
+	// DPI is the display scale the size was measured at. 96 is 100%.
+	DPI int32
 }
 
 func (s State) valid() bool {
@@ -38,7 +41,7 @@ func (s State) valid() bool {
 			return false
 		}
 	}
-	return s.Width() >= minSide && s.Width() <= maxSide && s.Height() >= minSide && s.Height() <= maxSide
+	return s.DPI >= minDPI && s.DPI <= maxDPI && s.Width() >= minSide && s.Width() <= maxSide && s.Height() >= minSide && s.Height() <= maxSide
 }
 
 // Load reports false when there is no usable state, so the caller can open
@@ -69,6 +72,16 @@ func Save(path string, state State) error {
 		return err
 	}
 	return files.Commit(path, data, nil)
+}
+
+// Scaled keeps the corner and gives the size that looks the same at dpi.
+func (s State) Scaled(dpi int32) Rect {
+	r := s.Rect
+	if dpi != s.DPI && dpi >= minDPI && dpi <= maxDPI {
+		r.Right = r.Left + int32(int64(r.Width())*int64(dpi)/int64(s.DPI))
+		r.Bottom = r.Top + int32(int64(r.Height())*int64(dpi)/int64(s.DPI))
+	}
+	return r
 }
 
 // Fit moves a window fully inside area, and shrinks it only if it is larger.
