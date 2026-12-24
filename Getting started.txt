@@ -23,7 +23,7 @@ download page on GitHub and sends nothing about you or your writing.
 
 WRITE
 
-Type immediately. Your first keystroke skips the heartbeat and goes
+Type immediately. Your first keystroke skips the opening W and goes
 straight into your document. Turning off Windows animation effects
 also skips the introduction.
 
