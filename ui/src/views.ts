@@ -201,33 +201,7 @@ export function setupMenu(refocus: () => void) {
   )
 }
 
-export function dismissIntro() {
-  document.getElementById('intro')?.remove()
-}
-
-function introduction() {
-  const intro = byId('intro')
-  const events = new AbortController()
-  function finish() {
-    events.abort()
-    dismissIntro()
-  }
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    finish()
-    return
-  }
-  // The animation never gates startup. The same event also reaches the editor.
-  for (const name of ['keydown', 'pointerdown', 'wheel', 'beforeinput']) {
-    window.addEventListener(name, finish, { capture: true, passive: true, signal: events.signal })
-  }
-  intro.addEventListener('animationend', (e) => {
-    if (e.target === intro) finish()
-  })
-  window.setTimeout(finish, 3000)
-}
-
 export function setupWindow() {
-  introduction()
   if (runtime) {
     document.body.classList.add('desktop')
     const caption = byId('caption')

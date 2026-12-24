@@ -12,12 +12,12 @@ import { encodeWord } from './word.ts'
 import { decodeWord, decodeText } from './read.ts'
 import { editor, mount, format, refocus, setColumns, setTemplate, modelForFile } from './editor.ts'
 import { setupPhone } from './phone.ts'
+import { dismissIntro, playIntro } from './intro.ts'
 import {
   byId,
   buttons,
   ask,
   closeMenu,
-  dismissIntro,
   initAppearance,
   setupMenu,
   message,
@@ -398,6 +398,12 @@ function shortcut(e: KeyboardEvent) {
 }
 async function init() {
   initAppearance(refocus)
+  try {
+    playIntro()
+  } catch {
+    // The opening is only decoration. The editor must start without it.
+    dismissIntro()
+  }
   setupWindow()
   setupMenu(refocus)
   if (!native) setupPhone()
