@@ -128,10 +128,11 @@ function controls() {
   window.clearTimeout(statTimer)
   statTimer = window.setTimeout(renderCount, 100)
 }
-// An open menu keeps the focus where it is: in the text after a click, on the
-// chosen item after a key, and nowhere on a phone with its keyboard down.
+// While the menu is open, an item chosen by key keeps the focus, and a phone
+// keeps its on-screen keyboard as it was.
 export function refocus() {
-  if (!editor.isDestroyed && !menuOpen()) editor.view.focus()
+  if (menuOpen() && (touch || byId('menu').contains(document.activeElement))) return
+  if (!editor.isDestroyed) editor.view.focus()
 }
 
 export function mount(snapshot: Draft, changed: () => void) {
@@ -281,6 +282,8 @@ export function format(command: string) {
     return run(command)
   } finally {
     formatting = false
+    // Bold at a bare cursor changes no text, but its button should show it.
+    controls()
   }
 }
 function run(command: string) {

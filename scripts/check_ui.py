@@ -228,6 +228,24 @@ def menu_test(b):
     expect(text).to_be_focused()
     expect(menu).to_be_hidden()
 
+    # A click hands the keys back to the text, even in a menu opened with F10.
+    p.keyboard.press("End")
+    p.keyboard.press("F10")
+    expect(l("[data-act=new]")).to_be_focused()
+    l("#menu [data-act=bold]").click()
+    expect(l("#menu [data-act=bold]")).to_have_attribute("aria-pressed", "false")
+    l("#menu [data-act=bold]").click()
+    expect(l("#menu [data-act=bold]")).to_have_attribute("aria-pressed", "true")
+    p.keyboard.type(" at dawn")
+    expect(menu).to_be_hidden()
+    expect(l(".tiptap strong")).to_have_text("A quiet crossing! at dawn")
+    toggle.click()
+    l("#menu [data-act=title]").click()
+    p.keyboard.press("Tab")
+    p.keyboard.type("x")
+    expect(menu).to_be_hidden()
+    expect(l(".tiptap strong")).to_have_text("A quiet crossing! at dawn\tx")
+
     # A shortcut, typing and printing each put the menu away.
     p.evaluate("window.print = () => {}")
     for leave in [
