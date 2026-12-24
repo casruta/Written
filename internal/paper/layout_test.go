@@ -66,15 +66,22 @@ func TestPaginateAndReadBack(t *testing.T) {
 	}
 }
 
-func TestBalanceAndLongToken(t *testing.T) {
+func TestFillLeftColumnFirstAndLongToken(t *testing.T) {
 	d := node{Type: "doc"}
 	d.Attrs.Columns = 2
 	for range 8 {
 		d.Content = append(d.Content, block("paragraph", 0, "abc"))
 	}
 	pages, err := paginate(d)
-	if err != nil || len(pages) != 1 || len(pages[0]) != 2 || len(pages[0][0].rows) != 4 {
-		t.Fatal("unbalanced columns", err)
+	if err != nil || len(pages) != 1 || len(pages[0]) != 1 || len(pages[0][0].rows) != 8 {
+		t.Fatal("short text should stay in the left column", err)
+	}
+	for range 32 {
+		d.Content = append(d.Content, block("paragraph", 0, "abc"))
+	}
+	pages, err = paginate(d)
+	if err != nil || len(pages) != 1 || len(pages[0]) != 2 || len(pages[0][0].rows) <= len(pages[0][1].rows) {
+		t.Fatal("the left column should fill before the right", err)
 	}
 	original := strings.Repeat("µ", 10000)
 	d.Content = []node{block("paragraph", 0, original)}
@@ -119,6 +126,12 @@ func TestLeftAlignedPageAndColumns(t *testing.T) {
 	d := node{Type: "doc", Content: []node{block("heading", 1, "Title"), paragraph, quote, paragraph}}
 	for _, columns := range []int{1, 2} {
 		d.Attrs.Columns = columns
+		if columns == 2 {
+			// Continue past the bottom of the left column.
+			for range 9 {
+				d.Content = append(d.Content, paragraph)
+			}
+		}
 		pages, err := layoutDocument(d, advance)
 		if err != nil || len(pages) != 1 || len(pages[0]) != columns+1 {
 			t.Fatalf("%d columns: %v, pages %d", columns, err, len(pages))

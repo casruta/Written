@@ -52,9 +52,7 @@ export function centreCaret() {
     const rect = byId('scroll').getBoundingClientRect()
     const y = box.top - rect.top
     // Continuing into the next column can move the caret a full screen up.
-    const wrapped =
-      document.documentElement.classList.contains('long-paper') &&
-      getComputedStyle(editor.view.dom).columnCount === '2'
+    const wrapped = getComputedStyle(editor.view.dom).columnCount === '2'
     if (y > rect.height * 0.59 || (wrapped && y < rect.height * 0.4))
       byId('scroll').scrollTop += y - rect.height * 0.53
     else if (y < rect.height * 0.17) byId('scroll').scrollTop += y - rect.height * 0.28
@@ -104,20 +102,6 @@ function renderCount() {
   const label = count.toLocaleString('en') + (count === 1 ? ' word' : ' words')
   byId('count').textContent = portion ? label + ' selected' : label
 }
-// Rebalancing every pair of columns on each keystroke is expensive. Once
-// the paper extends beyond a screen, fill successive left/right pairs in
-// order. A short article and the print stylesheet can still balance.
-const pageFlow = new ResizeObserver(([entry]) => {
-  const root = document.documentElement
-  if (root.dataset.columns !== '2') return
-  const active = root.classList.contains('long-paper')
-  const height = entry.contentRect.height
-  const next = height > innerHeight * (active ? 1.05 : 1.28)
-  if (active !== next) {
-    root.classList.toggle('long-paper', next)
-    revealAfterReflow()
-  }
-})
 function layout() {
   const two = editor.state.doc.attrs.columns === 2
   const root = document.documentElement
@@ -128,7 +112,6 @@ function layout() {
   buttons('button[data-template]').forEach((b) => pressed(b, b.dataset.template === template))
   pressed(byId('one'), !two)
   pressed(byId('two'), two)
-  root.classList.toggle('long-paper', two && editor.state.doc.content.size > 18000)
   root.dataset.columns = next
   revealAfterReflow()
   return true
@@ -154,12 +137,6 @@ export function mount(snapshot: Draft, changed: () => void) {
   editor?.destroy()
   const root = byId('editor')
   root.replaceChildren()
-  pageFlow.disconnect()
-  pageFlow.observe(root)
-  document.documentElement.classList.toggle(
-    'long-paper',
-    snapshot.doc.attrs?.columns === 2 && (snapshot.doc.content?.length ?? 0) > 40,
-  )
   editor = new Editor({
     element: root,
     injectCSS: false,
