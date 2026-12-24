@@ -1,15 +1,24 @@
 name: Build and test
 
+# Every failed run emails the owner, so unfinished work isn't tested here.
+# A pull request is tested as it would be after merging, once it is marked
+# ready and again on each later push. Drafts and plain branches are not.
 on:
   push:
+    branches:
+      - main
+      - 'publish/written-*'
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # Every other job needs this one, so a draft skips them all.
   build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -123,8 +132,7 @@ jobs:
           name: windows-screenshots
           path: screenshots
 
-  # Only a branch such as publish/written-1.2.9 publishes. Every other push
-  # just tests.
+  # Only a branch such as publish/written-1.2.9 publishes.
   # Installed copies update from the downloads branch.
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/publish/written-')
