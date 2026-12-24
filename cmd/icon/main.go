@@ -2,6 +2,8 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"image"
 	"image/png"
 	"log"
@@ -31,24 +33,39 @@ func resized(path string, sizes ...uint) []image.Image {
 	return images
 }
 
+// appVersion reads the version that the build and the updater also use.
+func appVersion() string {
+	data, err := os.ReadFile("ui/package.json")
+	must(err)
+	var pkg struct {
+		Version string `json:"version"`
+	}
+	must(json.Unmarshal(data, &pkg))
+	return pkg.Version
+}
+
 func main() {
+	number := appVersion()
 	images := resized("build/written.png", 256, 128, 96, 64, 48, 40)
 	// The fine lines inside the W blur at these sizes, so they use a plainer one.
 	images = append(images, resized("build/written-small.png", 32, 24, 20, 16)...)
 	ico, err := winres.NewIconFromImages(images)
 	must(err)
+	var parts [4]uint16
+	_, err = fmt.Sscanf(number, "%d.%d.%d", &parts[0], &parts[1], &parts[2])
+	must(err)
 	var rs winres.ResourceSet
 	// Wails uses group resource 3 for Win32 window and taskbar icons.
 	must(rs.SetIcon(winres.ID(3), ico))
 	rs.SetManifest(winres.AppManifest{
-		Identity:    winres.AssemblyIdentity{Name: "Written.Writer", Version: [4]uint16{1, 2, 8, 0}},
+		Identity:    winres.AssemblyIdentity{Name: "Written.Writer", Version: parts},
 		Description: "Written", DPIAwareness: winres.DPIPerMonitorV2,
 		UseCommonControlsV6: true, LongPathAware: true, Compatibility: winres.Win10AndAbove,
 	})
 	var vi version.Info
-	vi.SetProductVersion("1.2.9.0")
-	vi.SetFileVersion("1.2.9.0")
-	for k, v := range map[string]string{"ProductName": "Written", "FileDescription": "Written · Focused writing", "InternalName": "Written", "OriginalFilename": "Written.exe", "FileVersion": "1.2.9", "ProductVersion": "1.2.9"} {
+	vi.SetProductVersion(number + ".0")
+	vi.SetFileVersion(number + ".0")
+	for k, v := range map[string]string{"ProductName": "Written", "FileDescription": "Written · Focused writing", "InternalName": "Written", "OriginalFilename": "Written.exe", "FileVersion": number, "ProductVersion": number, "CompanyName": "Written", "LegalCopyright": "Licensed under the Apache License 2.0", "Comments": "https://github.com/casruta/written"} {
 		must(vi.Set(0x409, k, v))
 	}
 	rs.SetVersionInfo(vi)
