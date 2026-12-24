@@ -10,8 +10,9 @@
 </p>
 
 <p align="center">
-  One file, nothing to install.<br>
-  <a href="https://github.com/casruta/Written/raw/refs/heads/downloads/Written-ARM64.exe">Windows on ARM</a> · <a href="Getting%20started.txt">Getting started</a> · <a href="docs/iphone.md">Install on an iPhone</a>
+  Free, for Windows 10 and 11. One file, nothing to install.<br>
+  Windows may warn you the first time. <a href="#the-windows-warning">Here is why</a>.<br>
+  <a href="https://github.com/casruta/Written/raw/refs/heads/downloads/Written-ARM64.exe">Windows on ARM</a> · <a href="Getting%20started.txt">Getting started</a>
 </p>
 
 ## Open it and type
@@ -29,6 +30,17 @@ Mono, Essay and Brief change the type for the whole document. Your words stay th
   </picture>
 </p>
 
+## See it as pages
+
+Turn on the Gothic drop cap for a large first letter. Click the page number to swipe through your pages as they will print.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/pages-dark.png">
+    <img src="docs/images/pages-light.png" alt="Two windows. One shows a page that opens with a Gothic drop cap. The other shows three printed pages side by side, with the middle one facing the reader." width="100%">
+  </picture>
+</p>
+
 ## Everything else is in one menu
 
 Click Menu or press F10 for files, formatting, one or two columns, and light or dark.
@@ -36,7 +48,7 @@ Click Menu or press F10 for files, formatting, one or two columns, and light or 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-dark.png">
-    <img src="docs/images/menu-light.png" alt="Written with its menu open beside the page, showing file, formatting, column, type and theme options." width="100%">
+    <img src="docs/images/menu-light.png" alt="Written with its menu open beside the page, showing file, formatting, column, drop cap, type and theme options." width="100%">
   </picture>
 </p>
 
@@ -46,8 +58,14 @@ Click Menu or press F10 for files, formatting, one or two columns, and light or 
 - Your draft stays on your PC, protected with your Windows account.
 - On Windows, Written only goes online when you choose Check for updates.
 
+## The Windows warning
+
+Written isn't signed with a paid certificate, so Windows can't show who made it. Your browser may say the file isn't commonly downloaded, and Windows may say it protected your PC. If you're happy to run it, choose More info, then Run anyway. If Windows gives you no such choice, your PC only allows apps it already trusts.
+
+To check that your copy is the published one, compare it with the [checksums](https://github.com/casruta/Written/blob/downloads/SHA256SUMS.txt).
+
 ## Good to know
 
-Written isn't signed, so Windows may warn about an unknown publisher. Windows 11 and most Windows 10 PCs already have what it needs. If yours doesn't, get [Microsoft's WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) first.
+Windows 11 and most Windows 10 PCs already have what it needs. If yours doesn't, get [Microsoft's WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) first.
 
 To build it yourself, see the [development notes](docs/development.md). Written uses the [Apache 2.0 license](LICENSE). The W in its icon comes from [Manufacturing Consent](https://github.com/googlefonts/manufacturing-consent-font), under the [Open Font License](build/LICENSE_FONT).
