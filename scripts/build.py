@@ -181,6 +181,8 @@ def source():
         "go.sum",
         "main_windows.go",
         "update_windows.go",
+        "window_windows.go",
+        "window_windows_test.go",
         "desktop_windows.go",
         "desktop_windows_test.go",
         "LICENSE",

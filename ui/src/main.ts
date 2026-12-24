@@ -500,7 +500,10 @@ async function init() {
   function flush() {
     if (!busy && revision !== persisted) void remember().catch(() => {})
   }
-  window.addEventListener('blur', flush)
+  window.addEventListener('blur', () => {
+    flush()
+    void host.RememberWindow().catch(() => {})
+  })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) flush()
   })

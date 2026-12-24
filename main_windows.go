@@ -20,6 +20,7 @@ import (
 
 	"written.local/written/internal/files"
 	"written.local/written/internal/update"
+	"written.local/written/internal/window"
 )
 
 //go:embed all:ui/public
@@ -36,6 +37,9 @@ type Desktop struct {
 	ready, closing          atomic.Bool
 	release                 *update.Release
 	updated, installed      bool
+	windowMu                sync.Mutex
+	windowPath              string
+	windowSaved             window.State
 }
 
 func reportError(err error) {
@@ -49,7 +53,8 @@ const normalWidth, normalHeight = 1120, 790
 
 // fitScreen shrinks the restored window on a small or heavily scaled display,
 // where some of its edges would otherwise be out of reach. The window is still
-// hidden here and opens maximized later.
+// hidden here and opens maximized later. It runs only when there is no saved
+// size to return to.
 func fitScreen(ctx context.Context) {
 	screens, err := rt.ScreenGetAll(ctx)
 	if err != nil || rt.WindowIsMaximised(ctx) {
@@ -86,6 +91,12 @@ func main() {
 		saveDialog: rt.SaveFileDialog,
 		recovery:   files.Recovery{Path: filepath.Join(dir, "Resume.dat"), Seal: files.Seal, Open: files.Open},
 		legacyPath: filepath.Join(dir, "..", "Linen", "Resume.dat"),
+		windowPath: filepath.Join(dir, "Window.json"),
+	}
+	previous, remembered := window.Load(app.windowPath)
+	start := options.Maximised
+	if remembered && !previous.Maximized {
+		start = options.Normal
 	}
 	if len(os.Args) > 1 {
 		app.launch, _ = filepath.Abs(os.Args[1])
@@ -98,13 +109,15 @@ func main() {
 	err = wails.Run(&options.App{
 		Title: "Written", Width: normalWidth, Height: normalHeight, MinWidth: 360, MinHeight: 320,
 		Frameless:        true,
-		WindowStartState: options.Maximised,
+		WindowStartState: start,
 		BackgroundColour: options.NewRGB(22, 22, 22),
 		AssetServer:      &assetserver.Options{Assets: web},
 		Bind:             []interface{}{app},
 		OnStartup: func(ctx context.Context) {
 			app.ctx = ctx
-			fitScreen(ctx)
+			if !remembered || !placeWindow(previous.Rect) {
+				fitScreen(ctx)
+			}
 		},
 		OnBeforeClose: func(ctx context.Context) bool {
 			if app.closing.Load() || !app.ready.Load() {
@@ -116,7 +129,7 @@ func main() {
 		EnableDefaultContextMenu: true,
 		Windows: &win.Options{
 			WebviewUserDataPath: filepath.Join(dir, "WebView"),
-			DisablePinchZoom:    true, WindowClassName: "WrittenWriterWindow",
+			DisablePinchZoom:    true, WindowClassName: windowClass,
 		},
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: "eadb4b86-b0c2-4f13-932e-b8d7ed55fdfe",
