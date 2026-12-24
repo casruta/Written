@@ -759,8 +759,22 @@ def intro_test(b):
     p.evaluate("opening.play()")
     expect(p.locator("#intro")).to_have_count(0)
     assert not errors, errors
-    print("The opening pixels form the icon's W and clear by themselves.", flush=True)
     ctx.close()
+    # The editor starts without the opening when the window has no size yet or
+    # the browser can't draw it.
+    for broken in [
+        "Object.defineProperty(window, 'innerWidth', { get: () => 0 })",
+        "CanvasRenderingContext2D.prototype.getImageData = () => { throw Error('No canvas') }",
+    ]:
+        ctx = b.new_context()
+        ctx.add_init_script(broken)
+        p, errors = render(ctx)
+        expect(p.locator("#intro")).to_have_count(0, timeout=1000)
+        p.keyboard.type("words")
+        expect(p.locator(".tiptap")).to_have_text("words")
+        assert not errors, errors
+        ctx.close()
+    print("The opening pixels form the icon's W and clear by themselves.", flush=True)
 
 
 def literal_test(b):

@@ -64,10 +64,13 @@ export function playIntro() {
   const intro = byId('intro')
   const canvas = intro.querySelector('canvas')!
   const context = canvas.getContext('2d')
-  if (!context || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // A page loaded in a background tab can have no size yet.
+  const size = 2 * cell * Math.round(Math.min(224, innerWidth * 0.5, innerHeight * 0.5) / cell / 2)
+  if (!context || size === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     dismissIntro()
     return
   }
+  const pixels = scatter(size)
   const events = new AbortController()
   function finish() {
     events.abort()
@@ -78,8 +81,6 @@ export function playIntro() {
     window.addEventListener(name, finish, { capture: true, passive: true, signal: events.signal })
   }
 
-  const size = 2 * cell * Math.round(Math.min(224, innerWidth * 0.5, innerHeight * 0.5) / cell / 2)
-  const pixels = scatter(size)
   const color = getComputedStyle(intro).color
   // One clock runs the pixels and the final fade.
   const clock = intro.animate({ opacity: [1, 1, 0], offset: [0, 0.89, 1] }, length)

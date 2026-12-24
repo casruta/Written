@@ -395,7 +395,12 @@ function shortcut(e: KeyboardEvent) {
 }
 async function init() {
   initAppearance(refocus)
-  playIntro()
+  try {
+    playIntro()
+  } catch {
+    // The opening is only decoration. The editor must start without it.
+    dismissIntro()
+  }
   setupWindow()
   setupMenu(refocus)
   if (!native) setupPhone()
