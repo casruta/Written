@@ -1,4 +1,4 @@
-Written 1.2.11   |   Third-party notices
+Written 1.2.12   |   Third-party notices
 
 Go standard library
 golang.org/x/net v0.64.0
