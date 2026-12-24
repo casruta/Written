@@ -19,6 +19,12 @@ func plain(row line) string {
 	}
 	return s.String()
 }
+
+// paginate lays out a document with the fixed advance of the mono faces.
+func paginate(doc node) ([]sheet, error) {
+	return layoutDocument(doc, func(glyph, bool) float64 { return cell })
+}
+
 func TestPaginateAndReadBack(t *testing.T) {
 	for _, columns := range []int{1, 2} {
 		d := node{Type: "doc", Content: []node{block("heading", 1, "An academic title that spans both columns")}}
