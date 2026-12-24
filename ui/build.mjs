@@ -12,7 +12,7 @@ const { metafile } = await build({
   format: 'iife',
   target: 'chrome110',
   charset: 'utf8',
-  loader: { '.woff2': 'dataurl', '.ttf': 'dataurl' },
+  loader: { '.woff2': 'dataurl', '.ttf': 'dataurl', '.svg': 'text' },
   legalComments: 'inline',
 })
 await copyFile('src/written.svg', output + '/written.svg')
@@ -54,7 +54,7 @@ if (process.argv.includes('--web')) {
     format: 'iife',
     target: ['safari16.4', 'chrome110'],
     charset: 'utf8',
-    loader: { '.woff2': 'dataurl', '.ttf': 'dataurl' },
+    loader: { '.woff2': 'dataurl', '.ttf': 'dataurl', '.svg': 'text' },
     legalComments: 'inline',
   })
   const head = [

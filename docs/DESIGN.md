@@ -68,7 +68,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 ## Motion
 
 - Hover changes take 0.12 seconds. The menu rolls down in 0.165 seconds.
-- The opening line and name play once, for 2.25 seconds, and never block typing.
+- On opening, tiny scattered pixels in `--ink` gather into the W from the icon, left to right, then turn into the smooth letter. It plays once, for 2.25 seconds, and never blocks typing.
 - Nothing else moves. When the system asks for reduced motion, turn off all of it.
 
 ## Access
