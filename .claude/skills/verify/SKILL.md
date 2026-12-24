@@ -33,4 +33,4 @@ Run from the repository root.
 
 On Linux the Windows-only tests don't run. `go vet` still checks that the code compiles for Windows, and GitHub Actions runs the native tests. Say so when a change touches a `_windows.go` file or a `.ps1` script.
 
-If only one step failed, fix it and run that step again. Report what ran, what passed and what wasn't tested.
+Steps 2 to 5 test the built files, not the source. After any change to the source, including taking a fix out to see a test fail, run `python3 scripts/build.py --installed` first. If only a test script changed, run that step again. Report what ran, what passed and what wasn't tested.

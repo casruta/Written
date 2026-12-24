@@ -14,7 +14,8 @@ Report these as Important when the change adds them or makes them worse:
 - The interface can pass the Go host a path to read or write that the user didn't choose
 - The workflow can publish without passing tests, or gives a job more access than it needs
 - Screen, PDF, print and Word disagree on columns, order or template
-- Written corrects, suggests or formats text the user typed
+- On Windows, Written corrects, suggests or formats text the user typed. On touch screens, the keyboard's own corrections are intended.
+- A tracked `.exe` or `.zip`, or its line in `SHA256SUMS.txt`, is added or changed and the owner didn't ask for that release
 
 ## Nits
 
@@ -23,7 +24,7 @@ Report at most three. Naming, style and refactoring are nits at most.
 ## Do not report
 
 - Anything the TypeScript check, `go vet` or a test in `scripts/build.py` already catches
-- Lockfiles, `docs/images/`, `SHA256SUMS.txt` and the built `.exe` and `.zip` files
+- The contents of `docs/images/` and of lockfiles, unless a package comes from an unexpected source
 - That the app isn't signed. It is a known, accepted risk in docs/SECURITY.md.
 
 ## Always check

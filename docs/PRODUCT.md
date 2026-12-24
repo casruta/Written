@@ -4,7 +4,7 @@ Written is a minimalistic writing app with well formatted text. You open it and 
 
 ## Principles
 
-- **The words come first.** Keep exactly what was typed. No corrections, suggestions or automatic formatting.
+- **The words come first.** Keep exactly what was typed. No corrections, suggestions or automatic formatting. On a phone, the keyboard's own corrections stay on.
 - **Never lose writing.** The last draft comes back after a restart, and a file changed elsewhere is never silently overwritten.
 - **Good type without effort.** Mono, Essay and Brief set the whole document. The page should look finished without adjusting anything.
 - **One file, nothing to install.** Updates replace the app in place, so people keep a single copy.
