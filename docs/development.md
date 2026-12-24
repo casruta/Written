@@ -16,7 +16,7 @@ The build checks the Windows GUI headers, CPU architecture, embedded resources a
 
 `update.json` in the same folder holds the version and the checksum of each executable. The app reads it to find an update.
 
-The phone version is in `dist/web`. On `main`, GitHub Actions publishes that folder to GitHub Pages after all tests pass. In the repository's Pages settings, the source must be GitHub Actions. Until then the workflow skips publishing. See [Written on an iPhone](iphone.md) for the steps to install it.
+The phone version is in `dist/web`. On `main`, GitHub Actions publishes that folder to GitHub Pages after all tests pass. In the repository's Pages settings, the source must be GitHub Actions. Until then the workflow skips publishing. See [Written on an iPhone](iphone.md) for the steps to install it. The README leaves out the phone version until then.
 
 Verify the downloads against the release checksum file before publishing.
 
@@ -35,7 +35,7 @@ inkscape ui/src/written.svg --export-width=512 --export-height=512 --export-file
 
 The icons in `ui/web` show the full letter on a square black background, because iOS rounds the corners itself.
 
-The pictures in the README are in `docs/images`, in a light and a dark version. They show the 1.2.9 interface with sample text.
+The pictures in the README are in `docs/images`, in a light and a dark version. They show the 1.2.15 interface with sample text. Retake them when a change alters what they show.
 
 ## Test
 
