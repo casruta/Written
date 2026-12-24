@@ -119,6 +119,9 @@ let target = 0
 let running = 0
 let settle = 0
 let filling = 0
+// The page a turn of the wheel began on.
+let rolling = false
+let rolled = 0
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 const within = (page: number) => Math.max(0, Math.min(leaves.length - 1, page))
 
@@ -134,12 +137,26 @@ export function showPages() {
     return leaf
   })
   stage.replaceChildren(...leaves)
-  view.showModal()
+  // Not modal, so that the window buttons keep working above the pages.
+  cover(true)
+  view.show()
   stage.focus()
   arrange()
 }
 export function hidePages() {
-  if (view.open) view.close()
+  if (!view.open) return
+  clearTimeout(settle)
+  rolling = false
+  cancelAnimationFrame(filling)
+  drag = undefined
+  leaves = []
+  stage.replaceChildren()
+  view.close()
+  cover(false)
+  refocus()
+}
+function cover(on: boolean) {
+  for (const id of ['scroll', 'controls', 'number']) byId(id).inert = on
 }
 
 function arrange() {
@@ -151,8 +168,10 @@ function arrange() {
   stage.style.setProperty('--scale', String(scale))
   const front = Math.round(position)
   // Only the pages in sight hold a copy of the text. Each copy lays out the
-  // whole document, so add one at a time and none while many pages fly past.
-  if (Math.abs(target - position) < 2) {
+  // whole document, so add one at a time, and in a long document only once
+  // the pages have come to rest.
+  const resting = !drag && position === target
+  if (resting || (cost < 30 && Math.abs(target - position) < 2)) {
     const empty = leaves
       .map((leaf, i) => ({ leaf, i, away: Math.abs(i - position) }))
       .filter(({ leaf, away }) => away < 5 && !leaf.firstChild)
@@ -192,6 +211,7 @@ function glide() {
 }
 function turnTo(page: number) {
   clearTimeout(settle)
+  rolling = false
   target = within(page)
   glide()
 }
@@ -236,6 +256,7 @@ export function setupPages() {
   stage.addEventListener('pointerdown', (e) => {
     if (e.button || drag) return
     clearTimeout(settle)
+    rolling = false
     target = position
     startDrag(e)
   })
@@ -279,11 +300,18 @@ export function setupPages() {
     'wheel',
     (e) => {
       e.preventDefault()
+      if (!rolling) rolled = Math.round(target)
+      rolling = true
       const amount = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
       target = within(target + amount / (e.deltaMode ? 3 : 140))
       glide()
       clearTimeout(settle)
-      settle = window.setTimeout(() => turnTo(Math.round(target)), 130)
+      settle = window.setTimeout(() => {
+        // One notch turns a page, however small a step the mouse reports.
+        const moved = target - rolled
+        const least = Math.abs(moved) > 0.1 ? rolled + Math.sign(moved) : rolled
+        turnTo(moved > 0 ? Math.max(least, Math.round(target)) : Math.min(least, Math.round(target)))
+      }, 130)
     },
     { passive: false },
   )
@@ -305,12 +333,10 @@ export function setupPages() {
     e.preventDefault()
   })
   byId('close-pages').onclick = hidePages
-  view.addEventListener('close', () => {
-    clearTimeout(settle)
-    drag = undefined
-    leaves = []
-    stage.replaceChildren()
-    refocus()
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !view.open || document.querySelector('dialog:modal')) return
+    e.preventDefault()
+    hidePages()
   })
   window.addEventListener('resize', () => {
     redraw()
