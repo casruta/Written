@@ -105,6 +105,8 @@ export function initAppearance(refocus: () => void) {
 const toggle = byId<HTMLButtonElement>('menu-button')
 const panel = byId('menu')
 const controls = byId('controls')
+// Set once a pointer has chosen something, when the next key is for the text.
+let chosen = false
 
 export const menuOpen = () => toggle.getAttribute('aria-expanded') === 'true'
 
@@ -117,6 +119,7 @@ function openMenu() {
   panel.hidden = false
   panel.inert = false
   panel.scrollTop = 0
+  chosen = false
   // Lay out the closed state first, so there is something to unroll from.
   void panel.offsetHeight
   panel.classList.add('open')
@@ -150,7 +153,16 @@ export function setupMenu(refocus: () => void) {
   // Leave the document selection intact for pointer-driven formatting, even
   // when a click lands between two buttons. The panel itself has a scrollbar.
   controls.addEventListener('mousedown', (event) => {
-    if (event.target !== panel) event.preventDefault()
+    if (event.target === panel) return
+    event.preventDefault()
+    if (!menuOpen()) return
+    // A menu opened with F10 has the focus on an item. Give it back to the text.
+    const item = document.activeElement as HTMLElement
+    if (panel.contains(item)) item.blur()
+    refocus()
+  })
+  panel.addEventListener('click', (event) => {
+    if (event.detail && (event.target as Element).closest('button')) chosen = true
   })
   toggle.onclick = (event) => {
     if (menuOpen()) {
@@ -174,6 +186,10 @@ export function setupMenu(refocus: () => void) {
         closeMenu()
         refocus()
       } else if (['ArrowDown', 'ArrowUp', 'Tab'].includes(event.key)) {
+        if (chosen && !panel.contains(document.activeElement)) {
+          closeMenu()
+          return
+        }
         event.preventDefault()
         event.stopImmediatePropagation()
         const items = Array.from(buttons('#menu button:enabled')).filter((b) => b.offsetHeight)
@@ -181,6 +197,16 @@ export function setupMenu(refocus: () => void) {
         const dir = event.key === 'ArrowUp' || event.shiftKey ? -1 : 1
         const index = current < 0 && dir < 0 ? 0 : current
         items[(index + dir + items.length) % items.length].focus()
+      } else if (
+        event.key.length === 1 &&
+        event.key !== ' ' &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        // Typing on a menu item goes to the text. Space presses the item.
+        closeMenu()
+        refocus()
       }
     },
     true,
