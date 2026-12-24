@@ -10,26 +10,7 @@
   <script src="written.js" defer></script>
 </head>
 <body spellcheck="false" autocorrect="off" autocapitalize="off" writingsuggestions="false" translate="no">
-  <div id="intro" aria-hidden="true">
-    <svg class="monitor" viewBox="0 0 1440 180" preserveAspectRatio="none" fill="none">
-      <defs>
-        <linearGradient id="tail">
-          <stop stop-color="white" stop-opacity="0"/>
-          <stop offset=".57" stop-color="white" stop-opacity=".22"/>
-          <stop offset=".91" stop-color="white" stop-opacity=".82"/>
-          <stop offset="1" stop-color="white"/>
-        </linearGradient>
-        <path id="wave" vector-effect="non-scaling-stroke" d="M0 95 H112 C124 95 128 84 140 84 S155 95 168 95 H207 L218 106 L230 24 L244 128 L256 95 H285 C298 95 305 73 324 73 S348 95 366 95 H480"/>
-        <mask id="sweep" maskUnits="userSpaceOnUse" x="0" y="0" width="1440" height="180">
-          <rect class="trail" x="-560" width="560" height="180" fill="url(#tail)"/>
-        </mask>
-      </defs>
-      <g mask="url(#sweep)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-        <use href="#wave"/><use href="#wave" x="480"/><use href="#wave" x="960"/>
-      </g>
-    </svg>
-    <div class="signature"><img src="written.svg" class="mark" alt="">Written</div>
-  </div>
+  <div id="intro" aria-hidden="true"><canvas></canvas></div>
   <aside id="controls" aria-label="Document controls">
     <button id="menu-button" aria-controls="menu" aria-expanded="false" aria-keyshortcuts="F10 Alt+F">Menu</button>
     <div id="menu" hidden>

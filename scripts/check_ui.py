@@ -445,7 +445,13 @@ def update_test(b):
     print("Update check, offline, cancel, failed download and restart passed.", flush=True)
 
 
+def settle(p):
+    """Wait for the last file action. Shortcuts do nothing until it ends."""
+    expect(p.locator("#scroll")).not_to_have_attribute("inert", "")
+
+
 def choose(p, name, data):
+    settle(p)
     p.evaluate("o=>window.selected=o", {"name": name, "base64": base64.b64encode(data).decode()})
     p.keyboard.press("Control+o")
 
@@ -813,6 +819,66 @@ def long_document_test(b):
         flush=True,
     )
     ctx.close()
+
+
+def intro_test(b):
+    """Scattered pixels gather into the icon's W, which then leaves by itself."""
+    ctx = b.new_context(viewport={"width": 1152, "height": 800})
+    # Hold the opening so that each moment can be checked.
+    ctx.add_init_script("""
+        const animate = Element.prototype.animate
+        Element.prototype.animate = function (...args) {
+            const clock = animate.apply(this, args)
+            if (this.id === 'intro') { clock.pause(); window.opening = clock }
+            return clock
+        }
+        const later = window.setTimeout
+        window.setTimeout = (run, ms, ...args) => ms === 3000 ? 0 : later(run, ms, ...args)
+    """)
+    p, errors = render(ctx)
+    # Compare the canvas with the icon's own path, drawn at the same size.
+    path = re.search(r'<path[^>]* d="([^"]+)"', (ROOT / "build/written.svg").read_text()).group(1)
+    compare = """async ([time, path]) => {
+        opening.currentTime = time
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+        const shown = document.querySelector('#intro canvas')
+        const icon = new OffscreenCanvas(shown.width, shown.height).getContext('2d')
+        icon.translate(shown.width / 2 - 112, shown.height / 2 - 112)
+        icon.scale(3.5, 3.5)
+        icon.fill(new Path2D(path), 'evenodd')
+        const all = [0, 0, shown.width, shown.height]
+        const a = shown.getContext('2d').getImageData(...all).data
+        const b = icon.getImageData(...all).data
+        let drawn = 0, different = 0
+        for (let i = 3; i < a.length; i += 4) {
+            if (a[i] > 40) drawn++
+            if (Math.abs(a[i] - b[i]) > 40) different++
+        }
+        return [drawn, different]
+    }"""
+    drawn, different = p.evaluate(compare, [400, path])
+    assert drawn > 1000 and different > 10000, (drawn, different)
+    drawn, different = p.evaluate(compare, [1800, path])
+    assert drawn > 10000 and different == 0, (drawn, different)
+    p.evaluate("opening.play()")
+    expect(p.locator("#intro")).to_have_count(0)
+    assert not errors, errors
+    ctx.close()
+    # The editor starts without the opening when the window has no size yet or
+    # the browser can't draw it.
+    for broken in [
+        "Object.defineProperty(window, 'innerWidth', { get: () => 0 })",
+        "CanvasRenderingContext2D.prototype.getImageData = () => { throw Error('No canvas') }",
+    ]:
+        ctx = b.new_context()
+        ctx.add_init_script(broken)
+        p, errors = render(ctx)
+        expect(p.locator("#intro")).to_have_count(0, timeout=1000)
+        p.keyboard.type("words")
+        expect(p.locator(".tiptap")).to_have_text("words")
+        assert not errors, errors
+        ctx.close()
+    print("The opening pixels form the icon's W and clear by themselves.", flush=True)
 
 
 def literal_test(b):
@@ -1257,6 +1323,7 @@ def drop_cap_test(b):
     p.keyboard.press("Control+a")
     p.keyboard.press("Control+b")
     expect(cap).to_have_text("I")
+    settle(p)
     p.keyboard.press("Control+s")
     expect(l("#status")).to_have_text("Saved")
     name = p.evaluate("localStorage.testname")
@@ -1271,12 +1338,14 @@ def drop_cap_test(b):
     expect(l("#status")).to_have_text("Saved")
     expect(cap).to_have_text("I")
     assert p.evaluate(draft) == before
+    settle(p)
     p.keyboard.press("Control+n")
     expect(l("#status")).to_have_text("New document")
     expect(button).to_have_attribute("aria-pressed", "true")
     choose(p, "Notes.md", b"Plain notes")
     expect(cap).to_have_text("P")
     tool(p, "#dropCap")
+    settle(p)
     p.keyboard.press("Control+n")
     l("#discard").click()
     expect(l("#status")).to_have_text("New document")
@@ -1284,10 +1353,12 @@ def drop_cap_test(b):
     # A file with no letter to enlarge keeps its setting too, whatever the last choice.
     tool(p, "#dropCap")
     p.keyboard.type("1984")
+    settle(p)
     p.keyboard.press("Control+s")
     expect(l("#filename")).to_have_text("1984")
     number = base64.b64decode(p.evaluate("window.disk['1984.docx']"))
     tool(p, "#dropCap")
+    settle(p)
     p.keyboard.press("Control+s")
     expect(l("#status")).to_have_text("Saved")
     choose(p, "Number.docx", number)
@@ -1295,6 +1366,7 @@ def drop_cap_test(b):
     expect(l("#status")).to_have_text("Saved")
     expect(button).to_have_attribute("aria-pressed", "true")
     tool(p, "#dropCap")
+    settle(p)
     p.keyboard.press("Control+n")
     l("#discard").click()
     expect(l("#status")).to_have_text("New document")
@@ -1564,6 +1636,7 @@ if __name__ == "__main__":
         menu_test(browser)
         column_flow_test(browser)
         long_document_test(browser)
+        intro_test(browser)
         literal_test(browser)
         verbatim_export_test(browser)
         immediate_paste_test(browser)
