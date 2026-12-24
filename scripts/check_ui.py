@@ -421,6 +421,20 @@ def check_resizing(p):
     p.locator(".tiptap").click()
 
 
+def update_click_test(b):
+    """check_app.ps1 clicks Check for updates by its position on a 1024 pixel desktop."""
+    script = (ROOT / "scripts/check_app.ps1").read_text(encoding="utf-8")
+    [(x, y)] = re.findall(r"Save-Screen 'update-menu'\s+Click-At (\d+) (\d+)", script)
+    ctx = b.new_context(viewport={"width": 1024, "height": 720}, reduced_motion="reduce")
+    p, errors = render(ctx)
+    p.locator("#menu-button").click()
+    p.wait_for_timeout(100)
+    hit = p.evaluate("([x, y]) => document.elementFromPoint(x, y).id", [int(x), int(y)])
+    assert hit == "update", (x, y, hit, p.locator("#update").bounding_box())
+    assert not errors, errors
+    ctx.close()
+
+
 def update_test(b):
     ctx = b.new_context(reduced_motion="reduce")
     p, errors = render(ctx)
@@ -1902,6 +1916,7 @@ if __name__ == "__main__":
         reading_test(browser)
         drop_cap_test(browser)
         previous_test(browser)
+        update_click_test(browser)
         update_test(browser)
         portable_test(browser)
         phone_test(browser, os.environ.get("PHONE_SCREENSHOTS"))
