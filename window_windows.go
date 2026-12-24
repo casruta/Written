@@ -21,6 +21,7 @@ var (
 	procMonitorFromRect    = user32.NewProc("MonitorFromRect")
 	procGetMonitorInfo     = user32.NewProc("GetMonitorInfoW")
 	procGetDpiForWindow    = user32.NewProc("GetDpiForWindow")
+	procIsIconic           = user32.NewProc("IsIconic")
 	procIsZoomed           = user32.NewProc("IsZoomed")
 )
 
@@ -83,6 +84,11 @@ func spansMonitors(r window.Rect) bool {
 		}
 	}
 	return !found[0] && len(found) > 1
+}
+
+func isIconic(hwnd uintptr) bool {
+	minimized, _, _ := procIsIconic.Call(hwnd)
+	return minimized != 0
 }
 
 func windowDPI(hwnd uintptr) int32 {
@@ -170,7 +176,7 @@ func placeWindow(saved window.State) bool {
 	// and only then is that scale known. The second round gives the final size.
 	r, spans := saved.Rect, spansMonitors(saved.Rect)
 	for range 2 {
-		if !spans {
+		if !spans || !spansMonitors(r) {
 			info, ok := nearestMonitor(r)
 			if !ok {
 				return false
@@ -201,6 +207,11 @@ func (a *Desktop) RememberWindow() {
 	defer a.windowMu.Unlock()
 	state, ok := windowState(hwnd, &a.windowLast)
 	if !ok || state == a.windowSaved {
+		return
+	}
+	// Minimizing a maximized window hides which monitor it was on. The place
+	// stored before that is still the right one.
+	if a.windowSaved.Maximized && state.Maximized && isIconic(hwnd) {
 		return
 	}
 	// Losing the position is harmless, so a failure never interrupts writing.
