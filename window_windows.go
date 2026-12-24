@@ -136,7 +136,23 @@ func windowState(hwnd uintptr, last *visiblePlace) (window.State, bool) {
 		state.Left, state.Right = state.Left+dx, state.Right+dx
 		state.Top, state.Bottom = state.Top+dy, state.Bottom+dy
 	}
+	var shown window.Rect
+	if ok, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&shown))); ok != 0 && !minimized {
+		state.Rect = ontoMonitor(state.Rect, shown)
+	}
 	return state, true
+}
+
+// ontoMonitor moves r to the monitor that shows the maximized window, because
+// the next start maximizes wherever r is.
+func ontoMonitor(r, shown window.Rect) window.Rect {
+	from, okFrom := nearestMonitor(r)
+	to, okTo := nearestMonitor(shown)
+	if !okFrom || !okTo || from.monitor == to.monitor {
+		return r
+	}
+	dx, dy := to.work.Left-from.work.Left, to.work.Top-from.work.Top
+	return window.Fit(window.Rect{Left: r.Left + dx, Top: r.Top + dy, Right: r.Right + dx, Bottom: r.Bottom + dy}, to.work)
 }
 
 // placeWindow runs while the window is still hidden.
@@ -152,9 +168,9 @@ func placeWindow(saved window.State) bool {
 	}
 	// Moving to a monitor with another scale makes Windows resize the window,
 	// and only then is that scale known. The second round gives the final size.
-	r := saved.Rect
+	r, spans := saved.Rect, spansMonitors(saved.Rect)
 	for range 2 {
-		if !spansMonitors(r) {
+		if !spans {
 			info, ok := nearestMonitor(r)
 			if !ok {
 				return false

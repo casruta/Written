@@ -331,7 +331,11 @@ function activate(action: string) {
       break
     case 'min':
       refocus()
-      runtime?.WindowMinimise()
+      // Windows doesn't tell where a minimized window was snapped.
+      void host
+        .RememberWindow()
+        .catch(() => {})
+        .finally(() => runtime?.WindowMinimise())
       break
     case 'max':
       refocus()

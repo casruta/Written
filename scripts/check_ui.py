@@ -380,7 +380,10 @@ def check_layout(p):
     p.set_viewport_size(original)
     p.locator("[data-act=max]").click()
     p.locator("[data-act=min]").click()
+    # Minimizing waits until the window's place is stored.
+    p.wait_for_timeout(100)
     assert p.evaluate("window.messages.includes('Wt') && window.messages.includes('Wm')")
+    assert "RememberWindow" in p.evaluate("window.commands")
     expect(p.locator(".tiptap")).to_be_focused()
 
 
