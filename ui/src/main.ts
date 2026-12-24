@@ -2,6 +2,7 @@ import { captureDocument, cancelCapture } from './capture.ts'
 import { toBase64, fromBase64, native, touch, host, runtime } from './host.ts'
 import {
   type Draft,
+  canDropCap,
   fresh,
   migrateDraft,
   fromPlainText,
@@ -178,10 +179,11 @@ async function replace(action: 'open' | 'launch' | 'new') {
       if (ours) nextName = selection.name
       else {
         next.dirty = true
-        next.doc.attrs!.dropCap ||= prefersDropCap()
         notice =
           'Opened as a copy. Written keeps text and basic formatting. Images and complex layouts are omitted.'
       }
+      // A file without a letter to enlarge can't say whether it wants one.
+      if (!ours || !canDropCap(doc)) doc.attrs!.dropCap ||= prefersDropCap()
     }
     // Validate against the same schema as the editor before replacing a draft.
     editor.schema.nodeFromJSON(next.doc).check()

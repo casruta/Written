@@ -93,12 +93,22 @@ func findCap(doc node) (int, string) {
 	return -1, ""
 }
 
+// Letters with a long tail, and letters with an accent on top.
+const (
+	tails   = "FSYgjpqyÇÝßçýþÿĄąĘęĝğġĢģĮįĳĵĶĻŅņŖŗŚŜŞşŠŢţŲųŶŷŸ"
+	accents = "ÀÁÂÃÄÅÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝĀĂĆĈĊČĎĒĔĖĚĜĞĠĤĥĨĪĬİĴĹĺľŃŇŌŎŐŔŘŚŜŠŤŨŪŬŮŰŴŶŸŹŻŽ"
+)
+
 func (f *flow) measureCap(text string, leading float64) *dropCap {
 	height := (capLines-1)*leading + 0.7*bodySize
-	c := &dropCap{text: text, size: height / 0.64, drop: (capLines - 1) * leading}
-	if strings.ContainsAny(text, "FSYgjpqy") {
-		c.size = (height + 0.5*bodySize) / 0.86
-		c.drop -= height - 0.64*c.size
+	top := 0.64
+	if strings.ContainsAny(text, accents) {
+		top = 0.9
+	}
+	c := &dropCap{text: text, size: height / top, drop: (capLines - 1) * leading}
+	if strings.ContainsAny(text, tails) {
+		c.size = (height + 0.5*bodySize) / (top + 0.22)
+		c.drop -= height - top*c.size
 	}
 	for _, ch := range text {
 		c.width += f.advance(glyph{ch: ch, cap: true}, false) * c.size

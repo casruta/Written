@@ -60,17 +60,25 @@ export function dropCap(doc: Node): { block: number; text: string } | undefined 
   const text = block < 0 ? '' : openingLetter(blocks[block])
   return text ? { block, text } : undefined
 }
+export const canDropCap = (doc: Node) =>
+  Boolean(dropCap({ ...doc, attrs: { ...doc.attrs, dropCap: true } }))
+
 // Sizes in ems of the body text. The letter reaches from the top of the first
-// line's capitals to the third baseline. A few letters have a long tail. They
-// are smaller and sit higher, so the tail stays clear of the fourth line.
-// written.css and internal/paper use the same numbers.
-export function dropCapSize(text: string, leading: number) {
-  const height = 2 * leading + 0.7
-  const tail = longTail(text)
-  const size = tail ? (height + 0.5) / 0.86 : height / 0.64
-  return { size, raise: tail ? height - 0.64 * size : 0 }
+// line's capitals to the third baseline. Letters with a long tail or an accent
+// are smaller, so that neither runs into the lines around them, and a tail also
+// lifts its letter. written.css and internal/paper use the same numbers.
+const tails = 'FSYgjpqyÇÝßçýþÿĄąĘęĝğġĢģĮįĳĵĶĻŅņŖŗŚŜŞşŠŢţŲųŶŷŸ'
+const accents = 'ÀÁÂÃÄÅÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝĀĂĆĈĊČĎĒĔĖĚĜĞĠĤĥĨĪĬİĴĹĺľŃŇŌŎŐŔŘŚŜŠŤŨŪŬŮŰŴŶŸŹŻŽ'
+export function dropCapShape(text: string) {
+  return { tail: tails.includes(text.at(-1)!), tall: accents.includes(text.at(-1)!) }
 }
-export const longTail = (text: string) => /[FSYgjpqy]$/.test(text)
+export function dropCapSize(text: string, leading: number) {
+  const { tail, tall } = dropCapShape(text)
+  const height = 2 * leading + 0.7
+  const top = tall ? 0.9 : 0.64
+  const size = tail ? (height + 0.5) / (top + 0.22) : height / top
+  return { size, raise: height - top * size }
+}
 
 export type Draft = { doc: Node; dirty: boolean; cursor: number }
 export const blank = (dropCap = false): Node => ({

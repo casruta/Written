@@ -1,7 +1,7 @@
 import { Editor, Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Slice, Fragment } from '@tiptap/pm/model'
-import { Plugin, TextSelection, type EditorState } from '@tiptap/pm/state'
+import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { closeHistory } from '@tiptap/pm/history'
 import {
@@ -9,13 +9,14 @@ import {
   type Draft,
   type Node,
   type Template,
-  longTail,
+  dropCapShape,
   openingLetter,
   templateKey,
 } from './model.ts'
 import { touch } from './host.ts'
 import { byId, buttons, closeMenu, menuOpen, pressed, rememberDropCap } from './views.ts'
 
+const composed = new PluginKey<DecorationSet>('dropCap')
 // Style the first letter in place. The text itself never changes.
 function dropCapIn({ doc }: EditorState) {
   if (!doc.attrs.dropCap) return DecorationSet.empty
@@ -24,7 +25,8 @@ function dropCapIn({ doc }: EditorState) {
     if (block.type.name !== 'heading' && block.textContent.trim()) {
       const text = openingLetter(block.toJSON())
       if (!text) break
-      const style = { class: longTail(text) ? 'drop-cap tail' : 'drop-cap' }
+      const { tail, tall } = dropCapShape(text)
+      const style = { class: 'drop-cap' + (tail ? ' tail' : '') + (tall ? ' tall' : '') }
       return DecorationSet.create(doc, [
         Decoration.inline(pos + 1, pos + 1 + text.length, style),
       ])
@@ -35,19 +37,30 @@ function dropCapIn({ doc }: EditorState) {
 }
 const dropCapPlugin = () =>
   new Plugin<DecorationSet>({
+    key: composed,
     state: {
       init: (_, state) => dropCapIn(state),
       apply: (tr, shown, _, state) =>
         // Redrawing a letter that an input method is composing would end it.
         tr.getMeta('composition') !== undefined
           ? shown.map(tr.mapping, tr.doc)
-          : tr.docChanged
+          : tr.docChanged || tr.getMeta(composed)
             ? dropCapIn(state)
             : shown,
     },
     props: {
       decorations(state) {
         return this.getState(state)
+      },
+      handleDOMEvents: {
+        // The editor reads the composed text shortly after this event.
+        compositionend(view) {
+          window.setTimeout(() => {
+            if (!view.isDestroyed && !view.composing)
+              view.dispatch(view.state.tr.setMeta(composed, true))
+          }, 60)
+          return false
+        },
       },
     },
   })

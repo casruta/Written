@@ -616,7 +616,8 @@ button > * {
 }
 .tiptap .drop-cap {
   --height: calc(2 * var(--leading) + 0.7);
-  --cap: calc(var(--height) / 0.64);
+  --top: 0.64;
+  --cap: calc(var(--height) / var(--top));
   --raise: 0;
   --shift: calc((var(--leading) + var(--middle) - var(--raise)) / var(--cap) - 0.317);
   float: left;
@@ -629,8 +630,11 @@ button > * {
   margin: calc(var(--shift) * 1em) 0.06em calc(var(--shift) * -1em - 0.02em) -0.04em;
 }
 .tiptap .drop-cap.tail {
-  --cap: calc((var(--height) + 0.5) / 0.86);
-  --raise: calc(var(--height) - 0.64 * var(--cap));
+  --cap: calc((var(--height) + 0.5) / (var(--top) + 0.22));
+  --raise: calc(var(--height) - var(--top) * var(--cap));
+}
+.tiptap .drop-cap.tall {
+  --top: 0.9;
 }
 .tiptap strong {
   font-weight: 700;

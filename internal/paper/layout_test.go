@@ -3,6 +3,7 @@ package paper
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 )
@@ -258,5 +259,19 @@ func TestDropCap(t *testing.T) {
 	d.Content[0] = node{Type: "paragraph", Text: "No content"}
 	if i, _ := findCap(d); i != -1 {
 		t.Fatal("invalid paragraph")
+	}
+}
+
+// The screen, Word and PDF must agree on how large each letter is.
+func TestDropCapLettersMatchTheEditor(t *testing.T) {
+	source, err := os.ReadFile("../../ui/src/model.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pattern := strings.TrimSuffix(strings.TrimPrefix(opening.String(), "^("), `)(?:\PM|$)`)
+	for _, want := range []string{"tails = '" + tails + "'", "accents = '" + accents + "'", "/^" + pattern + "("} {
+		if !strings.Contains(string(source), want) {
+			t.Fatal("model.ts differs from", want)
+		}
 	}
 }
