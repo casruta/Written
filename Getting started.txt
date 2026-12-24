@@ -1,4 +1,4 @@
-WRITTEN 1.2.12
+WRITTEN 1.2.14
 A quiet writing app for Windows
 
 OPEN
@@ -57,6 +57,25 @@ Text flows down the left column and continues on the right. Format
 the first line as Title to span both columns. Use Undo to reverse
 a layout change.
 
+Choose Gothic drop cap in the menu to open the text with a large
+blackletter first letter, three lines deep. It goes on the first
+paragraph below any title or headings, if that paragraph starts with a
+letter. The words stay the same. Word, PDF and print include it.
+Written remembers your choice for new documents and for files from
+other apps. Each Word file saved in Written keeps its own.
+
+PAGES
+
+The number at the bottom shows the page you are on and how many there
+are. A thin line in the text marks where each printed page starts, with
+its number in the margin. Print and Save PDF break pages in the same
+places. Microsoft Word sets its own pages, so they can differ there.
+
+Click the number, swipe across it or press Ctrl + Shift + 5 to see the
+printed pages side by side. Swipe, scroll or use the arrow keys to turn
+them. Click the page in the middle or press Enter to write there. Esc
+returns to where you were.
+
 SAVE
 
 Word (.docx)      Ctrl + S          Save an editable Word document
@@ -75,8 +94,9 @@ left alignment, template and columns. Saving an older Written
 document applies this layout. Use Save Word as to keep the original
 file unchanged. PDFs embed the fonts. If a character needs system
 fonts, Written offers Microsoft Print to PDF instead.
-To see the same fonts in Microsoft Word, install the optional fonts
-in the ZIP. Written already includes them.
+To see the same fonts in Microsoft Word, including the Gothic drop
+cap, install the optional fonts in the ZIP. Written already includes
+them.
 
 Markdown keeps typed punctuation as entered. Enter and Shift + Enter
 each produce one line break in the source file. If you manually apply
@@ -112,6 +132,7 @@ Ctrl + N             New document
 Ctrl + O             Open Word, Markdown or text
 Ctrl + Shift + 1     One column
 Ctrl + Shift + 2     Two columns
+Ctrl + Shift + 5     Pages
 Ctrl + Alt + 1       Title
 Ctrl + Alt + 0       Plain paragraph
 Ctrl + B             Bold

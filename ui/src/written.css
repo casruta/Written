@@ -36,6 +36,15 @@
   font-display: swap;
 }
 
+/* The drop cap, and the W in the icon. */
+@font-face {
+  font-family: 'Manufacturing Consent';
+  src: url('../node_modules/@expo-google-fonts/manufacturing-consent/400Regular/ManufacturingConsent_400Regular.ttf')
+    format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
 /* Shared with casruta.github.io's light and dark document palettes. */
 :root {
   color-scheme: light;
@@ -64,6 +73,7 @@
   --title-tracking: -0.025em;
   --measure: 700px;
   --clearance: 52px;
+  --footer: 36px;
   --edge: clamp(24px, 3.3vw, 51px);
   --side: max(var(--edge), (100vw - var(--measure)) / 2);
   /* Match the side margins. In a wide, short window, stop at a third of the
@@ -179,7 +189,7 @@ button > * {
 /* One fixed control in the left margin. Opening it never moves the text. */
 #controls {
   --side-margin: calc((100vw - var(--measure)) / 2);
-  --menu-top: clamp(14px, 100vh - 696px, clamp(73px, 12.5vh - 5px, 105px));
+  --menu-top: clamp(14px, 100vh - 726px, clamp(73px, 12.5vh - 5px, 105px));
   color: var(--muted);
 }
 #menu-button,
@@ -292,7 +302,7 @@ button > * {
   border-radius: 5px;
   white-space: nowrap;
 }
-#menu [data-act='clear'] {
+#menu :is([data-act='clear'], #dropCap) {
   grid-column: 1 / -1;
 }
 #menu #files {
@@ -419,7 +429,7 @@ button > * {
    when the window is too narrow for a full side margin. */
 #scroll {
   position: absolute;
-  inset: var(--clearance) 0 0;
+  inset: var(--clearance) 0 var(--footer);
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -427,6 +437,7 @@ button > * {
   scrollbar-width: none;
 }
 #page {
+  position: relative;
   min-height: 100%;
   cursor: text;
   padding-block: calc(var(--page-top) - var(--clearance)) 46vh;
@@ -453,7 +464,10 @@ button > * {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-weight: var(--weight);
-  line-height: 1.5625;
+  --leading: 1.5625;
+  /* Half the difference between the font's ascent and descent. */
+  --middle: 0.308;
+  line-height: var(--leading);
   letter-spacing: var(--tracking);
   font-kerning: none;
   font-variant-ligatures: none;
@@ -529,7 +543,8 @@ button > * {
   font-kerning: normal;
   font-variant-ligatures: common-ligatures;
   font-feature-settings: normal;
-  line-height: 1.54;
+  --leading: 1.54;
+  --middle: 0.375;
 }
 :root:is([data-template='essay'], [data-template='brief']) .tiptap :is(h1, h2, h3) {
   font-weight: 700;
@@ -541,6 +556,38 @@ button > * {
 }
 :root[data-template='essay'] .tiptap h1 {
   font-size: 2.05em;
+}
+/* A Gothic first letter, three lines deep. dropCapSize in model.ts explains the
+   numbers. The margins put its baseline on the third line of text. */
+.tiptap p:has(> .drop-cap, > strong > .drop-cap) {
+  /* Keep the next paragraph below the letter when this one is short. */
+  display: flow-root;
+  orphans: 3;
+}
+.tiptap p.short {
+  break-inside: avoid;
+}
+.tiptap .drop-cap {
+  --height: calc(2 * var(--leading) + 0.7);
+  --top: 0.64;
+  --cap: calc(var(--height) / var(--top));
+  --raise: 0;
+  --shift: calc((var(--leading) + var(--middle) - var(--raise)) / var(--cap) - 0.317);
+  float: left;
+  font-family: 'Manufacturing Consent', serif;
+  font-size: calc(var(--cap) * 1em);
+  font-weight: 400;
+  line-height: calc(3 * var(--leading) / var(--cap));
+  letter-spacing: 0;
+  /* The negative left margin lines the ink up with the text below. */
+  margin: calc(var(--shift) * 1em) 0.06em calc(var(--shift) * -1em - 0.02em) -0.04em;
+}
+.tiptap .drop-cap.tail {
+  --cap: calc((var(--height) + 0.5) / (var(--top) + 0.22));
+  --raise: calc(var(--height) - var(--top) * var(--cap));
+}
+.tiptap .drop-cap.tall {
+  --top: 0.9;
 }
 .tiptap strong {
   font-weight: 700;
@@ -698,7 +745,7 @@ button.primary:hover:not(:disabled) {
   font-size: 12px;
   font-weight: 510;
   line-height: 1.55;
-  bottom: 22px;
+  bottom: 44px;
   left: 50%;
   transform: translateX(-50%);
   padding: 10px 15px;
@@ -712,6 +759,138 @@ button.primary:hover:not(:disabled) {
     --edge: 18px;
   }
 }
+/* Where each printed page starts. The line steps around the words when a page
+   starts in the middle of a line on screen. */
+#marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mark-page {
+  position: absolute;
+  --rule: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.mark-page::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 var(--indent);
+  height: 100%;
+  border-top: var(--rule);
+}
+.mark-page:not([style*='height: 0'])::before {
+  border-left: var(--rule);
+}
+.mark-page:not([style*='height: 0'])::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--indent);
+  border-top: var(--rule);
+}
+/* The number of the page, in the margin. */
+.mark-page span {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--muted);
+}
+.mark-page.outer span {
+  left: auto;
+  right: calc(100% + 8px);
+}
+#number {
+  position: fixed;
+  z-index: 3;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 72px;
+  color: var(--muted);
+  touch-action: none;
+}
+/* The pages side by side. The one in the middle faces the reader. */
+#pages {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--paper);
+  overflow: hidden;
+}
+/* The empty strip along the top still moves the window. */
+.desktop #pages {
+  --wails-draggable: drag;
+}
+.desktop #pages > * {
+  --wails-draggable: no-drag;
+}
+body:has(#pages[open]) :is(#controls, #number) {
+  visibility: hidden;
+}
+#close-pages {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 14px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#stage {
+  position: absolute;
+  inset: var(--clearance) 0 var(--footer);
+  outline: none;
+  overflow: hidden;
+  perspective: 1500px;
+  touch-action: none;
+}
+.leaf {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: calc(816px * var(--scale));
+  height: calc(1056px * var(--scale));
+  background: #fff;
+  outline: 1px solid var(--line);
+  will-change: transform;
+  /* A faint reflection, as below the album covers. */
+  -webkit-box-reflect: below 3px linear-gradient(transparent 86%, #0002);
+}
+.printed {
+  position: absolute;
+  inset: 0;
+  padding: calc(144px * var(--scale)) calc(144px * var(--scale)) 0;
+  overflow: hidden;
+  color: #000;
+  pointer-events: none;
+}
+#page-label {
+  position: absolute;
+  inset: auto 0 10px;
+  text-align: center;
+  color: var(--muted);
+}
+/* A copy of the document that is only measured. */
+.measure {
+  position: fixed;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  contain: strict;
+  visibility: hidden;
+}
+
 /* Touch screens. --visible is the height above the on-screen keyboard. */
 .touch {
   --edge: 24px;
@@ -724,7 +903,7 @@ button.primary:hover:not(:disabled) {
 }
 .touch #scroll {
   bottom: auto;
-  height: calc(var(--visible) - var(--clearance));
+  height: calc(var(--visible) - var(--clearance) - var(--footer));
 }
 .touch #page {
   padding-bottom: calc(var(--visible) * 0.46);
@@ -757,6 +936,17 @@ button.primary:hover:not(:disabled) {
 .touch :is(kbd, [data-act='pdf'], [data-act='print'], [data-act='capture'], [data-act='help']) {
   display: none !important;
 }
+.touch #number {
+  height: 44px;
+  bottom: auto;
+  top: calc(var(--visible) - 40px);
+  font-size: 14px;
+}
+.touch #close-pages {
+  height: 44px;
+  top: 4px;
+  font-size: 15px;
+}
 .touch #toast {
   font-size: 14px;
   width: max-content;
@@ -772,7 +962,7 @@ button.primary:hover:not(:disabled) {
 }
 /* A document keeps its two columns. A phone shows them as one. */
 @media (max-width: 700px) {
-  .touch #layout {
+  .touch :is(#one, #two) {
     display: none;
   }
   .touch[data-columns='2'] .tiptap {
@@ -818,6 +1008,9 @@ button.primary:hover:not(:disabled) {
   #caption,
   #edges,
   #drag,
+  #marks,
+  #number,
+  .measure,
   #toast,
   dialog {
     display: none !important;
@@ -850,7 +1043,7 @@ button.primary:hover:not(:disabled) {
   }
   .tiptap {
     caret-color: transparent;
-    line-height: 1.45;
+    --leading: 1.45;
   }
   :root[data-columns='2'] .tiptap {
     column-gap: 0.25in;
@@ -859,9 +1052,14 @@ button.primary:hover:not(:disabled) {
   .tiptap > h1:first-child:is(:empty, :has(> br:only-child)) {
     display: none;
   }
+  /* A space at the end of a full line sticks out past the text. Without this,
+     the browser shrinks every page a little to make room for it. */
+  #page#page {
+    overflow-x: clip !important;
+  }
 }
 
-.capturing :is(#controls, #caption, #edges, #toast) {
+.capturing :is(#controls, #caption, #number, #edges, #toast) {
   visibility: hidden;
 }
 #grab {
