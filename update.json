@@ -1,7 +1,7 @@
 {
-  "version": "1.2.10",
+  "version": "1.2.11",
   "sha256": {
-    "amd64": "e50089834f98da5b3a335d9a042ad8796e7bc8a48fdcaca5aaaf6bd746fc735d",
-    "arm64": "f56c50cc7a60d725c7de711d3c5be39fbc263a5c21c167c0ac411bc99d504e42"
+    "amd64": "1852a3a7d6c7dbb3c0417db1c53e04ed7904cb566297fd79c0b8703a7a86de3b",
+    "arm64": "170908d118b698b909337aefbda021295d30b8a5ef89af810ece7d2a76e6fb0f"
   }
 }
