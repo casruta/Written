@@ -48,6 +48,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 - Essay and Brief run about 70 characters a line. Two columns use the full 700px in every template.
 - Headings are close to the text in size and tighter in spacing. In Mono, the three levels are 1.94, 1.4 and 1.16 times the body size at weight 570. Essay and Brief use weight 700, with titles at 2.05 and 2.25 times.
 - Text is aligned left, never justified.
+- A document can open with a Gothic drop cap, off by default. The letter is Manufacturing Consent, the font of the W in the icon, in the color of the text. It reaches from the top of the first line to the third baseline. This is the only place the text uses a fourth typeface.
 - Fira Code shows every character separately. Essay and Brief join letters such as fi.
 
 ## Space and shape
@@ -61,7 +62,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 
 ## Controls
 
-- **Menu.** A plain word in the left margin, in `--muted`. It opens a panel up to 222px wide just below it. File name, word count and save status sit at the top.
+- **Menu.** A plain word in the left margin, in `--muted`. It opens a panel up to 222px wide just below it. File name, word count and save status sit at the top. It stays open, and stays in place, while someone tries formatting, columns, templates and themes. A click on the page, typing, Esc or a file action closes it.
 - **Buttons.** No border and no fill until hovered or selected. In a dialog, the main action is filled with `--brand` and the others with `--hover`.
 - **Discard.** Plain text on the far left of the dialog, away from Save. It is not red.
 - **Page number.** Bottom center, in `--muted`, as in "2 of 5". It names the page being written, or the page in view after scrolling away. A click or a swipe opens the pages.
@@ -71,7 +72,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 
 ## Motion
 
-- Hover changes take 0.12 seconds. The menu rolls down in 0.165 seconds.
+- Hover changes take 0.12 seconds. The menu unrolls in 0.42 seconds, each group settling just after the one above it, and rolls up in 0.34. The page takes clicks and typing the whole time.
 - The opening line and name play once, for 2.25 seconds, and never block typing.
 - Pages follow the finger and settle on the nearest one in about a third of a second. With reduced motion they change at once.
 - Nothing else moves. When the system asks for reduced motion, turn off all of it.

@@ -2,6 +2,7 @@ import { captureDocument, cancelCapture } from './capture.ts'
 import { toBase64, fromBase64, native, touch, host, runtime } from './host.ts'
 import {
   type Draft,
+  canDropCap,
   fresh,
   migrateDraft,
   fromPlainText,
@@ -10,7 +11,16 @@ import {
 } from './model.ts'
 import { encodeWord } from './word.ts'
 import { decodeWord, decodeText } from './read.ts'
-import { editor, mount, format, refocus, setColumns, setTemplate, modelForFile } from './editor.ts'
+import {
+  editor,
+  mount,
+  format,
+  refocus,
+  setColumns,
+  setTemplate,
+  toggleDropCap,
+  modelForFile,
+} from './editor.ts'
 import { hidePages, pagesChanged, setupPages, showPages } from './pages.ts'
 import { withLines } from './paper.ts'
 import { setupPhone } from './phone.ts'
@@ -21,6 +31,7 @@ import {
   closeMenu,
   dismissIntro,
   initAppearance,
+  prefersDropCap,
   setupMenu,
   message,
   setupWindow,
@@ -151,7 +162,7 @@ async function unsaved() {
   return false
 }
 async function replace(action: 'open' | 'launch' | 'new') {
-  let next = fresh(),
+  let next = fresh(prefersDropCap()),
     nextName = '',
     plainText = false,
     notice = ''
@@ -161,7 +172,7 @@ async function replace(action: 'open' | 'launch' | 'new') {
     const bytes = fromBase64(selection.base64)
     if (/\.(txt|md)$/i.test(selection.name)) {
       plainText = true
-      next.doc = fromPlainText(decodeText(bytes))
+      next.doc = fromPlainText(decodeText(bytes), prefersDropCap())
       next.dirty = true
       notice = 'Opened as plain text. Save a copy to keep your changes.'
     } else {
@@ -173,6 +184,8 @@ async function replace(action: 'open' | 'launch' | 'new') {
         notice =
           'Opened as a copy. Written keeps text and basic formatting. Images and complex layouts are omitted.'
       }
+      // A file without a letter to enlarge can't say whether it wants one.
+      if (!ours || !canDropCap(doc)) doc.attrs!.dropCap ||= prefersDropCap()
     }
     // Validate against the same schema as the editor before replacing a draft.
     editor.schema.nodeFromJSON(next.doc).check()
@@ -301,11 +314,15 @@ async function fileAction(action: string) {
 }
 function activate(action: string) {
   if (!initialized || busy) return
-  closeMenu()
+  // Choices that change the page leave the menu open, to try several in a row.
   switch (action) {
     case 'one':
     case 'two':
       setColumns(action === 'one' ? 1 : 2)
+      break
+    case 'dropCap':
+      if (!toggleDropCap())
+        toast('The drop cap shows when the first paragraph starts with a letter.', 5000)
       break
     case 'smaller':
     case 'larger':
@@ -322,6 +339,7 @@ function activate(action: string) {
       runtime?.WindowToggleMaximise()
       break
     case 'print':
+      closeMenu()
       refocus()
       window.print()
       break
@@ -330,6 +348,7 @@ function activate(action: string) {
       showPages()
       break
     case 'help':
+      closeMenu()
       help.showModal()
       break
     case 'save':
@@ -399,6 +418,7 @@ function shortcut(e: KeyboardEvent) {
   if (command) {
     e.preventDefault()
     e.stopPropagation()
+    closeMenu()
     activate(command)
   }
 }
@@ -411,11 +431,10 @@ async function init() {
   buttons('button[data-template]').forEach((button) => {
     button.onclick = () => {
       if (!initialized || busy) return
-      closeMenu()
       setTemplate(button.dataset.template!)
     }
   })
-  let current = fresh()
+  let current = fresh(prefersDropCap())
   try {
     const start = await host.Restore()
     if (start.snapshot) {
@@ -443,7 +462,7 @@ async function init() {
     name = ''
     dirty = false
     dismissIntro()
-    mount(fresh(), changed, pagesChanged)
+    mount(fresh(prefersDropCap()), changed, pagesChanged)
     toast('The last draft couldn’t be restored. Save your work as a Word file.', 7000)
   }
   initialized = true

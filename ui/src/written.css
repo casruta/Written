@@ -36,6 +36,15 @@
   font-display: swap;
 }
 
+/* The drop cap, and the W in the icon. */
+@font-face {
+  font-family: 'Manufacturing Consent';
+  src: url('../node_modules/@expo-google-fonts/manufacturing-consent/400Regular/ManufacturingConsent_400Regular.ttf')
+    format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
 /* Shared with casruta.github.io's light and dark document palettes. */
 :root {
   color-scheme: light;
@@ -232,7 +241,7 @@ button > * {
 /* One fixed control in the left margin. Opening it never moves the text. */
 #controls {
   --side-margin: calc((100vw - var(--measure)) / 2);
-  --menu-top: clamp(14px, 100vh - 696px, clamp(73px, 12.5vh - 5px, 105px));
+  --menu-top: clamp(14px, 100vh - 726px, clamp(73px, 12.5vh - 5px, 105px));
   color: var(--muted);
 }
 #menu-button,
@@ -260,17 +269,50 @@ button > * {
   scrollbar-color: var(--line) transparent;
   padding: 6px;
   font-size: 12px;
-  animation: roll-down 165ms ease-out;
+  /* Rolled up. These times are for closing. The space around the open panel
+     leaves room for its shadow. */
+  clip-path: inset(0 -60px 100%);
+  opacity: 0;
+  transition:
+    clip-path 0.34s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.34s ease-in;
 }
-@keyframes roll-down {
-  from {
-    clip-path: inset(0 0 100% 0 round 10px);
-    opacity: 0;
-  }
-  to {
-    clip-path: inset(0 round 10px);
-    opacity: 1;
-  }
+#menu.open {
+  clip-path: inset(0 -60px -80px);
+  opacity: 1;
+  transition:
+    clip-path 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease-out;
+}
+/* Each group settles just after the one above it. */
+#menu > * {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 0.28s ease-in,
+    transform 0.34s ease-in;
+}
+#menu.open > * {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.3s ease-out var(--wait, 0s),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1) var(--wait, 0s);
+}
+#menu > :nth-child(2) {
+  --wait: 0.03s;
+}
+#menu > :nth-child(3) {
+  --wait: 0.06s;
+}
+#menu > :nth-child(4) {
+  --wait: 0.09s;
+}
+#menu > :nth-child(5) {
+  --wait: 0.12s;
+}
+#menu > :nth-child(6) {
+  --wait: 0.15s;
 }
 .details {
   color: var(--muted);
@@ -312,7 +354,7 @@ button > * {
   border-radius: 5px;
   white-space: nowrap;
 }
-#menu [data-act='clear'] {
+#menu :is([data-act='clear'], #dropCap) {
   grid-column: 1 / -1;
 }
 #menu #files {
@@ -474,7 +516,10 @@ button > * {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-weight: var(--weight);
-  line-height: 1.5625;
+  --leading: 1.5625;
+  /* Half the difference between the font's ascent and descent. */
+  --middle: 0.308;
+  line-height: var(--leading);
   letter-spacing: var(--tracking);
   font-kerning: none;
   font-variant-ligatures: none;
@@ -550,7 +595,8 @@ button > * {
   font-kerning: normal;
   font-variant-ligatures: common-ligatures;
   font-feature-settings: normal;
-  line-height: 1.54;
+  --leading: 1.54;
+  --middle: 0.375;
 }
 :root:is([data-template='essay'], [data-template='brief']) .tiptap :is(h1, h2, h3) {
   font-weight: 700;
@@ -562,6 +608,35 @@ button > * {
 }
 :root[data-template='essay'] .tiptap h1 {
   font-size: 2.05em;
+}
+/* A Gothic first letter, three lines deep. dropCapSize in model.ts explains the
+   numbers. The margins put its baseline on the third line of text. */
+.tiptap p:has(> .drop-cap, > strong > .drop-cap) {
+  /* Keep the next paragraph below the letter when this one is short. */
+  display: flow-root;
+  orphans: 3;
+}
+.tiptap .drop-cap {
+  --height: calc(2 * var(--leading) + 0.7);
+  --top: 0.64;
+  --cap: calc(var(--height) / var(--top));
+  --raise: 0;
+  --shift: calc((var(--leading) + var(--middle) - var(--raise)) / var(--cap) - 0.317);
+  float: left;
+  font-family: 'Manufacturing Consent', serif;
+  font-size: calc(var(--cap) * 1em);
+  font-weight: 400;
+  line-height: calc(3 * var(--leading) / var(--cap));
+  letter-spacing: 0;
+  /* The negative left margin lines the ink up with the text below. */
+  margin: calc(var(--shift) * 1em) 0.06em calc(var(--shift) * -1em - 0.02em) -0.04em;
+}
+.tiptap .drop-cap.tail {
+  --cap: calc((var(--height) + 0.5) / (var(--top) + 0.22));
+  --raise: calc(var(--height) - var(--top) * var(--cap));
+}
+.tiptap .drop-cap.tall {
+  --top: 0.9;
 }
 .tiptap strong {
   font-weight: 700;
@@ -925,7 +1000,7 @@ button.primary:hover:not(:disabled) {
 }
 /* A document keeps its two columns. A phone shows them as one. */
 @media (max-width: 700px) {
-  .touch #layout {
+  .touch :is(#one, #two) {
     display: none;
   }
   .touch[data-columns='2'] .tiptap {
@@ -1006,7 +1081,7 @@ button.primary:hover:not(:disabled) {
   }
   .tiptap {
     caret-color: transparent;
-    line-height: 1.45;
+    --leading: 1.45;
   }
   :root[data-columns='2'] .tiptap {
     column-gap: 0.25in;

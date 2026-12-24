@@ -3,6 +3,7 @@ package paper
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 )
@@ -249,6 +250,69 @@ func TestMeasuredFlow(t *testing.T) {
 		pages, err := paginate(d)
 		if err != nil || len(pages) != 1 || plain(pages[0][0].rows[0]) != "One \U0001f6a2 two three" {
 			t.Fatal(flow, err, pages)
+		}
+	}
+}
+
+func TestDropCap(t *testing.T) {
+	text := "“" + strings.Repeat("Wide words ", 30)
+	for _, columns := range []int{1, 2} {
+		d := node{Type: "doc", Content: []node{block("heading", 1, "Title"), {Type: "paragraph"}, block("paragraph", 0, text), block("paragraph", 0, "Next")}}
+		d.Attrs.Columns = columns
+		d.Attrs.DropCap = true
+		pages, err := paginate(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		box := pages[0][1]
+		rows := box.rows[1:]
+		cap := rows[0].cap
+		if cap == nil || cap.text != "“W" || rows[1].cap != nil || strings.HasPrefix(plain(rows[0]), "“") {
+			t.Fatal("wrong drop cap", rows[0])
+		}
+		right := map[int]float64{1: fullWidth, 2: (fullWidth - gap) / 2}[columns]
+		for i, row := range rows {
+			if want := map[bool]float64{true: cap.width}[i < 3]; row.indent != want {
+				t.Fatalf("line %d starts at %g, want %g", i, row.indent, want)
+			}
+			if row.indent+float64(len(row.chars))*row.size*cell > right+.001 {
+				t.Fatal("wide line", i)
+			}
+		}
+	}
+	// A short paragraph leaves room for the whole letter.
+	d := node{Type: "doc", Content: []node{block("paragraph", 0, "Yes"), block("paragraph", 0, "Next")}}
+	d.Attrs.DropCap = true
+	pages, err := paginate(d)
+	if err != nil || len(pages[0][0].rows) != 4 || plain(pages[0][0].rows[0]) != "es" {
+		t.Fatal("short paragraph", err)
+	}
+	if fit(pages[0][0].rows, 40) != 2 || !pages[0][0].rows[1].keepNext {
+		t.Fatal("the letter should keep its three lines together")
+	}
+	for _, start := range []string{"1984", " space", "e\u0301t", "字", ""} {
+		d.Content[0] = block("paragraph", 0, start)
+		d.Content = d.Content[:1]
+		if i, _ := findCap(d); i != -1 {
+			t.Fatalf("%q should have no drop cap", start)
+		}
+	}
+	d.Content[0] = node{Type: "paragraph", Text: "No content"}
+	if i, _ := findCap(d); i != -1 {
+		t.Fatal("invalid paragraph")
+	}
+}
+
+// The screen, Word and PDF must agree on how large each letter is.
+func TestDropCapLettersMatchTheEditor(t *testing.T) {
+	source, err := os.ReadFile("../../ui/src/model.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pattern := strings.TrimSuffix(strings.TrimPrefix(opening.String(), "^("), `)(?:\PM|$)`)
+	for _, want := range []string{"tails = '" + tails + "'", "accents = '" + accents + "'", "/^" + pattern + "("} {
+		if !strings.Contains(string(source), want) {
+			t.Fatal("model.ts differs from", want)
 		}
 	}
 }

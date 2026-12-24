@@ -4,8 +4,10 @@ package paper
 
 import (
 	"errors"
+	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -31,6 +33,7 @@ type node struct {
 	Attrs struct {
 		Columns, Level, Start int
 		Template              string
+		DropCap               bool
 		// Where each line of a paragraph starts, counted in UTF-16 units as in
 		// the editor, and the column of the document that it falls in. The editor
 		// adds these so that the PDF breaks lines and pages where print does.
@@ -41,16 +44,25 @@ type node struct {
 	Content []node
 }
 type glyph struct {
-	ch   rune
-	bold bool
-	tab  bool // the first of the four spaces that stand for a tab
+	ch        rune
+	bold, cap bool
+	tab       bool // the first of the four spaces that stand for a tab
 }
+
+// dropCap is a large Gothic first letter beside the first three lines.
+type dropCap struct {
+	text              string
+	size, width, drop float64
+}
+
+const capLines = 3
 
 type line struct {
 	chars                             []glyph
 	size, step, before, after, indent float64
 	marker                            string
 	quoted, keepNext                  bool
+	cap                               *dropCap
 	column                            int // set only when the editor sent the flow
 }
 
@@ -73,6 +85,60 @@ func styleFor(template string) style {
 
 func markerWidth(label string) float64 {
 	return float64(utf8.RuneCountInString(label)+1) * cell * bodySize
+}
+
+// The same letters as in ui/src/model.ts, which explains the numbers below.
+var opening = regexp.MustCompile(`^(["'“‘«]?[A-Za-zÀ-ÖØ-öø-ĥĨ-ňŌ-ťŨ-ſ])(?:\PM|$)`)
+
+func words(n node) string {
+	text := n.Text
+	for _, c := range n.Content {
+		text += words(c)
+	}
+	return text
+}
+
+// findCap returns the block that opens with a drop cap and its letter.
+func findCap(doc node) (int, string) {
+	if !doc.Attrs.DropCap {
+		return -1, ""
+	}
+	for i, n := range doc.Content {
+		if n.Type == "heading" || strings.TrimSpace(words(n)) == "" {
+			continue
+		}
+		if n.Type == "paragraph" && len(n.Content) > 0 && n.Content[0].Type == "text" {
+			if found := opening.FindStringSubmatch(n.Content[0].Text); found != nil {
+				return i, found[1]
+			}
+		}
+		break
+	}
+	return -1, ""
+}
+
+// Letters with a long tail, and letters with an accent on top.
+const (
+	tails   = "FSYgjpqyÇÝßçýþÿĄąĘęĝğġĢģĮįĳĵĶĻŅņŖŗŚŜŞşŠŢţŲųŶŷŸ"
+	accents = "ÀÁÂÃÄÅÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝĀĂĆĈĊČĎĒĔĖĚĜĞĠĤĥĨĪĬİĴĹĺľŃŇŌŎŐŔŘŚŜŠŤŨŪŬŮŰŴŶŸŹŻŽ"
+)
+
+func (f *flow) measureCap(text string, leading float64) *dropCap {
+	height := (capLines-1)*leading + 0.7*bodySize
+	top := 0.64
+	if strings.ContainsAny(text, accents) {
+		top = 0.9
+	}
+	c := &dropCap{text: text, size: height / top, drop: (capLines - 1) * leading}
+	if strings.ContainsAny(text, tails) {
+		c.size = (height + 0.5*bodySize) / (top + 0.22)
+		c.drop -= height - top*c.size
+	}
+	for _, ch := range text {
+		c.width += f.advance(glyph{ch: ch, cap: true}, false) * c.size
+	}
+	c.width += 0.02 * c.size
+	return c
 }
 
 // Fold consecutive styled runs into the same text flow before wrapping. The
@@ -166,9 +232,10 @@ func measured(text []glyph, at []int, flow [][2]int) [][]glyph {
 
 // Wrap at spaces and hyphens, falling back to a character boundary for long
 // tokens. Explicit line breaks, empty paragraphs and leading spaces survive.
-func wrap(text []glyph, capacity float64, heading bool, advance advanceFunc) [][]glyph {
+func wrap(text []glyph, room func(row int) float64, heading bool, advance advanceFunc) [][]glyph {
 	var result [][]glyph
 	for {
+		capacity := room(len(result))
 		end, last := 0, 0
 		width := 0.0
 		for end < len(text) && text[end].ch != '\n' {
@@ -217,6 +284,7 @@ type flow struct {
 	lines   []line
 	advance advanceFunc
 	style   style
+	cap     string // opens the next paragraph
 }
 
 // Give a group of blocks its own space above and below.
@@ -294,29 +362,50 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 	if room < 2 {
 		return errContent
 	}
+	var cap *dropCap
+	inset := func(row int) float64 {
+		if cap != nil && row < capLines {
+			return cap.width
+		}
+		return 0
+	}
+	letters := 0
+	if f.cap != "" {
+		cap = f.measureCap(f.cap, step*size)
+		letters = utf8.RuneCountInString(f.cap)
+		f.cap = ""
+	}
 	rows := measured(text, at, n.Attrs.Flow)
-	if rows == nil {
+	if rows == nil || len(rows[0]) < letters {
 		n.Attrs.Flow = nil
-		rows = wrap(text, room, heading, f.advance)
+		rows = wrap(text[letters:], func(row int) float64 { return room - inset(row)/size }, heading, f.advance)
 	} else {
+		rows[0] = rows[0][letters:]
 		for i, row := range rows {
 			if slices.ContainsFunc(row, func(g glyph) bool { return g.tab }) {
 				rows[i] = alignTabs(row, heading, f.advance)
 			}
 		}
 	}
+	// A short paragraph still takes up the height of its drop cap.
+	for cap != nil && len(rows) < capLines {
+		rows = append(rows, nil)
+	}
 	for i, row := range rows {
 		// Avoid a heading alone or a single orphan line at a column boundary.
 		keep := heading || len(rows) > 1 && (i == 0 || i == len(rows)-2)
-		l := line{chars: row, size: size, step: step * size, indent: indent, quoted: quote, keepNext: keep, column: -1}
+		if cap != nil && i < capLines-1 {
+			keep = true
+		}
+		l := line{chars: row, size: size, step: step * size, indent: indent + inset(i), quoted: quote, keepNext: keep, column: -1}
 		if i == 0 {
-			l.before, l.marker = before*size, marker
+			l.before, l.marker, l.cap = before*size, marker, cap
 		}
 		if i == len(rows)-1 {
 			l.after = after * size
 		}
 		if n.Attrs.Flow != nil {
-			l.column = n.Attrs.Flow[i][1]
+			l.column = n.Attrs.Flow[min(i, len(n.Attrs.Flow)-1)][1]
 		}
 		f.lines = append(f.lines, l)
 	}
@@ -377,8 +466,12 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		body.width = (fullWidth - gap) / 2.0
 	}
 	title := flow{width: fullWidth, advance: advance, style: look}
+	capBlock, capText := findCap(doc)
 	for i, n := range doc.Content {
 		target := &body
+		if i == capBlock {
+			body.cap = capText
+		}
 		if i == 0 && n.Type == "heading" && n.Attrs.Level == 1 {
 			// An empty title takes no space, as in print.
 			if len(n.Content) == 0 && len(doc.Content) > 1 {

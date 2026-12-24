@@ -1,4 +1,4 @@
-WRITTEN 1.2.11
+WRITTEN 1.2.14
 A quiet writing app for Windows
 
 OPEN
@@ -35,8 +35,9 @@ its own settings.
 
 Click Menu on the left or press F10 or Alt + F. The menu shows
 your word count, save status, file options, formatting and layout.
-Scroll inside the menu on a short screen. Press
-Esc or click back in the document to return to writing.
+Scroll inside the menu on a short screen. It stays open while you
+choose formatting, columns, a template or a theme. Click back in the
+document, press Esc or start typing to close it.
 
 Drag the blank area at the top to move the window. Minimize,
 Maximize or Restore, and Close are in the top right corner. Written
@@ -55,6 +56,13 @@ paragraphs align left. Choose 1 column or 2 columns in the menu.
 Text flows down the left column and continues on the right. Format
 the first line as Title to span both columns. Use Undo to reverse
 a layout change.
+
+Choose Gothic drop cap in the menu to open the text with a large
+blackletter first letter, three lines deep. It goes on the first
+paragraph below any title or headings, if that paragraph starts with a
+letter. The words stay the same. Word, PDF and print include it.
+Written remembers your choice for new documents and for files from
+other apps. Each Word file saved in Written keeps its own.
 
 PAGES
 
@@ -86,8 +94,9 @@ left alignment, template and columns. Saving an older Written
 document applies this layout. Use Save Word as to keep the original
 file unchanged. PDFs embed the fonts. If a character needs system
 fonts, Written offers Microsoft Print to PDF instead.
-To see the same fonts in Microsoft Word, install the optional fonts
-in the ZIP. Written already includes them.
+To see the same fonts in Microsoft Word, including the Gothic drop
+cap, install the optional fonts in the ZIP. Written already includes
+them.
 
 Markdown keeps typed punctuation as entered. Enter and Shift + Enter
 each produce one line break in the source file. If you manually apply

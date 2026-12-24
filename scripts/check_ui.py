@@ -152,7 +152,105 @@ def tool(p, button):
     p.locator("#menu-button").click()
     expect(p.locator("#menu")).to_be_visible()
     p.locator(button).click()
+    # Only the file group closes the menu. The other choices leave it open.
+    if not p.locator("#files").locator(button).count():
+        expect(p.locator("#menu-button")).to_have_attribute("aria-expanded", "true")
+        p.keyboard.press("Escape")
     expect(p.locator("#menu")).to_be_hidden()
+
+
+def menu_test(b):
+    """The menu stays open and in place for page choices, and closes gently."""
+    ctx = b.new_context(viewport={"width": 1440, "height": 900})
+    p, errors = render(ctx)
+    l = p.locator
+    menu, toggle, text = l("#menu"), l("#menu-button"), l(".tiptap")
+    p.keyboard.insert_text("A quiet crossing")
+    p.keyboard.press("Shift+Home")
+    toggle.click()
+    place = menu.bounding_box()
+    # Essay is narrower than Mono with one column, which moves the margin.
+    for button, state in [
+        ("#two", "data-columns=2"),
+        ("#one", "data-columns=1"),
+        ("[data-template=essay]", "data-template=essay"),
+        ("[data-theme=light]", "data-mode=light"),
+        ("[data-act=bold]", ""),
+        ("[data-act=title]", ""),
+    ]:
+        l("#menu " + button).click()
+        expect(l("#menu " + button)).to_have_attribute("aria-pressed", "true")
+        if state:
+            expect(l("html")).to_have_attribute(*state.split("="))
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        assert menu.bounding_box() == place, button
+        expect(text).to_be_focused()
+    expect(l(".tiptap h1 strong")).to_have_text("A quiet crossing")
+    # A click between the buttons keeps the menu and the selection.
+    l("#filename").click()
+    expect(menu).to_be_visible()
+    expect(l("#count")).to_have_text("3 words selected")
+
+    # A click on the text closes the menu and reaches the text at once.
+    old = toggle.bounding_box()["x"]
+    l(".tiptap h1").click()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    assert menu.evaluate("e => !e.hidden && e.inert && e.getAnimations().length > 0")
+    p.keyboard.press("End")
+    p.keyboard.insert_text("!")
+    expect(text).to_have_text("A quiet crossing!")
+    expect(menu).to_be_hidden()
+    # Menu then moves to the middle of the new margin.
+    p.wait_for_timeout(400)
+    button = toggle.bounding_box()
+    assert abs(button["x"] * 2 + button["width"] - text.bounding_box()["x"]) < 0.05
+    assert button["x"] > old
+
+    # Opening again while it closes, however often, ends in the last state.
+    p.evaluate("for (let i = 0; i < 5; i++) document.querySelector('#menu-button').click()")
+    p.wait_for_timeout(600)
+    expect(menu).to_be_visible()
+    expect(menu).to_have_css("opacity", "1")
+    p.evaluate("for (let i = 0; i < 5; i++) document.querySelector('#menu-button').click()")
+    expect(menu).to_be_hidden()
+
+    # From the keyboard, the chosen item keeps the focus until the menu closes.
+    p.keyboard.press("F10")
+    l("#two").focus()
+    p.keyboard.press("Enter")
+    expect(l("html")).to_have_attribute("data-columns", "2")
+    expect(l("#two")).to_be_focused()
+    p.keyboard.press("ArrowUp")
+    expect(l("#one")).to_be_focused()
+    p.keyboard.press("Enter")
+    expect(l("html")).to_have_attribute("data-columns", "1")
+    p.keyboard.press("Escape")
+    expect(text).to_be_focused()
+    expect(menu).to_be_hidden()
+
+    # A shortcut, typing and printing each put the menu away.
+    p.evaluate("window.print = () => {}")
+    for leave in [
+        lambda: p.keyboard.press("Control+Shift+2"),
+        lambda: p.keyboard.insert_text("?"),
+        lambda: l("[data-act=print]").click(),
+    ]:
+        toggle.click()
+        expect(menu).to_have_css("opacity", "1")
+        leave()
+        expect(menu).to_be_hidden()
+        expect(text).to_be_focused()
+    # Print styles hide the menu halfway through closing.
+    toggle.click()
+    expect(menu).to_have_css("opacity", "1")
+    toggle.click()
+    p.emulate_media(media="print")
+    p.wait_for_timeout(50)
+    p.emulate_media(media="screen")
+    expect(menu).to_have_attribute("hidden", "")
+    assert not errors, errors
+    print("Menu that stays open, closes on the page and survives interruption passed.", flush=True)
+    ctx.close()
 
 
 def check_margins(p):
@@ -679,7 +777,7 @@ def pages_test(b):
         return {"type": kind, "attrs": attrs, "content": list(content)}
 
     def load(content, columns=1, template="mono"):
-        doc = {"type": "doc", "attrs": {"columns": columns, "template": template}, "content": content}
+        doc = {"type": "doc", "attrs": {"columns": columns, "template": template, "dropCap": template != "essay"}, "content": content}
         p.evaluate(
             "d => localStorage.setItem('testdraft', JSON.stringify({doc: d, cursor: 1, dirty: true}))",
             doc,
@@ -1246,6 +1344,155 @@ def reading_test(b):
     ctx.close()
 
 
+def drop_cap_test(b):
+    ctx = b.new_context(viewport={"width": 1120, "height": 790}, reduced_motion="reduce")
+    p, errors = render(ctx)
+    l = p.locator
+    cap = l(".tiptap .drop-cap")
+    button = l("#dropCap")
+    expect(button).to_have_attribute("aria-pressed", "false")
+    # An empty page takes the setting, then the first letter typed.
+    tool(p, "#dropCap")
+    expect(button).to_have_attribute("aria-pressed", "true")
+    expect(l("#toast")).to_be_hidden()
+    expect(l(".tiptap")).to_be_focused()
+    text = "I’m told the ferry is late every winter, and nobody minds. " * 8
+    p.keyboard.type(text)
+    expect(cap).to_have_text("I")
+    assert l(".tiptap").inner_text().replace("\n", "") == text
+    p.keyboard.press("Enter")
+    p.keyboard.type("Next")
+
+    def lines():
+        """Return the sides of the letter, then where each line of its paragraph starts."""
+        return p.evaluate("""() => {
+          const cap = document.querySelector('.drop-cap')
+          const range = document.createRange()
+          range.selectNodeContents(cap.closest('p'))
+          range.setStartAfter(cap)
+          const box = cap.getBoundingClientRect()
+          // The space where a line wraps has a rectangle of its own.
+          const rows = new Map()
+          for (const r of range.getClientRects())
+            rows.set(r.top, Math.min(r.left, rows.get(r.top) ?? Infinity))
+          return [[box.left, box.right], [...rows.values()]]
+        }""")
+
+    for template in ("mono", "essay", "brief"):
+        tool(p, "button[data-template=" + template + "]")
+        p.evaluate("document.fonts.ready")
+        assert p.evaluate("document.fonts.check('20px \"Manufacturing Consent\"')")
+        for letter in ("I", "S"):
+            p.keyboard.press("Control+Home")
+            p.keyboard.press("Delete")
+            p.keyboard.type(letter)
+            expect(cap).to_have_text(letter)
+            box, rows = lines()
+            left = l(".tiptap").bounding_box()["x"]
+            assert all(row >= box[1] - 0.5 for row in rows[:3]), (template, letter, box, rows)
+            assert all(abs(row - left) < 0.5 for row in rows[3:]) and len(rows) > 4, rows
+    p.keyboard.press("Control+Home")
+    p.keyboard.press("Delete")
+    p.keyboard.type("I")
+    # An input method or a dead key replaces the letter.
+    p.keyboard.press("Control+Home")
+    p.keyboard.press("Delete")
+    ime = ctx.new_cdp_session(p)
+    ime.send("Input.imeSetComposition", {"text": "´", "selectionStart": 1, "selectionEnd": 1})
+    ime.send("Input.insertText", {"text": "Š"})
+    expect(cap).to_have_text("Š")
+    expect(cap).to_have_class("drop-cap tail tall")
+    assert l(".tiptap p").first.text_content().startswith("Š’m told")
+    p.keyboard.press("Backspace")
+    p.keyboard.type("I")
+    # The setting is one undo step and is separate from the text.
+    tool(p, "#dropCap")
+    expect(cap).to_have_count(0)
+    p.keyboard.press("Control+z")
+    expect(cap).to_have_text("I")
+    tool(p, "#dropCap")
+    tool(p, "#dropCap")
+    expect(cap).to_have_text("I")
+    # Nothing to enlarge.
+    p.keyboard.press("Control+Home")
+    p.keyboard.type("1")
+    expect(cap).to_have_count(0)
+    tool(p, "#dropCap")
+    tool(p, "#dropCap")
+    expect(l("#toast")).to_contain_text("starts with a letter")
+    p.keyboard.press("Control+Home")
+    p.keyboard.press("Delete")
+    # Bold covers the letter too, and both survive Word.
+    p.keyboard.press("Control+a")
+    p.keyboard.press("Control+b")
+    expect(cap).to_have_text("I")
+    p.keyboard.press("Control+s")
+    expect(l("#status")).to_have_text("Saved")
+    name = p.evaluate("localStorage.testname")
+    word = base64.b64decode(p.evaluate("name => window.disk[name]", name))
+    draft = "JSON.parse(localStorage.testdraft).doc"
+    before = p.evaluate(draft)
+    # Reopening the draft keeps it. Turning it off here is only for this file.
+    p.reload()
+    expect(cap).to_have_text("I")
+    choose(p, "Again.docx", word)
+    expect(l("#filename")).to_have_text("Again")
+    expect(l("#status")).to_have_text("Saved")
+    expect(cap).to_have_text("I")
+    assert p.evaluate(draft) == before
+    p.keyboard.press("Control+n")
+    expect(l("#status")).to_have_text("New document")
+    expect(button).to_have_attribute("aria-pressed", "true")
+    choose(p, "Notes.md", b"Plain notes")
+    expect(cap).to_have_text("P")
+    tool(p, "#dropCap")
+    p.keyboard.press("Control+n")
+    l("#discard").click()
+    expect(l("#status")).to_have_text("New document")
+    expect(button).to_have_attribute("aria-pressed", "false")
+    # A file with no letter to enlarge follows the last choice.
+    tool(p, "#dropCap")
+    p.keyboard.type("1984")
+    p.keyboard.press("Control+s")
+    expect(l("#filename")).to_have_text("1984")
+    number = base64.b64decode(p.evaluate("window.disk['1984.docx']"))
+    choose(p, "Number.docx", number)
+    expect(l("#filename")).to_have_text("Number")
+    expect(l("#status")).to_have_text("Saved")
+    expect(button).to_have_attribute("aria-pressed", "true")
+    tool(p, "#dropCap")
+    p.keyboard.press("Control+n")
+    l("#discard").click()
+    expect(l("#status")).to_have_text("New document")
+    # A file keeps its own setting.
+    choose(p, name, word)
+    expect(cap).to_have_text("I")
+    # A drop cap made in Word joins its paragraph again.
+    foreign = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(foreign, "w") as dst:
+        for path in src.namelist():
+            dst.writestr(path, src.read(path).replace(b'w:hSpace="60" ', b""))
+    choose(p, "Foreign.docx", foreign.getvalue())
+    expect(l("#toast")).to_contain_text("Opened as a copy")
+    expect(cap).to_have_text("I")
+    assert p.evaluate(draft) == before
+    # Another app's file without one follows the last choice, now off, then on.
+    other = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(other, "w") as dst:
+        for path in src.namelist():
+            dst.writestr(path, re.sub(rb"<w:framePr [^>]*>", b"", src.read(path)))
+    for pressed in ("false", "true"):
+        choose(p, "Other.docx", other.getvalue())
+        l("#discard").click()
+        expect(l(".tiptap p")).to_have_count(3)
+        expect(button).to_have_attribute("aria-pressed", pressed)
+        if pressed == "false":
+            tool(p, "#dropCap")
+    assert not errors, errors
+    ctx.close()
+    print("Drop cap typing, layout, undo, Word and new documents passed.", flush=True)
+
+
 def previous_test(b):
     ctx = b.new_context(reduced_motion="reduce")
     p, errors = render(ctx)
@@ -1370,6 +1617,9 @@ def phone_test(b, screenshots=None):
         def menu(target):
             l("#menu-button").tap()
             l("#menu " + target).tap()
+            if l("#menu").is_visible():
+                p.touchscreen.tap(380, 800)
+            expect(l("#menu")).to_be_hidden()
 
         p.goto(address)
         p.evaluate("navigator.serviceWorker.ready.then(() => true)")
@@ -1393,8 +1643,11 @@ def phone_test(b, screenshots=None):
             expect(l(f"#menu [data-act={hidden}]")).to_be_hidden()
         l("#menu [data-act=undo]").tap()
         expect(editor).not_to_contain_text("longer.")
-        menu("[data-act=redo]")
+        # Undo leaves the menu open, so Redo is one tap away.
+        l("#menu [data-act=redo]").tap()
         expect(editor).to_contain_text("longer.")
+        p.touchscreen.tap(380, 800)
+        expect(l("#menu")).to_be_hidden()
         assert p.evaluate("document.documentElement.scrollWidth") == 393
 
         # Closing the share sheet keeps the draft. Sharing saves it.
@@ -1439,6 +1692,16 @@ def phone_test(b, screenshots=None):
         expect(l("meta[name=theme-color]")).to_have_attribute("content", "#ffffff")
         expect(l("#status")).to_have_text("Draft saved")
 
+        # The column buttons are hidden here, but the drop cap is not.
+        expect(l("#menu #two")).to_be_hidden()
+        l("#menu #dropCap").tap()
+        expect(l("#menu #dropCap")).to_have_attribute("aria-pressed", "true")
+        expect(l(".tiptap .drop-cap")).to_have_text("T")
+        l("#menu #dropCap").tap()
+        expect(l(".tiptap .drop-cap")).to_have_count(0)
+        p.touchscreen.tap(380, 800)
+        expect(l("#menu")).to_be_hidden()
+
         # Two columns from the computer read as one on a phone.
         p.evaluate("document.documentElement.dataset.columns = '2'")
         assert editor.evaluate("e => getComputedStyle(e).columnCount") == "1"
@@ -1465,6 +1728,7 @@ if __name__ == "__main__":
             executable_path=BROWSER, headless=True, ignore_default_args=["--hide-scrollbars"]
         )
         desktop_test(browser)
+        menu_test(browser)
         column_flow_test(browser)
         long_document_test(browser)
         pages_test(browser)
@@ -1473,6 +1737,7 @@ if __name__ == "__main__":
         immediate_paste_test(browser)
         screenshot_test(browser)
         reading_test(browser)
+        drop_cap_test(browser)
         previous_test(browser)
         update_test(browser)
         portable_test(browser)

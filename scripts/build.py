@@ -91,6 +91,10 @@ def word_fonts():
             name = "IBMPlex" + family.title() + "_" + weight + ".ttf"
             yield package / weight / name, name
         yield package / "LICENSE_FONT", "IBM-Plex-" + family.title() + "-LICENSE.txt"
+    package = root / "@expo-google-fonts" / "manufacturing-consent"
+    name = "ManufacturingConsent_400Regular.ttf"
+    yield package / "400Regular" / name, name
+    yield package / "LICENSE_FONT", "Manufacturing-Consent-LICENSE.txt"
     for weight in ("Regular", "Bold"):
         name = f"FiraCode-{weight}.ttf"
         yield root / "firacode" / "distr" / "ttf" / name, name

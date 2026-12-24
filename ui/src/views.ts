@@ -50,7 +50,11 @@ export const message = (e: unknown) => (e instanceof Error ? e.message : String(
 
 const appearanceStorage = 'written.appearance.v1'
 type Mode = 'light' | 'dark' | 'auto'
-const prefs: { mode: Mode; zoom: number } = { mode: 'dark', zoom: 100 }
+const prefs: { mode: Mode; zoom: number; dropCap: boolean } = {
+  mode: 'dark',
+  zoom: 100,
+  dropCap: false,
+}
 const system = matchMedia('(prefers-color-scheme: dark)')
 function apply() {
   const root = document.documentElement
@@ -73,17 +77,24 @@ export function zoom(delta: number) {
   apply()
   toast(prefs.zoom + '%', 950)
 }
+// The last choice also applies to new documents and to files from other apps,
+// which have no setting of their own.
+export const prefersDropCap = () => prefs.dropCap
+export function rememberDropCap(on: boolean) {
+  prefs.dropCap = on
+  apply()
+}
 export function initAppearance(refocus: () => void) {
   try {
     const p = JSON.parse(localStorage.getItem(appearanceStorage) ?? '{}')
     if (Number.isInteger(p.zoom) && p.zoom >= 80 && p.zoom <= 180) prefs.zoom = p.zoom
     if (p.mode === 'light' || p.mode === 'dark' || p.mode === 'auto') prefs.mode = p.mode
+    prefs.dropCap = p.dropCap === true
   } catch {}
   buttons('[data-theme]').forEach((b) => {
     b.onclick = () => {
       prefs.mode = b.dataset.theme as Mode
       apply()
-      closeMenu()
       refocus()
     }
   })
@@ -93,28 +104,61 @@ export function initAppearance(refocus: () => void) {
 
 const toggle = byId<HTMLButtonElement>('menu-button')
 const panel = byId('menu')
+const controls = byId('controls')
+
+export const menuOpen = () => toggle.getAttribute('aria-expanded') === 'true'
+
+function openMenu() {
+  // A template or column choice can change the margin that the menu is centered
+  // in. Hold its place while it is open, so nothing slides under the pointer.
+  const measure = getComputedStyle(document.documentElement).getPropertyValue('--measure')
+  controls.style.setProperty('--measure', measure)
+  toggle.setAttribute('aria-expanded', 'true')
+  panel.hidden = false
+  panel.inert = false
+  panel.scrollTop = 0
+  // Lay out the closed state first, so there is something to unroll from.
+  void panel.offsetHeight
+  panel.classList.add('open')
+}
 
 export function closeMenu() {
-  if (panel.hidden) return
-  panel.hidden = true
+  if (!menuOpen()) return
   toggle.setAttribute('aria-expanded', 'false')
+  // The page takes clicks and keys at once, while the menu is still rolling up.
+  panel.inert = true
+  panel.classList.remove('open')
+  const closing = panel.getAnimations({ subtree: true }).map((a) => a.finished)
+  if (!closing.length) putAway()
+  // Printing or opening the menu again cancels the animation.
+  else void Promise.allSettled(closing).then(() => menuOpen() || putAway())
+}
+
+function putAway() {
+  panel.hidden = true
+  const before = toggle.offsetLeft
+  controls.style.removeProperty('--measure')
+  const moved = before - toggle.offsetLeft
+  if (moved && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    toggle.animate([{ transform: `translateX(${moved}px)` }, { transform: 'none' }], {
+      duration: 260,
+      easing: 'ease-in-out',
+    })
 }
 
 export function setupMenu(refocus: () => void) {
-  // Leave the document selection intact for pointer-driven formatting.
-  const controls = byId('controls')
+  // Leave the document selection intact for pointer-driven formatting, even
+  // when a click lands between two buttons. The panel itself has a scrollbar.
   controls.addEventListener('mousedown', (event) => {
-    if ((event.target as Element).closest('button')) event.preventDefault()
+    if (event.target !== panel) event.preventDefault()
   })
   toggle.onclick = (event) => {
-    if (!panel.hidden) {
+    if (menuOpen()) {
       closeMenu()
       refocus()
       return
     }
-    toggle.setAttribute('aria-expanded', 'true')
-    panel.hidden = false
-    panel.scrollTop = 0
+    openMenu()
     if (!event.detail) panel.querySelector('button')?.focus({ preventScroll: true })
   }
   document.addEventListener('pointerdown', (event) => {
@@ -123,7 +167,7 @@ export function setupMenu(refocus: () => void) {
   document.addEventListener(
     'keydown',
     (event) => {
-      if (panel.hidden || event.isComposing) return
+      if (!menuOpen() || event.isComposing) return
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopImmediatePropagation()

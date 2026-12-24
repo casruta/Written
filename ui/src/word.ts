@@ -1,7 +1,15 @@
 // A small WordprocessingML writer for the formats exposed in Written. Each DOCX
 // is a standard OOXML package. No editor-specific copy of the prose is hidden in it.
 import { strToU8, zipSync } from 'fflate'
-import { columnCount, templateKey, templates, type Columns, type Node } from './model.ts'
+import {
+  columnCount,
+  dropCap,
+  dropCapSize,
+  templateKey,
+  templates,
+  type Columns,
+  type Node,
+} from './model.ts'
 
 export const wns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 // Use identical limits on save and open so a file we create is readable here.
@@ -75,10 +83,10 @@ function escape(s: string) {
 // Files saved before 1.2.11 split the last page evenly between two columns.
 // Keep their exact format so that they still open in place.
 export type WordLayout = 'left' | 'balanced' | 'center' | 'legacy'
+const fonts = (face: string) =>
+  '<w:rFonts w:ascii="' + face + '" w:hAnsi="' + face + '" w:cs="' + face + '"/>'
 function styles(doc: Node, layout: WordLayout) {
   const pair = templates[templateKey(doc.attrs?.template)]
-  const fonts = (face: string) =>
-    '<w:rFonts w:ascii="' + face + '" w:hAnsi="' + face + '" w:cs="' + face + '"/>'
   const font = fonts(pair.body)
   // Retain the original XML for existing mono documents.
   const headingFont = pair.body === pair.heading ? '' : fonts(pair.heading)
@@ -119,7 +127,7 @@ function styles(doc: Node, layout: WordLayout) {
   return xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + '</w:styles>'
 }
 
-function run(n: Node): string {
+function run(n: Node, face = '', size = ''): string {
   if (n.type === 'hardBreak') return '<w:r><w:br/></w:r>'
   if (n.type !== 'text') throw Error('This document contains unsupported inline formatting.')
   const attrs = (n.marks ?? [])
@@ -139,7 +147,32 @@ function run(n: Node): string {
             ? '<w:t xml:space="preserve">' + s + '</w:t>'
             : '',
     )
-  return '<w:r>' + (attrs ? '<w:rPr>' + attrs + '</w:rPr>' : '') + parts.join('') + '</w:r>'
+  const props = face + attrs + size
+  return '<w:r>' + (props ? '<w:rPr>' + props + '</w:rPr>' : '') + parts.join('') + '</w:r>'
+}
+
+// Word keeps a drop cap in a small frame of its own, just before the rest of
+// the paragraph. read.ts joins the two again.
+function dropCapFrame(letter: Node, doc: Node) {
+  const mono = templateKey(doc.attrs?.template) === 'mono'
+  // The text is 11 points. Its lines are 1.2 times the height of the font.
+  const ascent = mono ? 0.923 : 1.025
+  const leading = 1.2 * (mono ? 1.231 : 1.3)
+  const { size, raise } = dropCapSize(letter.text!, leading)
+  // Word puts the baseline of an exact line four fifths of the way down.
+  const position = Math.round(22 * (0.4 * leading - ascent + raise))
+  return (
+    '<w:p><w:pPr><w:pStyle w:val="Normal"/><w:keepNext/>' +
+    '<w:framePr w:dropCap="drop" w:lines="3" w:hSpace="60" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>' +
+    `<w:spacing w:after="0" w:line="${Math.round(660 * leading)}" w:lineRule="exact"/>` +
+    '<w:textAlignment w:val="baseline"/></w:pPr>' +
+    run(
+      letter,
+      fonts('Manufacturing Consent'),
+      `<w:position w:val="${position}"/><w:sz w:val="${Math.round(22 * size)}"/>`,
+    ) +
+    '</w:p>'
+  )
 }
 
 type List = { ordered: boolean; start: number; depth: number }
@@ -198,11 +231,12 @@ function documentBody(doc: Node, layout: WordLayout) {
     first?.type === 'heading' &&
     first.attrs?.level === 1 &&
     (doc.content?.length ?? 0) > 1
+  const cap = dropCap(doc)
   const lists: List[] = []
   let paragraphs = ''
   let paragraphCount = 0
   function emit(n: Node, quote = false, depth = 0, num = 0, continuation = false) {
-    const children = n.content ?? []
+    let children = n.content ?? []
     switch (n.type) {
       case 'doc':
         for (const child of children) emit(child)
@@ -233,6 +267,13 @@ function documentBody(doc: Node, layout: WordLayout) {
       default:
         throw Error('An unsupported block was found. Copy your text before closing.')
     }
+    if (cap && n === doc.content![cap.block]) {
+      const [first, ...rest] = children
+      paragraphs += dropCapFrame({ ...first, text: cap.text }, doc)
+      paragraphCount++
+      const text = first.text!.slice(cap.text.length)
+      children = text ? [{ ...first, text }, ...rest] : rest
+    }
     if (++paragraphCount > wordLimits.paragraphs) throw Error(oversize)
     const style =
       n.type === 'heading'
@@ -245,7 +286,7 @@ function documentBody(doc: Node, layout: WordLayout) {
       props += '<w:numPr><w:ilvl w:val="' + depth + '"/><w:numId w:val="' + num + '"/></w:numPr>'
     if (continuation) props += '<w:ind w:left="' + (depth + 1) * 500 + '"/>'
     if (spanTitle && n === first) props += section(1, false, layout)
-    paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map(run).join('') + '</w:p>'
+    paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map((child) => run(child)).join('') + '</w:p>'
   }
   emit(doc)
   // A continuous break after the last paragraph makes Word even out the two
