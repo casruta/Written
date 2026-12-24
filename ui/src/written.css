@@ -498,17 +498,17 @@ button > * {
 :root[data-columns='2'] .tiptap > h1:first-child + :is(h2, h3) {
   margin-top: 0;
 }
-/* Current Edge wraps long papers in vertically stacked pairs. Older
-   WebView2 installations balance a single continuous pair of columns. */
+/* Read down the whole left column before starting the right, as in a paper.
+   Each pair is as tall as the window, and a longer document continues in
+   another pair below. WebView2 installations without
+   column-wrap split the text evenly between a single pair instead. */
 @supports (column-height: 60vh) and (column-wrap: wrap) {
   @media screen {
     :root[data-columns='2'] .tiptap {
       column-height: max(260px, calc(100vh - var(--page-top) - 52px));
       column-wrap: wrap;
-      row-gap: 2.5em;
-    }
-    :root.long-paper[data-columns='2'] .tiptap {
       column-fill: auto;
+      row-gap: 2.5em;
     }
   }
 }
@@ -876,6 +876,7 @@ button.primary:hover:not(:disabled) {
   }
   :root[data-columns='2'] .tiptap {
     column-gap: 0.25in;
+    column-fill: auto;
   }
   .tiptap > h1:first-child:is(:empty, :has(> br:only-child)) {
     display: none;

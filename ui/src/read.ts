@@ -1,6 +1,6 @@
 import { unzipSync, strFromU8 } from 'fflate'
 import { templates, type Node } from './model.ts'
-import { parts, wns, wordLimits } from './word.ts'
+import { parts, wns, wordLimits, type WordLayout } from './word.ts'
 
 const keep = new Set([
   '[Content_Types].xml',
@@ -166,10 +166,17 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
   // Alignment selects a candidate format. All six parts must still match
   // exactly, including the margins on every section.
   const alignment = value(child(child(style('Normal'), 'pPr'), 'jc'))
-  const expected = parts(doc, alignment === 'left' || alignment === 'center' ? alignment : 'legacy')
+  const layouts: WordLayout[] =
+    alignment === 'left'
+      ? columns === 2
+        ? ['left', 'balanced']
+        : ['left']
+      : [alignment === 'center' ? 'center' : 'legacy']
   const ours =
     entries === keep.size &&
-    Object.entries(expected).every(([name, text]) => strings[name] === text)
+    layouts.some((layout) =>
+      Object.entries(parts(doc, layout)).every(([name, text]) => strings[name] === text),
+    )
   return { doc, ours }
 }
 

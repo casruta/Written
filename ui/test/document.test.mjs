@@ -151,16 +151,18 @@ test('two-column Word files span only the leading title, then flow continuously'
   const body = parts(paper)['word/document.xml']
   assert.deepEqual(
     [...body.matchAll(/<w:cols w:num="(\d+)"/g)].map((m) => m[1]),
-    ['1', '2', '2'],
+    ['1', '2'],
   )
-  assert.ok(body.includes('<w:type w:val="continuous"/>'))
+  assert.equal(body.split('<w:type w:val="continuous"/>').length - 1, 1)
   const margins = '<w:pgMar w:top="2160" w:right="2160" w:bottom="720" w:left="2160"'
-  assert.equal(body.split(margins).length - 1, 3)
+  assert.equal(body.split(margins).length - 1, 2)
   assert.equal(serialize(paper, true), serialize(example, true))
   const noTitle = { ...fromPlainText('First paragraph'), attrs: { columns: 2 } }
   const simple = parts(noTitle)['word/document.xml']
   assert.match(simple, /<w:cols w:num="2"/)
   assert.doesNotMatch(simple, /<w:cols w:num="1"/)
+  // A continuous break would make Word split the text evenly.
+  assert.doesNotMatch(simple, /continuous/)
 })
 test('earlier drafts preserve words, bold and cursor positions without obsolete marks', () => {
   const old = doc(paragraph(text('First', 'italic', 'bold'), text(' second.', 'underline')))
