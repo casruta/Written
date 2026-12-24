@@ -1,5 +1,5 @@
 import { unzipSync, strFromU8 } from 'fflate'
-import { templates, type Node } from './model.ts'
+import { dropCap, templates, type Node } from './model.ts'
 import { parts, wns, wordLimits, type WordLayout } from './word.ts'
 
 const keep = new Set([
@@ -53,6 +53,19 @@ function inline(p: Element): Node[] {
   return content
 }
 
+// Put a drop cap from its own frame back in front of the rest of its paragraph.
+function joined(cap: Node[], rest: Node[]): Node[] {
+  const last = cap.at(-1),
+    next = rest[0]
+  if (
+    last?.type === 'text' &&
+    next?.type === 'text' &&
+    JSON.stringify(last.marks) === JSON.stringify(next.marks)
+  )
+    return [...cap.slice(0, -1), { ...next, text: last.text! + next.text! }, ...rest.slice(1)]
+  return [...cap, ...rest]
+}
+
 type Numbering = { ordered: boolean; start: number }
 function readNumbers(doc?: Document) {
   const templates = new Map<string, Element>()
@@ -103,7 +116,9 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
   const lists: { id: string; list: Node }[] = []
   const paras = all(body, 'p')
   if (paras.length > wordLimits.paragraphs) throw Error(limit)
-  for (const p of paras) {
+  let cap: Node[] = []
+  let capText = ''
+  for (const [i, p] of paras.entries()) {
     const props = child(p, 'pPr')
     const style = value(child(props, 'pStyle')).toLowerCase()
     const number = child(props, 'numPr')
@@ -112,7 +127,14 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
     const level = ({ title: 1, heading1: 2, heading2: 3, heading3: 3 } as Record<string, number>)[
       style
     ]
-    const content = inline(p)
+    const content = joined(cap, inline(p))
+    cap = []
+    const frame = get(child(props, 'framePr'), 'dropCap')
+    if ((frame === 'drop' || frame === 'margin') && content.length && i < paras.length - 1) {
+      cap = content
+      capText ||= content.map((n) => n.text ?? '').join('')
+      continue
+    }
     const para: Node = level ? { type: 'heading', attrs: { level } } : { type: 'paragraph' }
     if (content.length) para.content = content
     const quote = style === 'quote' || style === 'intensequote'
@@ -162,7 +184,13 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
     (['essay', 'brief'] as const).find(
       (key) => templates[key].body === bodyFace && templates[key].heading === titleFace,
     ) ?? 'mono'
-  const doc: Node = { type: 'doc', attrs: { columns, template }, content: blocks }
+  const doc: Node = {
+    type: 'doc',
+    attrs: { columns, template, dropCap: Boolean(capText) },
+    content: blocks,
+  }
+  // Another file may have its drop cap where Written doesn't show one.
+  if (dropCap(doc)?.text !== capText) doc.attrs!.dropCap = false
   // Alignment selects a candidate format. All six parts must still match
   // exactly, including the margins on every section.
   const alignment = value(child(child(style('Normal'), 'pPr'), 'jc'))

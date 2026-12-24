@@ -1,7 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unzipSync, strFromU8 } from 'fflate'
-import { fromPlainText, fresh, serialize, suggestedTitle, migrateDraft } from '../src/model.ts'
+import {
+  dropCap,
+  fromPlainText,
+  fresh,
+  serialize,
+  suggestedTitle,
+  migrateDraft,
+} from '../src/model.ts'
 import { parts, encodeWord, wordLimits } from '../src/word.ts'
 import { decodeText, decodeWord } from '../src/read.ts'
 
@@ -173,4 +180,27 @@ test('earlier drafts preserve words, bold and cursor positions without obsolete 
   assert.equal(old.attrs.columns, 1)
   assert.equal(migrateDraft(old), false)
   assert.doesNotMatch(parts(old)['word/document.xml'], /<w:i\/|<w:u /)
+})
+test('the drop cap opens the first text below the headings, if it starts with a letter', () => {
+  const find = (...content) => dropCap({ ...doc(...content), attrs: { dropCap: true } })
+  const title = { type: 'heading', attrs: { level: 1 }, content: [text('Title')] }
+  assert.equal(dropCap(doc(paragraph(text('Off')))), undefined)
+  assert.deepEqual(find(paragraph(text('One'))), { block: 0, text: 'O' })
+  assert.deepEqual(find(title, paragraph(), paragraph(text('“Łódź”'))), { block: 2, text: '“Ł' })
+  assert.deepEqual(find(paragraph(text('I’m here'))), { block: 0, text: 'I' })
+  for (const start of ['1984', '\tTab', ' space', 'e\u0301t', '字', '-- dash', 'Ŋ'])
+    assert.equal(find(paragraph(text(start))), undefined, start)
+  assert.equal(find(paragraph(), example.content[3], paragraph(text('After'))), undefined)
+  assert.equal(find(title), undefined)
+})
+test('Word stores the drop cap in one standard frame and keeps every character', () => {
+  const capped = { ...example, attrs: { dropCap: true } }
+  const body = parts(capped)['word/document.xml']
+  assert.equal(body.split('<w:framePr w:dropCap="drop" w:lines="3"').length - 1, 1)
+  assert.match(body, /w:ascii="Manufacturing Consent"[^>]*\/><w:position [^>]*\/><w:sz [^>]*\/><\/w:rPr><w:t xml:space="preserve">C<\/w:t>/)
+  const letters = (xml) => [...xml.matchAll(/<w:t [^>]*>([^<]*)/g)].map((m) => m[1]).join('')
+  assert.equal(letters(body), letters(parts(example)['word/document.xml']))
+  assert.equal(serialize(capped, true), serialize(example, true))
+  for (const name of ['word/styles.xml', 'word/numbering.xml'])
+    assert.equal(parts(capped)[name], parts(example)[name])
 })

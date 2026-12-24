@@ -21,6 +21,7 @@ export function migrateDraft(doc: Node): boolean {
     ...doc.attrs,
     columns: columnCount(doc),
     template: templateKey(doc.attrs?.template),
+    dropCap: doc.attrs?.dropCap === true,
   }
   function visit(n: Node) {
     if (n.marks?.some((m) => m.type === 'italic' || m.type === 'underline')) {
@@ -44,18 +45,45 @@ export function migrateDraft(doc: Node): boolean {
   return migrated
 }
 
+// The letters the drop cap can show: every Latin letter its typeface has.
+const opening = /^["'“‘«]?[A-Za-zÀ-ÖØ-öø-ĥĨ-ňŌ-ťŨ-ſ](?!\p{Mark})/u
+export function openingLetter(block: Node): string {
+  const first = block.type === 'paragraph' ? block.content?.[0] : undefined
+  return (first?.type === 'text' && opening.exec(first.text ?? '')?.[0]) || ''
+}
+// The drop cap opens the first text below any headings. There is none when
+// that text is a list or quote, or doesn't start with a letter.
+export function dropCap(doc: Node): { block: number; text: string } | undefined {
+  if (!doc.attrs?.dropCap) return
+  const blocks = doc.content ?? []
+  const block = blocks.findIndex((n) => n.type !== 'heading' && wordsInLine(n, false).trim())
+  const text = block < 0 ? '' : openingLetter(blocks[block])
+  return text ? { block, text } : undefined
+}
+// Sizes in ems of the body text. The letter reaches from the top of the first
+// line's capitals to the third baseline. A few letters have a long tail. They
+// are smaller and sit higher, so the tail stays clear of the fourth line.
+// written.css and internal/paper use the same numbers.
+export function dropCapSize(text: string, leading: number) {
+  const height = 2 * leading + 0.7
+  const tail = longTail(text)
+  const size = tail ? (height + 0.5) / 0.86 : height / 0.64
+  return { size, raise: tail ? height - 0.64 * size : 0 }
+}
+export const longTail = (text: string) => /[FSYgjpqy]$/.test(text)
+
 export type Draft = { doc: Node; dirty: boolean; cursor: number }
-export const blank = (): Node => ({
+export const blank = (dropCap = false): Node => ({
   type: 'doc',
-  attrs: { columns: 1 },
+  attrs: { columns: 1, dropCap },
   content: [{ type: 'paragraph' }],
 })
-export const fresh = (): Draft => ({ doc: blank(), dirty: false, cursor: 1 })
+export const fresh = (dropCap = false): Draft => ({ doc: blank(dropCap), dirty: false, cursor: 1 })
 
-export function fromPlainText(text: string): Node {
+export function fromPlainText(text: string, dropCap = false): Node {
   return {
     type: 'doc',
-    attrs: { columns: 1 },
+    attrs: { columns: 1, dropCap },
     content: text
       .replace(/^\uFEFF/, '')
       .replace(/\r\n?/g, '\n')

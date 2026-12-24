@@ -50,7 +50,11 @@ export const message = (e: unknown) => (e instanceof Error ? e.message : String(
 
 const appearanceStorage = 'written.appearance.v1'
 type Mode = 'light' | 'dark' | 'auto'
-const prefs: { mode: Mode; zoom: number } = { mode: 'dark', zoom: 100 }
+const prefs: { mode: Mode; zoom: number; dropCap: boolean } = {
+  mode: 'dark',
+  zoom: 100,
+  dropCap: false,
+}
 const system = matchMedia('(prefers-color-scheme: dark)')
 function apply() {
   const root = document.documentElement
@@ -73,11 +77,19 @@ export function zoom(delta: number) {
   apply()
   toast(prefs.zoom + '%', 950)
 }
+// The last choice also applies to new documents and to files from other apps,
+// which have no setting of their own.
+export const prefersDropCap = () => prefs.dropCap
+export function rememberDropCap(on: boolean) {
+  prefs.dropCap = on
+  apply()
+}
 export function initAppearance(refocus: () => void) {
   try {
     const p = JSON.parse(localStorage.getItem(appearanceStorage) ?? '{}')
     if (Number.isInteger(p.zoom) && p.zoom >= 80 && p.zoom <= 180) prefs.zoom = p.zoom
     if (p.mode === 'light' || p.mode === 'dark' || p.mode === 'auto') prefs.mode = p.mode
+    prefs.dropCap = p.dropCap === true
   } catch {}
   buttons('[data-theme]').forEach((b) => {
     b.onclick = () => {

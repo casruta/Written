@@ -10,7 +10,16 @@ import {
 } from './model.ts'
 import { encodeWord } from './word.ts'
 import { decodeWord, decodeText } from './read.ts'
-import { editor, mount, format, refocus, setColumns, setTemplate, modelForFile } from './editor.ts'
+import {
+  editor,
+  mount,
+  format,
+  refocus,
+  setColumns,
+  setTemplate,
+  toggleDropCap,
+  modelForFile,
+} from './editor.ts'
 import { setupPhone } from './phone.ts'
 import {
   byId,
@@ -19,6 +28,7 @@ import {
   closeMenu,
   dismissIntro,
   initAppearance,
+  prefersDropCap,
   setupMenu,
   message,
   setupWindow,
@@ -149,7 +159,7 @@ async function unsaved() {
   return false
 }
 async function replace(action: 'open' | 'launch' | 'new') {
-  let next = fresh(),
+  let next = fresh(prefersDropCap()),
     nextName = '',
     plainText = false,
     notice = ''
@@ -159,7 +169,7 @@ async function replace(action: 'open' | 'launch' | 'new') {
     const bytes = fromBase64(selection.base64)
     if (/\.(txt|md)$/i.test(selection.name)) {
       plainText = true
-      next.doc = fromPlainText(decodeText(bytes))
+      next.doc = fromPlainText(decodeText(bytes), prefersDropCap())
       next.dirty = true
       notice = 'Opened as plain text. Save a copy to keep your changes.'
     } else {
@@ -168,6 +178,7 @@ async function replace(action: 'open' | 'launch' | 'new') {
       if (ours) nextName = selection.name
       else {
         next.dirty = true
+        next.doc.attrs!.dropCap ||= prefersDropCap()
         notice =
           'Opened as a copy. Written keeps text and basic formatting. Images and complex layouts are omitted.'
       }
@@ -303,6 +314,10 @@ function activate(action: string) {
     case 'two':
       setColumns(action === 'one' ? 1 : 2)
       break
+    case 'dropCap':
+      if (!toggleDropCap())
+        toast('The drop cap shows when the first paragraph starts with a letter.', 5000)
+      break
     case 'smaller':
     case 'larger':
     case 'resetZoom':
@@ -405,7 +420,7 @@ async function init() {
       setTemplate(button.dataset.template!)
     }
   })
-  let current = fresh()
+  let current = fresh(prefersDropCap())
   try {
     const start = await host.Restore()
     if (start.snapshot) {
@@ -433,7 +448,7 @@ async function init() {
     name = ''
     dirty = false
     dismissIntro()
-    mount(fresh(), changed)
+    mount(fresh(prefersDropCap()), changed)
     toast('The last draft couldn’t be restored. Save your work as a Word file.', 7000)
   }
   initialized = true

@@ -48,6 +48,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 - Essay and Brief run about 70 characters a line. Two columns use the full 700px in every template.
 - Headings are close to the text in size and tighter in spacing. In Mono, the three levels are 1.94, 1.4 and 1.16 times the body size at weight 570. Essay and Brief use weight 700, with titles at 2.05 and 2.25 times.
 - Text is aligned left, never justified.
+- A document can open with a Gothic drop cap, off by default. The letter is Manufacturing Consent, the font of the W in the icon, in the color of the text. It reaches from the top of the first line to the third baseline. This is the only place the text uses a fourth typeface.
 - Fira Code shows every character separately. Essay and Brief join letters such as fi.
 
 ## Space and shape

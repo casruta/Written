@@ -9,7 +9,7 @@ import (
 )
 
 type Fonts struct {
-	Mono, MonoBold, Sans, SansBold, Serif, SerifBold []byte
+	Mono, MonoBold, Sans, SansBold, Serif, SerifBold, Gothic []byte
 }
 
 type face struct {
@@ -19,14 +19,15 @@ type face struct {
 }
 
 type writer struct {
-	pdf                 gopdf.GoPdf
-	body, bold, heading *face
-	err                 error
+	pdf                         gopdf.GoPdf
+	body, bold, heading, gothic *face
+	err                         error
 }
 
 func (w *writer) setup(template string, fonts Fonts) {
 	w.pdf.Start(gopdf.Config{PageSize: gopdf.Rect{W: pageWidth, H: pageHeight}})
 	makeFace := func(name string, data []byte) *face { return &face{name: name, data: data} }
+	w.gothic = makeFace("ManufacturingConsent-Regular", fonts.Gothic)
 	switch template {
 	case "essay":
 		w.body = makeFace("IBMPlexSerif-Regular", fonts.Serif)
@@ -43,11 +44,14 @@ func (w *writer) setup(template string, fonts Fonts) {
 	}
 }
 
-func (w *writer) font(bold, heading bool) *face {
+func (w *writer) font(g glyph, heading bool) *face {
+	if g.cap {
+		return w.gothic
+	}
 	if heading {
 		return w.heading
 	}
-	if bold {
+	if g.bold {
 		return w.bold
 	}
 	return w.body
@@ -59,7 +63,7 @@ func (w *writer) advance(g glyph, heading bool) float64 {
 	if w.err != nil {
 		return cell
 	}
-	f := w.font(g.bold, heading)
+	f := w.font(g, heading)
 	if val, ok := f.widths[g.ch]; ok {
 		return val
 	}
@@ -124,6 +128,16 @@ func (w *writer) draw(box region) error {
 				return err
 			}
 		}
+		if l.cap != nil {
+			if err := w.pdf.SetFont(w.gothic.name, "", l.cap.size); err != nil {
+				return err
+			}
+			// Line the ink up with the text below, as on screen.
+			w.pdf.SetXY(x-l.cap.width-0.04*l.cap.size, baseline+l.cap.drop)
+			if err := w.pdf.Text(l.cap.text); err != nil {
+				return err
+			}
+		}
 		for chars := l.chars; len(chars) > 0; {
 			bold := chars[0].bold
 			heading := l.size != bodySize
@@ -138,7 +152,7 @@ func (w *writer) draw(box region) error {
 			if w.err != nil {
 				return w.err
 			}
-			if err := w.pdf.SetFont(w.font(bold, heading).name, "", l.size); err != nil {
+			if err := w.pdf.SetFont(w.font(chars[0], heading).name, "", l.size); err != nil {
 				return err
 			}
 			w.pdf.SetXY(x, baseline)

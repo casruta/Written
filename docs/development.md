@@ -1,4 +1,4 @@
-# Written 1.2.11
+# Written 1.2.12
 
 Written is a portable Windows writing app built with Go, Wails and a local Tiptap editor. See [Getting started](../Getting%20started.txt) for controls, file formats, compatibility and privacy.
 
@@ -10,7 +10,7 @@ Run commands from the repository root. Use Go 1.26 or newer, Node.js 24 with npm
 python scripts/build.py
 ```
 
-The script installs locked dependencies, checks the TypeScript types, runs tests, generates icons, verifies Go modules and builds both Windows targets. The editor and PDF renderer use the same pinned Fira Code, IBM Plex Sans and IBM Plex Serif packages. Written uses the installed WebView2 runtime and runs with ordinary user privileges. These builds are unsigned. They keep their symbols, because virus scanners distrust stripped Go programs.
+The script installs locked dependencies, checks the TypeScript types, runs tests, generates icons, verifies Go modules and builds both Windows targets. The editor and PDF renderer use the same pinned Fira Code, IBM Plex Sans, IBM Plex Serif and Manufacturing Consent packages. Written uses the installed WebView2 runtime and runs with ordinary user privileges. These builds are unsigned. They keep their symbols, because virus scanners distrust stripped Go programs.
 
 The build checks the Windows GUI headers, CPU architecture, embedded resources and ZIP contents. The files for distribution are in `dist/release`. Each Windows ZIP contains the corresponding executable, instructions, Apache 2.0 license, third-party notices and optional fonts for Word. Both executables embed the license and notices.
 
@@ -67,6 +67,7 @@ For hardware validation, launch on both Windows architectures, check maximize, r
 - internal/paper renders a searchable PDF from the editor document in Go. It wraps left-aligned lines using the selected fonts' glyph widths, embeds the fonts in use and offers a Windows print fallback for unsupported characters.
 - ui/src/written.css centers a writing area with left-aligned text in both column layouts. It is up to 700 CSS pixels wide, or 600 in Essay and Brief with one column, which gives about 70 characters a line. The top margin matches the side margins, up to a third of the window height. The menu overlays the canvas without changing document width. Dark mode sets the document text in the softer interface gray, and Essay and Brief use joined letters such as fi. The print rules keep their own color, weight, spacing and separate letters, so printed pages do not follow the screen settings.
 - ui/src/editor.ts preserves literal typing and plain-text paste. The editor starts with one paragraph. Column count and template live on the document node so they follow undo, recovery and Word saves. Text fills the left column to the bottom of the window before the right, and longer documents continue in another pair below. WebView2 releases without `column-wrap` balance one continuous pair.
+- The Gothic drop cap is a `dropCap` attribute on the document node, so it follows undo, recovery and Word saves like the columns do. editor.ts marks the letter with a ProseMirror decoration, which leaves the text alone. `dropCap` and `dropCapSize` in model.ts decide which letter it is and how large. written.css and internal/paper repeat the same rules, so change all three together. Word gets a standard drop cap frame, which read.ts joins back to its paragraph. LibreOffice sizes drop caps itself, so check the letter's position in Microsoft Word after changing it. The last choice is kept with the appearance settings for documents that have none of their own.
 - ui/src/phone.ts sets up touch screens and offline use in the web version. It keeps the page above the on-screen keyboard. ui/web holds the manifest, icons and service worker, which stores a complete copy of the app under a hash of its files.
 - ui/src/word.ts and read.ts handle the text-oriented DOCX subset. Word inherits left alignment from the Normal style. Word, PDF and print use 1.5-inch top and side margins and a half-inch bottom margin. Files from both previous half-inch layouts still open in place when all six package parts match. Two-column text fills the left column of each page before the right in Word, PDF and print. Files from before 1.2.11, which balanced the last page with an extra continuous section, also still open in place.
 - ui/src/model.ts handles plain text and Markdown output. It preserves typed Markdown as source. No Markdown, HTML or template code is evaluated.
