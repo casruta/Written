@@ -46,6 +46,7 @@
         <button data-act="pdf">Save PDF…<kbd>Ctrl Shift P</kbd></button>
         <button data-act="md">Save Markdown…<kbd>Ctrl Shift M</kbd></button>
         <button data-act="capture">Screenshot…<kbd>Ctrl Shift 4</kbd></button>
+        <button data-act="pages">Pages<kbd>Ctrl Shift 5</kbd></button>
         <button data-act="print">Print…<kbd>Ctrl P</kbd></button>
         <button data-act="help">Shortcuts<kbd>F1</kbd></button>
         <button id="update" data-act="update" hidden>Check for updates</button>
@@ -90,9 +91,15 @@
     <i data-edge="ne"></i><i data-edge="se"></i><i data-edge="sw"></i><i data-edge="nw"></i>
   </div>
   <main id="scroll" aria-label="Writing surface">
-    <div id="page"><div id="editor"></div></div>
+    <div id="page"><div id="marks" aria-hidden="true"></div><div id="editor"></div></div>
   </main>
+  <button id="number" data-act="pages" title="Show pages (Ctrl+Shift+5)"></button>
   <div id="toast" role="status" hidden></div>
+  <dialog id="pages" aria-label="Pages">
+    <button id="close-pages">Close</button>
+    <div id="stage" tabindex="0" role="group" aria-label="Printed pages. Use the arrow keys to turn them and Enter to write on one."></div>
+    <div id="page-label" role="status"></div>
+  </dialog>
   <dialog id="confirm" aria-labelledby="heading" aria-describedby="description">
     <h2 id="heading"></h2><p id="description"></p>
     <form method="dialog"><button value="cancel" id="cancel">Cancel</button><button id="discard" value="discard">Discard</button><button class="primary" id="accept" value="accept" autofocus>Save</button></form>
@@ -106,7 +113,7 @@
       <dt>New · Open · Save</dt><dd>Ctrl + N / O / S</dd>
       <dt>Word as · PDF · Markdown</dt><dd>Ctrl + Shift + S / P / M</dd>
       <dt>One · Two columns</dt><dd>Ctrl + Shift + 1 / 2</dd>
-      <dt>Screenshot</dt><dd>Ctrl + Shift + 4</dd>
+      <dt>Screenshot · Pages</dt><dd>Ctrl + Shift + 4 / 5</dd>
       <dt>Bold</dt><dd>Ctrl + B</dd>
       <dt>Body · Title · Headings</dt><dd>Ctrl + Alt + 0 / 1 / 2 / 3</dd>
       <dt>Numbered · Bulleted list</dt><dd>Ctrl + Shift + 7 / 8</dd>

@@ -196,8 +196,8 @@ def check_layout(p):
         height = 420 if width <= 480 else 881 if width >= 1161 else 790
         p.set_viewport_size({"width": width, "height": height})
         p.mouse.move(width / 2, 4)
-        # Only Menu and the three window buttons show over the page.
-        expect(p.locator("button:visible")).to_have_count(4)
+        # Only Menu, the page number and the three window buttons show.
+        expect(p.locator("button:visible")).to_have_count(5)
         caption = p.locator("#caption").bounding_box()
         assert caption["y"] == 0 and caption["x"] + caption["width"] == width, caption
         assert caption["x"] > toggle.bounding_box()["x"] + toggle.bounding_box()["width"]
@@ -660,6 +660,175 @@ def column_flow_test(b):
     assert not errors, errors
     ctx.close()
     print("Two columns fill the left side before the right while typing.", flush=True)
+
+
+def pages_test(b):
+    """The marks, the page number and the PDF agree with the browser's own printing."""
+    ctx = b.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
+    p, errors = render(ctx)
+    l = p.locator
+    words = (
+        "The rain keeps everyone inside a little longer, and for a while nobody in the "
+        "long-standing room says anything about 1984 or the weather. "
+    )
+
+    def text(value, **more):
+        return {"type": "text", "text": value, **more}
+
+    def block(kind, *content, **attrs):
+        return {"type": kind, "attrs": attrs, "content": list(content)}
+
+    def load(content, columns=1, template="mono"):
+        doc = {"type": "doc", "attrs": {"columns": columns, "template": template}, "content": content}
+        p.evaluate(
+            "d => localStorage.setItem('testdraft', JSON.stringify({doc: d, cursor: 1, dirty: true}))",
+            doc,
+        )
+        p.reload()
+        l(".tiptap").wait_for()
+        p.evaluate("document.fonts.ready")
+        p.wait_for_timeout(350)
+
+    def printed():
+        return len(re.findall(rb"/Type\s*/Page\b", p.pdf(prefer_css_page_size=True)))
+
+    def total():
+        return int(l("#number").inner_text().split(" of ")[1])
+
+    def flow():
+        p.evaluate("window.disk = {}")
+        p.keyboard.press("Control+Shift+p")
+        p.wait_for_function("Object.keys(window.disk).length")
+        found = []
+
+        def visit(node):
+            if "flow" in node.get("attrs", {}):
+                full = "".join(c.get("text", "\n") for c in node.get("content", []))
+                found.append((full, node["attrs"]["flow"]))
+            else:
+                [visit(child) for child in node.get("content", [])]
+
+        visit(p.evaluate("JSON.parse(Object.values(window.disk)[0])"))
+        return found
+
+    expect(l("#number")).to_have_text("1 of 1")
+    expect(l(".mark-page")).to_have_count(0)
+    body = []
+    for i in range(34):
+        if i % 6 == 4:
+            body.append(block("heading", text("The second crossing"), level=2 + i % 2))
+        if i % 9 == 5:
+            item = block("listItem", block("paragraph", text(words)))
+            body += [block("bulletList", item, item), block("blockquote", item["content"][0])]
+        body.append(
+            block(
+                "paragraph",
+                text(words * (1 + i % 3)),
+                text("Quiet \U0001f6a2 river.", marks=[{"type": "bold"}]),
+                {"type": "hardBreak"},
+                text(words[: 20 + 3 * i]),
+            )
+        )
+    body.insert(0, block("heading", text("Notes from the corner table"), level=1))
+    for template in ("mono", "essay", "brief"):
+        for columns in (1, 2):
+            load(body, columns, template)
+            pages = total()
+            assert pages == printed() > 3, (template, columns, pages)
+            expect(l(".mark-page")).to_have_count(pages - 1)
+            # Every line goes to the PDF once, in order and in its own column.
+            lines = flow()
+            order = [column for _, rows in lines for _, column in rows]
+            assert order == sorted(order) and order[-1] // columns == pages - 1, order
+            for full, rows in lines:
+                starts = [start for start, _ in rows]
+                assert starts[0] == 0 and starts == sorted(set(starts)), (full, rows)
+                assert starts[-1] <= len(full.encode("utf-16-le")) // 2, (full, rows)
+
+    # Stop just before a page begins, and it is gone. Add its first line, and it is back.
+    load([block("paragraph", text(words * 60))], 1, "essay")
+    [(full, rows)] = flow()
+    start = next(start for start, column in rows if column == 1)
+    load([block("paragraph", text(full[:start].rstrip()))], 1, "essay")
+    assert total() == printed() == 1
+    load([block("paragraph", text(full[: start + 160]))], 1, "essay")
+    assert total() == printed() == 2
+
+    # The mark sits at the first word of the page and follows typing above it.
+    load(body, 1, "essay")
+    mark = l(".mark-page").first
+    before = mark.bounding_box()
+    p.keyboard.press("Control+Home")
+    p.keyboard.insert_text("A longer title that runs on to a second line of the page ")
+    p.wait_for_timeout(60)
+    assert mark.bounding_box()["y"] > before["y"]
+    p.wait_for_timeout(500)
+    assert total() == printed()
+    expect(l("#number")).to_have_text(re.compile("^1 of "))
+    pages = total()
+
+    # The marks and the number stay out of the text and the way of a click.
+    assert p.evaluate("getComputedStyle(document.querySelector('#marks')).pointerEvents") == "none"
+    p.keyboard.press("Control+End")
+    expect(l("#number")).to_have_text(f"{pages} of {pages}")
+    # Let the browser finish scrolling to the end first.
+    p.wait_for_timeout(300)
+    p.evaluate("document.querySelector('#scroll').scrollTop = 0")
+    expect(l("#number")).to_have_text(f"1 of {pages}")
+
+    # The view opens on the current page. Keys, the wheel and a drag turn it.
+    l("#number").click()
+    label = l("#page-label")
+    expect(l("#pages")).to_be_visible()
+    expect(l(".leaf")).to_have_count(pages)
+    expect(label).to_have_text(f"1 of {pages}")
+    p.keyboard.press("ArrowRight")
+    expect(label).to_have_text(f"2 of {pages}")
+    p.keyboard.press("End")
+    expect(label).to_have_text(f"{pages} of {pages}")
+    p.keyboard.press("ArrowRight")
+    p.keyboard.press("Home")
+    expect(label).to_have_text(f"1 of {pages}")
+    p.mouse.move(640, 400)
+    p.mouse.wheel(0, 120)
+    expect(label).to_have_text(f"2 of {pages}")
+    p.wait_for_timeout(200)
+    p.mouse.down()
+    p.mouse.move(420, 400, steps=6)
+    p.wait_for_timeout(120)
+    p.mouse.up()
+    expect(label).to_have_text(f"3 of {pages}")
+    # A page at the side moves to the middle, and the middle one opens.
+    p.mouse.click(300, 400)
+    expect(label).to_have_text(f"2 of {pages}")
+    p.wait_for_timeout(100)
+    p.mouse.click(640, 400)
+    expect(l("#pages")).to_be_hidden()
+    expect(l(".leaf")).to_have_count(0)
+    expect(l(".tiptap")).to_be_focused()
+    expect(l("#number")).to_have_text(f"2 of {pages}")
+    assert abs(mark.bounding_box()["y"] - 200) < 60, mark.bounding_box()
+
+    # Esc returns to the same place, and a swipe on the number opens the view.
+    top = l("#scroll").evaluate("e => e.scrollTop")
+    p.keyboard.press("Control+Shift+Digit5")
+    p.keyboard.press("ArrowRight")
+    p.keyboard.press("Escape")
+    expect(l("#pages")).to_be_hidden()
+    assert top == l("#scroll").evaluate("e => e.scrollTop")
+    p.mouse.move(640, 780)
+    p.mouse.down()
+    p.mouse.move(400, 780, steps=8)
+    expect(l("#pages")).to_be_visible()
+    p.wait_for_timeout(120)
+    p.mouse.up()
+    expect(label).to_have_text(f"3 of {pages}")
+    # Closing the window from here still works.
+    p.evaluate("window.wails.EventsNotify(JSON.stringify({name: 'written:close', data: []}))")
+    expect(l("#pages")).to_be_hidden()
+    assert not errors, errors
+    ctx.close()
+    print("Page marks, numbers and the pages view match the printed pages.", flush=True)
 
 
 def long_document_test(b):
@@ -1260,7 +1429,8 @@ def phone_test(b, screenshots=None):
         expect(l("html")).to_have_attribute("style", re.compile("--visible: 480px"))
         p.wait_for_timeout(100)
         assert l(".tiptap > :last-child").evaluate("e => e.getBoundingClientRect().bottom") < 480
-        assert l("#scroll").evaluate("e => Math.round(e.getBoundingClientRect().bottom)") == 480
+        assert l("#scroll").evaluate("e => Math.round(e.getBoundingClientRect().bottom)") == 444
+        assert l("#number").evaluate("e => Math.round(e.getBoundingClientRect().bottom)") <= 484
         l("#menu-button").tap()
         assert l("#menu").evaluate("e => e.getBoundingClientRect().bottom") <= 480
         menu_theme = l("#menu [data-theme=light]")
@@ -1297,6 +1467,7 @@ if __name__ == "__main__":
         desktop_test(browser)
         column_flow_test(browser)
         long_document_test(browser)
+        pages_test(browser)
         literal_test(browser)
         verbatim_export_test(browser)
         immediate_paste_test(browser)

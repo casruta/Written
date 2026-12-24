@@ -211,3 +211,44 @@ func TestRejectInvalidBlocks(t *testing.T) {
 		t.Fatal("accepted invalid JSON")
 	}
 }
+
+func TestMeasuredFlow(t *testing.T) {
+	first := block("paragraph", 0, "One \U0001f6a2 two three")
+	first.Content = append(first.Content, node{Type: "hardBreak"}, node{Type: "text", Text: "four"})
+	first.Attrs.Flow = [][2]int{{0, 0}, {7, 1}, {17, 2}}
+	// A line break at the very end is not a character to draw.
+	second := block("paragraph", 0, "five")
+	second.Content = append(second.Content, node{Type: "hardBreak"})
+	second.Attrs.Flow = [][2]int{{0, 3}}
+	d := node{Type: "doc", Content: []node{first, second}}
+	d.Attrs.Columns = 2
+	pages, err := paginate(d)
+	if err != nil || len(pages) != 2 || len(pages[0]) != 2 || len(pages[1]) != 2 {
+		t.Fatal(err, pages)
+	}
+	got := []string{}
+	for _, page := range pages {
+		for _, box := range page {
+			for _, row := range box.rows {
+				got = append(got, plain(row))
+			}
+		}
+	}
+	if strings.Join(got, "|") != "One \U0001f6a2|two three|four|five" {
+		t.Fatalf("%q", got)
+	}
+	tabs := block("paragraph", 0, "a\tbcd\tefgh\ti")
+	tabs.Attrs.Flow = [][2]int{{0, 0}}
+	if pages, err := paginate(node{Type: "doc", Content: []node{tabs}}); err != nil || plain(pages[0][0].rows[0]) != "a   bcd efgh    i" {
+		t.Fatal("tabs should end at every fourth space", err, pages)
+	}
+	// A flow for another text must never drop or repeat words.
+	for _, flow := range [][][2]int{{{1, 0}}, {{0, 0}, {99, 0}}, {{0, 0}, {9, 0}, {4, 0}}, {{0, 0}}, {{0, -1}}, {{0, 1 << 30}}} {
+		first.Attrs.Flow = flow
+		d.Content = []node{first}
+		pages, err := paginate(d)
+		if err != nil || len(pages) != 1 || plain(pages[0][0].rows[0]) != "One \U0001f6a2 two three" {
+			t.Fatal(flow, err, pages)
+		}
+	}
+}

@@ -4,8 +4,9 @@ package paper
 
 import (
 	"errors"
-	"math"
+	"slices"
 	"strconv"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -30,6 +31,10 @@ type node struct {
 	Attrs struct {
 		Columns, Level, Start int
 		Template              string
+		// Where each line of a paragraph starts, counted in UTF-16 units as in
+		// the editor, and the column of the document that it falls in. The editor
+		// adds these so that the PDF breaks lines and pages where print does.
+		Flow [][2]int
 	}
 	Text    string
 	Marks   []struct{ Type string }
@@ -38,51 +43,125 @@ type node struct {
 type glyph struct {
 	ch   rune
 	bold bool
+	tab  bool // the first of the four spaces that stand for a tab
 }
 
 type line struct {
-	chars                      []glyph
-	size, step, before, indent float64
-	marker                     string
-	quoted, keepNext           bool
+	chars                             []glyph
+	size, step, before, after, indent float64
+	marker                            string
+	quoted, keepNext                  bool
+	column                            int // set only when the editor sent the flow
+}
+
+// The spacing of the print rules in written.css, in ems of the text they
+// apply to. Vertical margins that meet collapse into the larger of the two.
+type style struct {
+	step, titleSize, titleStep float64
+	tracking, headTracking     float64
+}
+
+func styleFor(template string) style {
+	switch template {
+	case "essay":
+		return style{1.54, 2.05, 1.12, 0, -.026}
+	case "brief":
+		return style{1.54, 2.25, 1.12, 0, -.026}
+	}
+	return style{1.45, 1.94, 1.22, .008, -.04}
 }
 
 func markerWidth(label string) float64 {
 	return float64(utf8.RuneCountInString(label)+1) * cell * bodySize
 }
 
-// Fold consecutive styled runs into the same text flow before wrapping.
-func inline(n node, strong bool) ([]glyph, error) {
+// Fold consecutive styled runs into the same text flow before wrapping. The
+// second result gives the glyph at each UTF-16 position in the editor's text.
+func inline(n node, strong bool) ([]glyph, []int, error) {
 	var out []glyph
+	var at []int
 	for _, c := range n.Content {
 		if c.Type == "hardBreak" {
+			at = append(at, len(out))
 			out = append(out, glyph{ch: '\n'})
 			continue
 		}
 		if c.Type != "text" {
-			return nil, errContent
+			return nil, nil, errContent
 		}
 		bold := strong
 		for _, mark := range c.Marks {
 			if mark.Type != "bold" {
-				return nil, errContent
+				return nil, nil, errContent
 			}
 			bold = true
 		}
 		for _, ch := range c.Text {
+			for range max(1, utf16.RuneLen(ch)) {
+				at = append(at, len(out))
+			}
 			if ch == '\t' {
-				for range 4 {
-					out = append(out, glyph{' ', bold})
+				for i := range 4 {
+					out = append(out, glyph{ch: ' ', bold: bold, tab: i == 0})
 				}
 				continue
 			}
 			if ch == '\r' {
 				continue
 			}
-			out = append(out, glyph{ch, bold})
+			out = append(out, glyph{ch: ch, bold: bold})
 		}
 	}
-	return out, nil
+	return out, append(at, len(out)), nil
+}
+
+// Shorten each tab in a measured line to end at the next multiple of four
+// spaces, as it does in print.
+func alignTabs(row []glyph, heading bool, advance advanceFunc) []glyph {
+	var out []glyph
+	width := 0.0
+	for i := 0; i < len(row); i++ {
+		g := row[i]
+		if g.tab {
+			space := advance(g, heading)
+			keep := 4 - int(width/space+.5)%4
+			if i+4 <= len(row) {
+				i += 4 - keep
+			}
+		}
+		width += advance(g, heading)
+		out = append(out, g)
+	}
+	return out
+}
+
+// Cut the text at the lines that the editor measured. A flow that does not
+// belong to this text is ignored, and the text is wrapped here instead.
+func measured(text []glyph, at []int, flow [][2]int) [][]glyph {
+	if len(flow) == 0 || flow[0][0] != 0 {
+		return nil
+	}
+	rows := make([][]glyph, len(flow))
+	for i, start := range flow {
+		end := len(at) - 1
+		if i+1 < len(flow) {
+			end = flow[i+1][0]
+		}
+		if start[0] < 0 || start[0] > end || end >= len(at) || start[1] < 0 || start[1] > 200000 {
+			return nil
+		}
+		row := text[at[start[0]]:at[end]]
+		for len(row) > 0 && (row[len(row)-1].ch == '\n' || row[len(row)-1].ch == ' ' && i+1 < len(flow)) {
+			row = row[:len(row)-1]
+		}
+		for _, g := range row {
+			if g.ch == '\n' {
+				return nil
+			}
+		}
+		rows[i] = row
+	}
+	return rows
 }
 
 // Wrap at spaces and hyphens, falling back to a character boundary for long
@@ -137,12 +216,23 @@ type flow struct {
 	width   float64
 	lines   []line
 	advance advanceFunc
+	style   style
+}
+
+// Give a group of blocks its own space above and below.
+func (f *flow) space(first int, before, after float64) {
+	if first < len(f.lines) {
+		f.lines[first].before = max(f.lines[first].before, before)
+		last := &f.lines[len(f.lines)-1]
+		last.after = max(last.after, after)
+	}
 }
 
 func (f *flow) block(n node, indent float64, quote bool, marker string, depth int) error {
 	if depth > 30 || len(f.lines) > 150000 {
 		return errLarge
 	}
+	first := len(f.lines)
 	switch n.Type {
 	case "blockquote":
 		for i, child := range n.Content {
@@ -153,6 +243,7 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 				return err
 			}
 		}
+		f.space(first, 1.1*bodySize, 1.1*bodySize)
 		return nil
 	case "bulletList", "orderedList":
 		start := max(1, n.Attrs.Start)
@@ -166,31 +257,36 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 			}
 			extra := max(18.0, markerWidth(label))
 			for _, part := range item.Content {
+				from := len(f.lines)
 				if err := f.block(part, indent+extra, quote, label, depth+1); err != nil {
 					return err
+				}
+				if part.Type == "paragraph" {
+					f.lines[len(f.lines)-1].after = .23 * bodySize
+				} else if part.Type == "bulletList" || part.Type == "orderedList" {
+					// A list inside an item sits closer to it.
+					f.lines[from].before = .1 * bodySize
+					f.lines[len(f.lines)-1].after = .23 * bodySize
 				}
 				label = ""
 			}
 		}
+		f.space(first, .45*bodySize, bodySize)
 		return nil
 	case "paragraph", "heading":
 	default:
 		return errContent
 	}
 	heading := n.Type == "heading"
-	size, leading, before := float64(bodySize), 16.0, 8.0
-	if marker != "" {
-		before = 3
-	}
+	size, step, before, after := float64(bodySize), f.style.step, 0.0, 1.05
 	if heading {
 		if n.Attrs.Level < 1 || n.Attrs.Level > 3 {
 			return errContent
 		}
-		size = []float64{21, 15.5, 13}[n.Attrs.Level-1]
-		leading = math.Ceil(1.34 * size)
-		before = 13
+		size *= []float64{f.style.titleSize, 1.4, 1.16}[n.Attrs.Level-1]
+		step, before, after = f.style.titleStep, 1.15, []float64{.8, .55, .55}[n.Attrs.Level-1]
 	}
-	text, err := inline(n, heading)
+	text, at, err := inline(n, heading)
 	if err != nil {
 		return err
 	}
@@ -198,17 +294,41 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 	if room < 2 {
 		return errContent
 	}
-	rows := wrap(text, room, heading, f.advance)
-	for i, row := range rows {
-		if i > 0 {
-			marker = ""
-			before = 0
+	rows := measured(text, at, n.Attrs.Flow)
+	if rows == nil {
+		n.Attrs.Flow = nil
+		rows = wrap(text, room, heading, f.advance)
+	} else {
+		for i, row := range rows {
+			if slices.ContainsFunc(row, func(g glyph) bool { return g.tab }) {
+				rows[i] = alignTabs(row, heading, f.advance)
+			}
 		}
+	}
+	for i, row := range rows {
 		// Avoid a heading alone or a single orphan line at a column boundary.
 		keep := heading || len(rows) > 1 && (i == 0 || i == len(rows)-2)
-		f.lines = append(f.lines, line{row, size, leading, before, indent, marker, quote, keep})
+		l := line{chars: row, size: size, step: step * size, indent: indent, quoted: quote, keepNext: keep, column: -1}
+		if i == 0 {
+			l.before, l.marker = before*size, marker
+		}
+		if i == len(rows)-1 {
+			l.after = after * size
+		}
+		if n.Attrs.Flow != nil {
+			l.column = n.Attrs.Flow[i][1]
+		}
+		f.lines = append(f.lines, l)
 	}
 	return nil
+}
+
+// between is the space above a line that is not the first in its column.
+func between(lines []line, i int) float64 {
+	if i == 0 {
+		return 0
+	}
+	return max(lines[i-1].after, lines[i].before)
 }
 
 // fit chooses the latest clean break. If an unbroken heading or a sequence
@@ -216,10 +336,7 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 func fit(lines []line, height float64) int {
 	clean := 0
 	for i, l := range lines {
-		if i > 0 {
-			height -= l.before
-		}
-		height -= l.step
+		height -= between(lines, i) + l.step
 		if height < 0 {
 			if clean > 0 {
 				return clean
@@ -235,10 +352,7 @@ func fit(lines []line, height float64) int {
 func height(lines []line) float64 {
 	h := 0.0
 	for i, l := range lines {
-		if i > 0 {
-			h += l.before
-		}
-		h += l.step
+		h += between(lines, i) + l.step
 	}
 	return h
 }
@@ -257,14 +371,19 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 	if doc.Attrs.Columns == 2 {
 		columns = 2
 	}
-	body := flow{width: fullWidth, advance: advance}
+	look := styleFor(doc.Attrs.Template)
+	body := flow{width: fullWidth, advance: advance, style: look}
 	if columns == 2 {
 		body.width = (fullWidth - gap) / 2.0
 	}
-	title := flow{width: fullWidth, advance: advance}
+	title := flow{width: fullWidth, advance: advance, style: look}
 	for i, n := range doc.Content {
 		target := &body
 		if i == 0 && n.Type == "heading" && n.Attrs.Level == 1 {
+			// An empty title takes no space, as in print.
+			if len(n.Content) == 0 && len(doc.Content) > 1 {
+				continue
+			}
 			target = &title
 		}
 		if err := target.block(n, 0, false, "", 0); err != nil {
@@ -273,6 +392,13 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 	}
 	pages := []sheet{{}}
 	top := float64(margin)
+	columnGap := 0.0
+	if len(title.lines) > 0 {
+		columnGap = title.lines[len(title.lines)-1].after
+		if columns == 1 && len(body.lines) > 0 {
+			columnGap = max(columnGap, body.lines[0].before)
+		}
+	}
 	for len(title.lines) > 0 {
 		count := fit(title.lines, pageHeight-bottomMargin-top)
 		if count == 0 {
@@ -283,8 +409,11 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		rows := title.lines[:count]
 		last := len(pages) - 1
 		pages[last] = append(pages[last], region{margin, top, rows})
-		top += height(rows) + 12
+		top += height(rows) + columnGap
 		title.lines = title.lines[count:]
+	}
+	if measuredFlow(body.lines) {
+		return placeMeasured(pages, body, columns, top), nil
 	}
 	// Read down the whole left column, then continue at the top of the right.
 	for lines := body.lines; len(lines) > 0; {
@@ -308,4 +437,38 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		}
 	}
 	return pages, nil
+}
+
+func measuredFlow(lines []line) bool {
+	last := 0
+	for _, l := range lines {
+		if l.column < last {
+			return false
+		}
+		last = l.column
+	}
+	return len(lines) > 0
+}
+
+// placeMeasured puts each line in the column that the editor measured. A
+// column number counts from the first page, two to a page in two columns.
+func placeMeasured(pages []sheet, body flow, columns int, top float64) []sheet {
+	for lines := body.lines; len(lines) > 0; {
+		column := lines[0].column
+		end := 1
+		for end < len(lines) && lines[end].column == column {
+			end++
+		}
+		page := column / columns
+		for len(pages) <= page {
+			pages = append(pages, sheet{})
+		}
+		if page > 0 {
+			top = margin
+		}
+		x := margin + float64(column%columns)*(body.width+gap)
+		pages[page] = append(pages[page], region{x, top, lines[:end]})
+		lines = lines[end:]
+	}
+	return pages
 }

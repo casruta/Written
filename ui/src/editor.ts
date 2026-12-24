@@ -1,7 +1,7 @@
 import { Editor, Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Slice, Fragment } from '@tiptap/pm/model'
-import { TextSelection } from '@tiptap/pm/state'
+import { TextSelection, type Transaction } from '@tiptap/pm/state'
 import { closeHistory } from '@tiptap/pm/history'
 import { type Columns, type Draft, type Node, type Template, templateKey } from './model.ts'
 import { touch } from './host.ts'
@@ -132,7 +132,11 @@ export function refocus() {
   if (!editor.isDestroyed) editor.view.focus()
 }
 
-export function mount(snapshot: Draft, changed: () => void) {
+export function mount(
+  snapshot: Draft,
+  changed: () => void,
+  edited: (change: Transaction) => void,
+) {
   // A fresh editor state gives every document an independent undo history.
   editor?.destroy()
   const root = byId('editor')
@@ -245,8 +249,9 @@ export function mount(snapshot: Draft, changed: () => void) {
     onContentError: () => {
       throw Error('Written couldn’t read the structure of this document.')
     },
-    onUpdate: () => {
+    onUpdate: ({ transaction }) => {
       changed()
+      edited(transaction)
       controls()
       if (!layout()) {
         closeMenu()
