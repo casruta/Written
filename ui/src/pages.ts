@@ -315,6 +315,10 @@ export function setupPages() {
     },
     { passive: false },
   )
+  // Moving the window by the empty strip keeps the keys on the pages.
+  view.addEventListener('mousedown', (e) => {
+    if (!stage.contains(e.target as Node)) e.preventDefault()
+  })
   stage.addEventListener('keydown', (e) => {
     const page = Math.round(target)
     const moves: Record<string, number> = {
