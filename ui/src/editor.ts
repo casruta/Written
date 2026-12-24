@@ -289,7 +289,8 @@ export function format(command: string) {
 function run(command: string) {
   // Return focus in this event, before the next character or shortcut. Bold at
   // a bare cursor is for the next words, and a later tap would clear it.
-  if (touch && command === 'bold' && editor.state.selection.empty) editor.view.focus()
+  const byKey = byId('menu').contains(document.activeElement)
+  if (touch && !byKey && command === 'bold' && editor.state.selection.empty) editor.view.focus()
   else refocus()
   const c = editor.chain()
   if (command !== 'undo' && command !== 'redo') {
