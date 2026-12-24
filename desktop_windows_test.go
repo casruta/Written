@@ -292,9 +292,9 @@ func TestPDFTemplateFonts(t *testing.T) {
 		{"essay", "IBMPlexSans-Bold", "IBMPlexSerif-Regular"},
 		{"brief", "IBMPlexSerif-Bold", "IBMPlexSans-Regular"},
 	} {
-		source := `{"type":"doc","attrs":{"columns":2,"template":"` + preset.key + `"},"content":[{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"This is a heading"}]},{"type":"paragraph","content":[{"type":"text","text":"Walking in the rain."},{"type":"text","text":" More words.","marks":[{"type":"bold"}]}]}]}`
+		source := `{"type":"doc","attrs":{"columns":2,"dropCap":true,"template":"` + preset.key + `"},"content":[{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"This is a heading"}]},{"type":"paragraph","content":[{"type":"text","text":"Walking in the rain."},{"type":"text","text":" More words.","marks":[{"type":"bold"}]}]}]}`
 		data, _, _, err := exportBytes(source, "pdf")
-		if err != nil || !bytes.Contains(data, []byte(preset.heading)) || !bytes.Contains(data, []byte(preset.body)) {
+		if err != nil || !bytes.Contains(data, []byte(preset.heading)) || !bytes.Contains(data, []byte(preset.body)) || !bytes.Contains(data, []byte("ManufacturingConsent")) {
 			t.Fatal(preset.key, err)
 		}
 	}

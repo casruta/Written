@@ -145,8 +145,11 @@ async function renderRegion(box: Rect) {
   for (const sheet of Array.from(document.styleSheets)) {
     for (const rule of Array.from(sheet.cssRules)) {
       if (rule instanceof CSSFontFaceRule) {
-        const mono = rule.style.fontFamily.includes('Fira')
-        if (mono === (root.dataset.template === 'mono')) css.push(rule.cssText)
+        const family = rule.style.fontFamily
+        const used = family.includes('Manufacturing')
+          ? editor.querySelector('.drop-cap')
+          : family.includes('Fira') === (root.dataset.template === 'mono')
+        if (used) css.push(rule.cssText)
       } else if (
         rule instanceof CSSStyleRule &&
         /^(?:\*|:root|#editor|\.tiptap)/.test(rule.selectorText)

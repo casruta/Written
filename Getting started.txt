@@ -1,4 +1,4 @@
-WRITTEN 1.2.12
+WRITTEN 1.2.13
 A quiet writing app for Windows
 
 OPEN
@@ -57,6 +57,13 @@ Text flows down the left column and continues on the right. Format
 the first line as Title to span both columns. Use Undo to reverse
 a layout change.
 
+Choose Gothic drop cap in the menu to open the text with a large
+blackletter first letter, three lines deep. It goes on the first
+paragraph below any title or headings, if that paragraph starts with a
+letter. The words stay the same. Word, PDF and print include it.
+Written remembers your choice for new documents and for files from
+other apps. Each Word file saved in Written keeps its own.
+
 SAVE
 
 Word (.docx)      Ctrl + S          Save an editable Word document
@@ -75,8 +82,9 @@ left alignment, template and columns. Saving an older Written
 document applies this layout. Use Save Word as to keep the original
 file unchanged. PDFs embed the fonts. If a character needs system
 fonts, Written offers Microsoft Print to PDF instead.
-To see the same fonts in Microsoft Word, install the optional fonts
-in the ZIP. Written already includes them.
+To see the same fonts in Microsoft Word, including the Gothic drop
+cap, install the optional fonts in the ZIP. Written already includes
+them.
 
 Markdown keeps typed punctuation as entered. Enter and Shift + Enter
 each produce one line break in the source file. If you manually apply

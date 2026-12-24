@@ -472,7 +472,13 @@ def update_test(b):
     print("Update check, offline, cancel, failed download and restart passed.", flush=True)
 
 
+def settle(p):
+    """Wait for the last file action. Shortcuts do nothing until it ends."""
+    expect(p.locator("#scroll")).not_to_have_attribute("inert", "")
+
+
 def choose(p, name, data):
+    settle(p)
     p.evaluate("o=>window.selected=o", {"name": name, "base64": base64.b64encode(data).decode()})
     p.keyboard.press("Control+o")
 
@@ -1262,6 +1268,199 @@ def reading_test(b):
     ctx.close()
 
 
+def drop_cap_test(b):
+    ctx = b.new_context(viewport={"width": 1120, "height": 790}, reduced_motion="reduce")
+    p, errors = render(ctx)
+    l = p.locator
+    cap = l(".tiptap .drop-cap")
+    button = l("#dropCap")
+    expect(button).to_have_attribute("aria-pressed", "false")
+    # An empty page takes the setting, then the first letter typed.
+    tool(p, "#dropCap")
+    expect(button).to_have_attribute("aria-pressed", "true")
+    expect(l("#toast")).to_be_hidden()
+    expect(l(".tiptap")).to_be_focused()
+    text = "I’m told the ferry is late every winter, and nobody minds. " * 8
+    p.keyboard.type(text)
+    expect(cap).to_have_text("I")
+    assert l(".tiptap").inner_text().replace("\n", "") == text
+    p.keyboard.press("Enter")
+    p.keyboard.type("Next")
+
+    def lines():
+        """Return the sides of the letter, then where each line of its paragraph starts."""
+        return p.evaluate("""() => {
+          const cap = document.querySelector('.drop-cap')
+          const range = document.createRange()
+          range.selectNodeContents(cap.closest('p'))
+          range.setStartAfter(cap)
+          const box = cap.getBoundingClientRect()
+          // The space where a line wraps has a rectangle of its own.
+          const rows = new Map()
+          for (const r of range.getClientRects())
+            rows.set(r.top, Math.min(r.left, rows.get(r.top) ?? Infinity))
+          return [[box.left, box.right], [...rows.values()]]
+        }""")
+
+    for template in ("mono", "essay", "brief"):
+        tool(p, "button[data-template=" + template + "]")
+        p.evaluate("document.fonts.ready")
+        assert p.evaluate("document.fonts.check('20px \"Manufacturing Consent\"')")
+        for letter in ("I", "S"):
+            p.keyboard.press("Control+Home")
+            p.keyboard.press("Delete")
+            p.keyboard.type(letter)
+            expect(cap).to_have_text(letter)
+            box, rows = lines()
+            left = l(".tiptap").bounding_box()["x"]
+            assert all(row >= box[1] - 0.5 for row in rows[:3]), (template, letter, box, rows)
+            assert all(abs(row - left) < 0.5 for row in rows[3:]) and len(rows) > 4, rows
+    p.keyboard.press("Control+Home")
+    p.keyboard.press("Delete")
+    p.keyboard.type("I")
+    # An input method or a dead key replaces the letter.
+    p.keyboard.press("Control+Home")
+    p.keyboard.press("Delete")
+    ime = ctx.new_cdp_session(p)
+    ime.send("Input.imeSetComposition", {"text": "´", "selectionStart": 1, "selectionEnd": 1})
+    ime.send("Input.insertText", {"text": "Š"})
+    expect(cap).to_have_text("Š")
+    expect(cap).to_have_class("drop-cap tail tall")
+    assert l(".tiptap p").first.text_content().startswith("Š’m told")
+    p.keyboard.press("Backspace")
+    p.keyboard.type("I")
+    # The setting is one undo step and is separate from the text.
+    tool(p, "#dropCap")
+    expect(cap).to_have_count(0)
+    p.keyboard.press("Control+z")
+    expect(cap).to_have_text("I")
+    tool(p, "#dropCap")
+    tool(p, "#dropCap")
+    expect(cap).to_have_text("I")
+    # Nothing to enlarge.
+    p.keyboard.press("Control+Home")
+    p.keyboard.type("1")
+    expect(cap).to_have_count(0)
+    tool(p, "#dropCap")
+    tool(p, "#dropCap")
+    expect(l("#toast")).to_contain_text("starts with a letter")
+    p.keyboard.press("Control+Home")
+    p.keyboard.press("Delete")
+    # Bold covers the letter too, and both survive Word.
+    p.keyboard.press("Control+a")
+    p.keyboard.press("Control+b")
+    expect(cap).to_have_text("I")
+    settle(p)
+    p.keyboard.press("Control+s")
+    expect(l("#status")).to_have_text("Saved")
+    name = p.evaluate("localStorage.testname")
+    word = base64.b64decode(p.evaluate("name => window.disk[name]", name))
+    draft = "JSON.parse(localStorage.testdraft).doc"
+    before = p.evaluate(draft)
+    # Reopening the draft keeps it. Turning it off here is only for this file.
+    p.reload()
+    expect(cap).to_have_text("I")
+    choose(p, "Again.docx", word)
+    expect(l("#filename")).to_have_text("Again")
+    expect(l("#status")).to_have_text("Saved")
+    expect(cap).to_have_text("I")
+    assert p.evaluate(draft) == before
+    settle(p)
+    p.keyboard.press("Control+n")
+    expect(l("#status")).to_have_text("New document")
+    expect(button).to_have_attribute("aria-pressed", "true")
+    choose(p, "Notes.md", b"Plain notes")
+    expect(cap).to_have_text("P")
+    tool(p, "#dropCap")
+    settle(p)
+    p.keyboard.press("Control+n")
+    l("#discard").click()
+    expect(l("#status")).to_have_text("New document")
+    expect(button).to_have_attribute("aria-pressed", "false")
+    # Removed in Word, which keeps the style. The last choice is off.
+    removed = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(removed, "w") as dst:
+        for path in src.namelist():
+            dst.writestr(path, re.sub(rb"<w:framePr [^>]*>", b"", src.read(path)))
+    choose(p, "Removed.docx", removed.getvalue())
+    expect(l(".tiptap p")).to_have_count(3)
+    expect(button).to_have_attribute("aria-pressed", "false")
+    settle(p)
+    p.keyboard.press("Control+n")
+    l("#discard").click()
+    expect(l("#status")).to_have_text("New document")
+    settle(p)
+    # A short opening paragraph never leaves its letter in the other column.
+    tool(p, "#dropCap")
+    tool(p, "#two")
+    p.keyboard.type("Yes.")
+    p.keyboard.press("Enter")
+    p.keyboard.type("Another paragraph.")
+    for _ in range(18):
+        p.keyboard.press("Control+Home")
+        p.keyboard.press("Enter")
+        gap = cap.evaluate('''e => {
+          const rest = document.createRange()
+          rest.setStartAfter(e)
+          rest.setEndAfter(e.parentNode.lastChild)
+          return rest.getBoundingClientRect().left - e.getBoundingClientRect().right
+        }''')
+        assert abs(gap) < 6, gap
+    p.keyboard.press("Control+n")
+    l("#discard").click()
+    expect(l("#status")).to_have_text("New document")
+    settle(p)
+    tool(p, "#dropCap")
+    tool(p, "#one")
+    # A file with no letter to enlarge keeps its setting too, whatever the last choice.
+    tool(p, "#dropCap")
+    p.keyboard.type("1984")
+    settle(p)
+    p.keyboard.press("Control+s")
+    expect(l("#filename")).to_have_text("1984")
+    number = base64.b64decode(p.evaluate("window.disk['1984.docx']"))
+    tool(p, "#dropCap")
+    settle(p)
+    p.keyboard.press("Control+s")
+    expect(l("#status")).to_have_text("Saved")
+    choose(p, "Number.docx", number)
+    expect(l("#filename")).to_have_text("Number")
+    expect(l("#status")).to_have_text("Saved")
+    expect(button).to_have_attribute("aria-pressed", "true")
+    tool(p, "#dropCap")
+    settle(p)
+    p.keyboard.press("Control+n")
+    l("#discard").click()
+    expect(l("#status")).to_have_text("New document")
+    # A file keeps its own setting.
+    choose(p, name, word)
+    expect(cap).to_have_text("I")
+    # A drop cap made in Word joins its paragraph again.
+    foreign = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(foreign, "w") as dst:
+        for path in src.namelist():
+            dst.writestr(path, src.read(path).replace(b'w:hSpace="60" ', b""))
+    choose(p, "Foreign.docx", foreign.getvalue())
+    expect(l("#toast")).to_contain_text("Opened as a copy")
+    expect(cap).to_have_text("I")
+    assert p.evaluate(draft) == before
+    # Another app's file without one follows the last choice, now off, then on.
+    other = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(other, "w") as dst:
+        for path in src.namelist():
+            dst.writestr(path, re.sub(rb"<w:framePr [^>]*>|DropCap", b"", src.read(path)))
+    for pressed in ("false", "true"):
+        choose(p, "Other.docx", other.getvalue())
+        l("#discard").click()
+        expect(l(".tiptap p")).to_have_count(3)
+        expect(button).to_have_attribute("aria-pressed", pressed)
+        if pressed == "false":
+            tool(p, "#dropCap")
+    assert not errors, errors
+    ctx.close()
+    print("Drop cap typing, layout, undo, Word and new documents passed.", flush=True)
+
+
 def previous_test(b):
     ctx = b.new_context(reduced_motion="reduce")
     p, errors = render(ctx)
@@ -1467,6 +1666,16 @@ def phone_test(b, screenshots=None):
         expect(l("meta[name=theme-color]")).to_have_attribute("content", "#ffffff")
         expect(l("#status")).to_have_text("Draft saved")
 
+        # The column buttons are hidden here, but the drop cap is not.
+        expect(l("#menu #two")).to_be_hidden()
+        l("#menu #dropCap").tap()
+        expect(l("#menu #dropCap")).to_have_attribute("aria-pressed", "true")
+        expect(l(".tiptap .drop-cap")).to_have_text("T")
+        l("#menu #dropCap").tap()
+        expect(l(".tiptap .drop-cap")).to_have_count(0)
+        p.touchscreen.tap(380, 800)
+        expect(l("#menu")).to_be_hidden()
+
         # Two columns from the computer read as one on a phone.
         p.evaluate("document.documentElement.dataset.columns = '2'")
         assert editor.evaluate("e => getComputedStyle(e).columnCount") == "1"
@@ -1502,6 +1711,7 @@ if __name__ == "__main__":
         immediate_paste_test(browser)
         screenshot_test(browser)
         reading_test(browser)
+        drop_cap_test(browser)
         previous_test(browser)
         update_test(browser)
         portable_test(browser)

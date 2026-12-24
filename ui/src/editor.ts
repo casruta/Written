@@ -1,11 +1,71 @@
 import { Editor, Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Slice, Fragment } from '@tiptap/pm/model'
-import { TextSelection } from '@tiptap/pm/state'
+import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { closeHistory } from '@tiptap/pm/history'
-import { type Columns, type Draft, type Node, type Template, templateKey } from './model.ts'
+import {
+  type Columns,
+  type Draft,
+  type Node,
+  type Template,
+  dropCapShape,
+  openingLetter,
+  templateKey,
+} from './model.ts'
 import { touch } from './host.ts'
-import { byId, buttons, closeMenu, menuOpen, pressed } from './views.ts'
+import { byId, buttons, closeMenu, menuOpen, pressed, rememberDropCap } from './views.ts'
+
+const composed = new PluginKey<DecorationSet>('dropCap')
+// Style the first letter in place. The text itself never changes.
+function dropCapIn({ doc }: EditorState) {
+  if (!doc.attrs.dropCap) return DecorationSet.empty
+  let pos = 0
+  for (const block of doc.children) {
+    if (block.type.name !== 'heading' && block.textContent.trim()) {
+      const text = openingLetter(block.toJSON())
+      if (!text) break
+      const { tail, tall } = dropCapShape(text)
+      const style = { class: 'drop-cap' + (tail ? ' tail' : '') + (tall ? ' tall' : '') }
+      const marks = [Decoration.inline(pos + 1, pos + 1 + text.length, style)]
+      // Without enough lines beside it, the letter could land in the next column.
+      if (block.textContent.length < 200)
+        marks.push(Decoration.node(pos, pos + block.nodeSize, { class: 'short' }))
+      return DecorationSet.create(doc, marks)
+    }
+    pos += block.nodeSize
+  }
+  return DecorationSet.empty
+}
+const dropCapPlugin = () =>
+  new Plugin<DecorationSet>({
+    key: composed,
+    state: {
+      init: (_, state) => dropCapIn(state),
+      apply: (tr, shown, _, state) =>
+        // Redrawing a letter that an input method is composing would end it.
+        tr.getMeta('composition') !== undefined
+          ? shown.map(tr.mapping, tr.doc)
+          : tr.docChanged || tr.getMeta(composed)
+            ? dropCapIn(state)
+            : shown,
+    },
+    props: {
+      decorations(state) {
+        return this.getState(state)
+      },
+      handleDOMEvents: {
+        // The editor reads the composed text shortly after this event.
+        compositionend(view) {
+          window.setTimeout(() => {
+            if (!view.isDestroyed && !view.composing)
+              view.dispatch(view.state.tr.setMeta(composed, true))
+          }, 60)
+          return false
+        },
+      },
+    },
+  })
 
 // Make columns part of the document so that undo, autosave and recovery all
 // use the same value. Changing it never splits text into separate editors.
@@ -18,12 +78,14 @@ const Layout = Extension.create({
         attributes: {
           columns: { default: 1, rendered: false },
           template: { default: 'mono', rendered: false },
+          dropCap: { default: false, rendered: false },
         },
       },
     ]
   },
+  addProseMirrorPlugins: () => [dropCapPlugin()],
 })
-function setLayout(key: 'columns' | 'template', value: Columns | Template) {
+function setLayout(key: 'columns' | 'template' | 'dropCap', value: Columns | Template | boolean) {
   const { state, view } = editor
   if (state.doc.attrs[key] !== value) {
     view.dispatch(closeHistory(state.tr.setDocAttribute(key, value)))
@@ -32,6 +94,13 @@ function setLayout(key: 'columns' | 'template', value: Columns | Template) {
   revealAfterReflow()
 }
 export const setColumns = (columns: Columns) => setLayout('columns', columns)
+// Returns false if the document has text but no letter to enlarge.
+export function toggleDropCap() {
+  const on = !editor.state.doc.attrs.dropCap
+  setLayout('dropCap', on)
+  rememberDropCap(on)
+  return !on || !editor.getText().trim() || Boolean(editor.view.dom.querySelector('.drop-cap'))
+}
 export const setTemplate = (value: string) => setLayout('template', templateKey(value))
 const styleActions = ['paragraph', 'title', 'heading', 'subheading']
 export let editor: Editor
@@ -107,7 +176,15 @@ function layout() {
   const root = document.documentElement
   const next = two ? '2' : '1'
   const template = templateKey(editor.state.doc.attrs.template)
-  if (root.dataset.columns === next && root.dataset.template === template) return false
+  const cap = String(editor.state.doc.attrs.dropCap)
+  if (
+    root.dataset.columns === next &&
+    root.dataset.template === template &&
+    root.dataset.dropCap === cap
+  )
+    return false
+  root.dataset.dropCap = cap
+  pressed(byId('dropCap'), cap === 'true')
   root.dataset.template = template
   buttons('button[data-template]').forEach((b) => pressed(b, b.dataset.template === template))
   pressed(byId('one'), !two)
