@@ -1721,6 +1721,48 @@ def drop_cap_test(b):
     print("Drop cap typing, layout, undo, Word and new documents passed.", flush=True)
 
 
+def foreign_word_test(b):
+    """Words in a file from Word itself arrive once each, with nothing left out."""
+    ctx = b.new_context(reduced_motion="reduce")
+    p, errors = render(ctx)
+    run = "<w:r><w:t xml:space='preserve'>{}</w:t></w:r>".format
+    boxed = "<w:txbxContent><w:p>" + run("In the box") + "</w:p></w:txbxContent>"
+    # Word stores a text box twice, the second time for older programs.
+    box = (
+        "<w:r><mc:AlternateContent><mc:Choice Requires='wps'><w:drawing>" + boxed + "</w:drawing></mc:Choice>"
+        "<mc:Fallback><w:pict>" + boxed + "</w:pict></mc:Fallback></mc:AlternateContent></w:r>"
+    )
+    body = (
+        "<w:p>" + run("Before ") + box + run("and after.") + "</w:p>"
+        # A tracked move keeps the words at both places until it is accepted.
+        "<w:p><w:moveFrom>" + run("Moved.") + box + "</w:moveFrom>" + run("Stayed.") + "</w:p>"
+        "<w:p>" + run("Ends here. ") + "<w:moveTo>" + run("Moved.") + "</w:moveTo></w:p>"
+        "<w:p><w:r><w:t>Jean</w:t><w:noBreakHyphen/><w:t>Luc</w:t></w:r></w:p>"
+    )
+    word = io.BytesIO()
+    with zipfile.ZipFile(word, "w") as package:
+        package.writestr(
+            "word/document.xml",
+            "<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' "
+            "xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006'><w:body>"
+            + body
+            + "</w:body></w:document>",
+        )
+    choose(p, "From Word.docx", word.getvalue())
+    expect(p.locator("#toast")).to_contain_text("Opened as a copy")
+    lines = p.locator(".tiptap p").all_text_contents()
+    assert lines == [
+        "Before and after.",
+        "In the box",
+        "Stayed.",
+        "Ends here. Moved.",
+        "Jean\u2011Luc",
+    ], lines
+    assert not errors, errors
+    ctx.close()
+    print("Text boxes, tracked moves and fixed hyphens from Word passed.", flush=True)
+
+
 def previous_test(b):
     ctx = b.new_context(reduced_motion="reduce")
     p, errors = render(ctx)
@@ -1974,6 +2016,7 @@ if __name__ == "__main__":
         screenshot_test(browser)
         reading_test(browser)
         drop_cap_test(browser)
+        foreign_word_test(browser)
         previous_test(browser)
         update_click_test(browser)
         update_test(browser)
