@@ -1736,6 +1736,7 @@ def foreign_word_test(b):
         "<w:p>" + run("Before ") + box + run("and after.") + "</w:p>"
         # A tracked move keeps the words at both places until it is accepted.
         "<w:p><w:moveFrom>" + run("Moved.") + box + "</w:moveFrom>" + run("Stayed.") + "</w:p>"
+        "<w:p><w:pPr><w:rPr><w:moveFrom/></w:rPr></w:pPr><w:moveFrom>" + run("All moved.") + "</w:moveFrom></w:p>"
         "<w:p>" + run("Ends here. ") + "<w:moveTo>" + run("Moved.") + "</w:moveTo></w:p>"
         "<w:p><w:r><w:t>Jean</w:t><w:noBreakHyphen/><w:t>Luc</w:t></w:r></w:p>"
     )
@@ -1756,7 +1757,7 @@ def foreign_word_test(b):
         "In the box",
         "Stayed.",
         "Ends here. Moved.",
-        "Jean\u2011Luc",
+        "Jean-Luc",
     ], lines
     assert not errors, errors
     ctx.close()

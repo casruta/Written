@@ -50,7 +50,7 @@ function inline(p: Element): Node[] {
         continue
       }
       if (node.localName === 'tab') text += '\t'
-      else if (node.localName === 'noBreakHyphen') text += '\u2011'
+      else if (node.localName === 'noBreakHyphen') text += '-'
       else if (node.localName === 't') text += node.textContent || ''
     }
     flush()
@@ -136,6 +136,8 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
     ]
     const content = joined(cap, inline(p))
     cap = []
+    // A tracked move of a whole paragraph leaves only its empty shell behind.
+    if (!content.length && child(child(props, 'rPr'), 'moveFrom')) continue
     const frame = get(child(props, 'framePr'), 'dropCap')
     if ((frame === 'drop' || frame === 'margin') && content.length && i < paras.length - 1) {
       cap = content
