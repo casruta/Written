@@ -9,6 +9,7 @@ import {
   looks,
   templateKey,
   templates,
+  titleAbove,
   type Columns,
   type Look,
   type Node,
@@ -247,14 +248,11 @@ function section(columns: Columns, continuous: boolean, layout: WordLayout, wide
     '" w:space="360" w:equalWidth="1"/></w:sectPr>'
   )
 }
-function documentBody(doc: Node, layout: WordLayout) {
+function documentBody(doc: Node, layout: WordLayout, look: Look) {
   const columns = columnCount(doc)
-  const first = doc.content?.[0]
-  const spanTitle =
-    columns === 2 &&
-    first?.type === 'heading' &&
-    first.attrs?.level === 1 &&
-    (doc.content?.length ?? 0) > 1
+  const above = titleAbove(doc, look.belowEmpty)
+  const title = doc.content?.[above]
+  const spanTitle = Boolean(title && doc.content!.length > above + 1)
   // The title above two columns has the same sides as they do.
   const wide = columns === 2 && layout === 'left'
   const cap = dropCap(doc)
@@ -315,8 +313,8 @@ function documentBody(doc: Node, layout: WordLayout) {
     if (continuation) props += '<w:ind w:left="' + (depth + 1) * 500 + '"/>'
     // Above two columns, a Gothic title stands in the middle. Alone in the
     // document it has no section of its own, only the left column.
-    if (spanTitle && n === first && n.attrs?.gothic) props += '<w:jc w:val="center"/>'
-    if (spanTitle && n === first) props += section(1, false, layout, wide)
+    if (spanTitle && n === title && n.attrs?.gothic) props += '<w:jc w:val="center"/>'
+    if (spanTitle && n === title) props += section(1, false, layout, wide)
     paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map((child) => run(child, '', '', n.attrs?.gothic ? '<w:bCs/>' : '<w:b/>')).join('') + '</w:p>'
   }
   emit(doc)
@@ -344,7 +342,7 @@ export function parts(
   layout: WordLayout = 'left',
   look = looks[0],
 ): Record<string, string> {
-  const { body, nums } = documentBody(doc, layout)
+  const { body, nums } = documentBody(doc, layout, look)
   return {
     '[Content_Types].xml': contentTypes,
     '_rels/.rels': relationships([['officeDocument', 'word/document.xml']]),

@@ -15,19 +15,23 @@ export const gothicTitle = { font: 'Manufacturing Consent', size: 2.8 }
 // the new ones lack.
 const earlier = { mono: 'Fira Code', essay: 'IBM Plex Sans', brief: 'IBM Plex Serif' }
 // What each version wrote in its Word files, newest first. All of them open in
-// place. Only 1.2.17 had a typeface of its own for the Gothic title.
-export type Look = { headings: Record<Template, string>; title: typeof gothicTitle }
+// place. Only 1.2.17 had a typeface of its own for the Gothic title. Until
+// 1.2.19, a title below empty lines stayed in the left of two columns.
+export type Look = {
+  headings: Record<Template, string>
+  title: typeof gothicTitle
+  belowEmpty: boolean
+}
+const current = {
+  mono: templates.mono.heading,
+  essay: templates.essay.heading,
+  brief: templates.brief.heading,
+}
 export const looks: Look[] = [
-  {
-    headings: {
-      mono: templates.mono.heading,
-      essay: templates.essay.heading,
-      brief: templates.brief.heading,
-    },
-    title: gothicTitle,
-  },
-  { headings: earlier, title: gothicTitle },
-  { headings: earlier, title: { font: 'Written Fraktur', size: 2.5 } },
+  { headings: current, title: gothicTitle, belowEmpty: true },
+  { headings: current, title: gothicTitle, belowEmpty: false },
+  { headings: earlier, title: gothicTitle, belowEmpty: false },
+  { headings: earlier, title: { font: 'Written Fraktur', size: 2.5 }, belowEmpty: false },
 ]
 export const hasGothicTitle = (n: Node): boolean =>
   Boolean(n.attrs?.gothic || n.content?.some(hasGothicTitle))
@@ -82,6 +86,19 @@ export function dropCap(doc: Node): { block: number; text: string } | undefined 
   const block = blocks.findIndex((n) => n.type !== 'heading' && wordsInLine(n, false).trim())
   const text = block < 0 ? '' : openingLetter(blocks[block])
   return text ? { block, text } : undefined
+}
+// The title that stands above two columns, as its place in the document, or -1.
+// It is on the first line, or it is a Gothic title with only empty lines above
+// it, which then stand there too. internal/paper repeats this rule.
+export function titleAbove(doc: Node, belowEmpty = true): number {
+  if (columnCount(doc) !== 2) return -1
+  const blocks = doc.content ?? []
+  const at = belowEmpty
+    ? blocks.findIndex((n) => n.type !== 'paragraph' || wordsInLine(n, false).trim())
+    : 0
+  const block = blocks[at]
+  const title = block?.type === 'heading' && block.attrs?.level === 1
+  return title && (at === 0 || block.attrs?.gothic) ? at : -1
 }
 // Sizes in ems of the body text. The letter reaches from the top of the first
 // line's capitals to the third baseline. Letters with a long tail or an accent

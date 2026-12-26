@@ -73,6 +73,26 @@ const dropCapPlugin = () =>
     },
   })
 
+// Mark the title that stands above two columns, and any empty lines before it.
+// This is titleAbove in model.ts, without converting the whole document.
+const titlePlugin = () =>
+  new Plugin({
+    props: {
+      decorations({ doc }) {
+        if (doc.attrs.columns !== 2) return
+        const marks: Decoration[] = []
+        let pos = 0
+        for (const block of doc.children) {
+          marks.push(Decoration.node(pos, pos + block.nodeSize, { class: 'above' }))
+          if (block.type.name === 'heading' && block.attrs.level === 1)
+            return pos && !block.attrs.gothic ? undefined : DecorationSet.create(doc, marks)
+          if (block.type.name !== 'paragraph' || block.textContent.trim()) return
+          pos += block.nodeSize
+        }
+      },
+    },
+  })
+
 // Make columns part of the document so that undo, autosave and recovery all
 // use the same value. Changing it never splits text into separate editors.
 const Layout = Extension.create({
@@ -89,7 +109,7 @@ const Layout = Extension.create({
       },
     ]
   },
-  addProseMirrorPlugins: () => [dropCapPlugin()],
+  addProseMirrorPlugins: () => [dropCapPlugin(), titlePlugin()],
 })
 function setLayout(key: 'columns' | 'template' | 'dropCap', value: Columns | Template | boolean) {
   const { state, view } = editor

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -101,13 +102,21 @@ func words(n node) string {
 	return text
 }
 
+// empty reports whether a block shows no words, by the rules of trim() in the
+// editor.
+func empty(n node) bool {
+	return strings.TrimFunc(words(n), func(r rune) bool {
+		return r == '\ufeff' || r != '\u0085' && unicode.IsSpace(r)
+	}) == ""
+}
+
 // findCap returns the block that opens with a drop cap and its letter.
 func findCap(doc node) (int, string) {
 	if !doc.Attrs.DropCap {
 		return -1, ""
 	}
 	for i, n := range doc.Content {
-		if n.Type == "heading" || strings.TrimSpace(words(n)) == "" {
+		if n.Type == "heading" || empty(n) {
 			continue
 		}
 		if n.Type == "paragraph" && len(n.Content) > 0 && n.Content[0].Type == "text" {
@@ -118,6 +127,21 @@ func findCap(doc node) (int, string) {
 		break
 	}
 	return -1, ""
+}
+
+// titleAbove returns the place of the title that has the full width, or -1. In
+// two columns, only empty lines may come before a Gothic one. The same rule is
+// in ui/src/model.ts.
+func titleAbove(doc node) int {
+	for i, n := range doc.Content {
+		if n.Type == "heading" && n.Attrs.Level == 1 && (i == 0 || doc.Attrs.Columns == 2 && n.Attrs.Gothic) {
+			return i
+		}
+		if n.Type != "paragraph" || !empty(n) {
+			break
+		}
+	}
+	return -1
 }
 
 // Letters with a long tail, and letters with an accent on top.
@@ -497,25 +521,27 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 	}
 	title := flow{width: fullWidth, advance: advance, style: look}
 	capBlock, capText := findCap(doc)
+	above := titleAbove(doc)
 	for i, n := range doc.Content {
 		target := &body
 		if i == capBlock {
 			body.cap = capText
 		}
-		if i == 0 && n.Type == "heading" && n.Attrs.Level == 1 {
-			// An empty title takes no space, as in print.
-			if len(n.Content) == 0 && len(doc.Content) > 1 {
+		if i <= above {
+			// An empty title on the first line takes no space, as in print.
+			if i == 0 && n.Type == "heading" && len(n.Content) == 0 && len(doc.Content) > 1 {
 				continue
 			}
 			target = &title
 		}
+		from := len(target.lines)
 		if err := target.block(n, 0, false, "", 0); err != nil {
 			return nil, err
 		}
 		// Above two columns, a Gothic title stands in the middle.
 		if target == &title && columns == 2 && n.Attrs.Gothic {
-			for i := range title.lines {
-				l := &title.lines[i]
+			for i := range title.lines[from:] {
+				l := &title.lines[from+i]
 				l.indent = fullWidth
 				for _, g := range l.chars {
 					l.indent -= advance(g, true) * l.size
@@ -533,8 +559,28 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 			columnGap = max(columnGap, body.lines[0].before)
 		}
 	}
+	placed := measuredFlow(title.lines)
 	for len(title.lines) > 0 {
-		count := fit(title.lines, pageHeight-bottomMargin-top)
+		count := 0
+		if placed {
+			page := title.lines[0].column / columns
+			for len(pages) <= page {
+				pages = append(pages, sheet{})
+				top = margin
+			}
+			for count < len(title.lines) && title.lines[count].column/columns == page {
+				count++
+			}
+		} else if count = fit(title.lines, pageHeight-bottomMargin-top); count == len(title.lines) && fit(
+			slices.Concat(title.lines, body.lines[:min(capLines, len(body.lines))]), pageHeight-bottomMargin-top) < count {
+			// Keep the title with the text below it, as print does.
+			for count > 0 && title.lines[count-1].keepNext {
+				count--
+			}
+			if count == 0 && top == margin {
+				count = len(title.lines)
+			}
+		}
 		if count == 0 {
 			pages = append(pages, sheet{})
 			top = margin
@@ -545,6 +591,10 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		pages[last] = append(pages[last], region{side, top, rows})
 		top += height(rows) + columnGap
 		title.lines = title.lines[count:]
+		if len(title.lines) > 0 {
+			pages = append(pages, sheet{})
+			top = margin
+		}
 	}
 	if measuredFlow(body.lines) {
 		return placeMeasured(pages, body, columns, side, top), nil

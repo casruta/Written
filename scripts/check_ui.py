@@ -1916,6 +1916,58 @@ def gothic_title_test(b):
     expect(title).to_have_css("text-align", "center")
     p.keyboard.press("Control+Shift+1")
     expect(title).to_have_css("text-align", "left")
+    # Empty lines may come before it. Text there puts it back in its column.
+    p.keyboard.press("Control+Shift+2")
+    p.keyboard.press("Control+Home")
+    p.wait_for_timeout(300)
+    p.keyboard.press("Enter")
+    p.keyboard.press("Enter")
+    expect(l(".tiptap > .above")).to_have_count(3)
+    own = title.bounding_box()
+    assert abs(whole["width"] - own["width"]) < 1 and abs(whole["x"] - own["x"]) < 1, (whole, own)
+    expect(title).to_have_css("text-align", "center")
+    p.keyboard.press("Control+Home")
+    p.wait_for_timeout(300)
+    p.keyboard.type("x")
+    expect(l(".tiptap > .above")).to_have_count(0)
+    assert title.bounding_box()["width"] < whole["width"] / 2
+    p.keyboard.press("Backspace")
+    expect(l(".tiptap > .above")).to_have_count(3)
+    settle(p)
+    p.keyboard.press("Control+Shift+s")
+    expect(l("#status")).to_have_text("Saved")
+    settle(p)
+    word = base64.b64decode(p.evaluate("window.disk[localStorage.testname]"))
+    # Until 1.2.19 such a title stayed in the left column. Those files open in place too.
+    earlier = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as new_file, zipfile.ZipFile(earlier, "w") as old_file:
+        for part in new_file.namelist():
+            data = new_file.read(part)
+            if part == "word/document.xml":
+                data, found = re.subn(rb'<w:jc w:val="center"/><w:sectPr>.*?</w:sectPr>', b"", data)
+                assert found == 1 and data.count(b'<w:type w:val="continuous"/>') == 1
+                data = data.replace(b'<w:type w:val="continuous"/>', b"")
+            old_file.writestr(part, data)
+    for name, data in (("Below.docx", word), ("Left.docx", earlier.getvalue())):
+        choose(p, name, data)
+        expect(l("#filename")).to_have_text(name.removesuffix(".docx"))
+        expect(l("#status")).to_have_text("Saved")
+        expect(l(".tiptap > .above")).to_have_count(3)
+    p.keyboard.press("Control+Shift+1")
+    expect(l(".tiptap > .above")).to_have_count(0)
+    # Low on a printed page, the title goes to the next one with its text.
+    new()
+    p.keyboard.press("Control+Shift+2")
+    for _ in range(21):
+        p.keyboard.press("Enter")
+    p.keyboard.type("## Title")
+    p.keyboard.press("Enter")
+    p.keyboard.insert_text("The first ferry left the pier. " * 20)
+    settle(p)
+    p.keyboard.press("Control+Shift+p")
+    expect(l("#toast")).to_contain_text(".pdf")
+    lines = json.loads(p.evaluate("Object.entries(window.disk).find(x => x[0].endsWith('.pdf'))[1]"))["content"]
+    assert [n["attrs"]["flow"][0][1] for n in lines[20:]] == [0, 2, 2], lines[20:]
     # A list or quote keeps the signs.
     new()
     tool(p, "[data-act=bulletList]")

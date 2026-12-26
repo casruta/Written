@@ -431,6 +431,53 @@ func TestGothicTitle(t *testing.T) {
 			t.Fatal("not centered", row.indent, right)
 		}
 	}
+	// Empty lines before it stand above the columns too. Text there does not.
+	centered := pages[0][0].rows
+	d.Content = append([]node{block("paragraph", 0, ""), block("paragraph", 0, " ")}, d.Content...)
+	pages, err = layoutDocument(d, w.advance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := pages[0][0].rows; len(rows) != len(centered)+2 || rows[2].indent != centered[0].indent || rows[0].indent != 0 {
+		t.Fatal("not centered below empty lines")
+	}
+	d.Content[0] = block("paragraph", 0, "By me")
+	if titleAbove(d) != -1 {
+		t.Fatal("a title below text belongs in its column")
+	}
+	if d.Content[0] = block("paragraph", 0, "\ufeff"); titleAbove(d) != 2 {
+		t.Fatal("the editor treats this mark as empty")
+	}
+	// Near the end of a page, the title moves on as a whole, or as print does.
+	long := block("heading", 1, strings.Repeat("THE FERRY ", 6))
+	long.Attrs.Gothic = true
+	d.Content = []node{long, block("paragraph", 0, "Text")}
+	for range 21 {
+		d.Content = append([]node{block("paragraph", 0, "")}, d.Content...)
+	}
+	pages, err = layoutDocument(d, w.advance)
+	if err != nil || len(pages) != 2 || len(pages[0][0].rows) != 21 || len(pages[1][0].rows) < 2 {
+		t.Fatal("split title", err, len(pages))
+	}
+	// One that fits without its text goes with the text.
+	d.Content[21] = title
+	d.Content = append([]node{block("paragraph", 0, "")}, d.Content...)
+	pages, err = layoutDocument(d, w.advance)
+	if err != nil || len(pages) != 2 || len(pages[0][0].rows) != 22 || len(pages[1]) != 2 {
+		t.Fatal("title without its text", err, len(pages))
+	}
+	d.Content = d.Content[1:]
+	for i := range 21 {
+		d.Content[i].Attrs.Flow = [][2]int{{0, 0}}
+	}
+	d.Content[20].Attrs.Flow = [][2]int{{0, 2}}
+	d.Content[21] = title
+	d.Content[21].Attrs.Flow = [][2]int{{0, 2}}
+	d.Content[22].Attrs.Flow = [][2]int{{0, 2}}
+	pages, err = layoutDocument(d, w.advance)
+	if err != nil || len(pages) != 2 || len(pages[0][0].rows) != 20 || len(pages[1]) != 2 {
+		t.Fatal("the title is not where print has it", err, len(pages))
+	}
 	source, _ := json.Marshal(map[string]any{"type": "doc", "content": []any{map[string]any{
 		"type": "heading", "attrs": map[string]any{"level": 1, "gothic": true},
 		"content": []any{map[string]any{"type": "text", "text": "THE FERRY — Паром ∀"}}}}})
