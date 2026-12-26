@@ -5,11 +5,12 @@ import {
   columnCount,
   dropCap,
   dropCapSize,
-  gothicTitle,
   hasGothicTitle,
+  looks,
   templateKey,
   templates,
   type Columns,
+  type Look,
   type Node,
 } from './model.ts'
 
@@ -88,11 +89,13 @@ function escape(s: string) {
 export type WordLayout = 'left' | 'narrow' | 'balanced' | 'center' | 'legacy'
 const fonts = (face: string) =>
   '<w:rFonts w:ascii="' + face + '" w:hAnsi="' + face + '" w:cs="' + face + '"/>'
-function styles(doc: Node, layout: WordLayout, title: typeof gothicTitle) {
-  const pair = templates[templateKey(doc.attrs?.template)]
-  const font = fonts(pair.body)
-  // Retain the original XML for existing mono documents.
-  const headingFont = pair.body === pair.heading ? '' : fonts(pair.heading)
+function styles(doc: Node, layout: WordLayout, look: Look) {
+  const template = templateKey(doc.attrs?.template)
+  const heading = look.headings[template]
+  const body = templates[template].body
+  const font = fonts(body)
+  // Earlier mono documents name their one font once.
+  const headingFont = body === heading ? '' : fonts(heading)
   const base =
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>' +
     '<w:pPr><w:spacing w:after="160" w:line="288" w:lineRule="auto"/>' +
@@ -137,8 +140,8 @@ function styles(doc: Node, layout: WordLayout, title: typeof gothicTitle) {
     ? '<w:style w:type="paragraph" w:styleId="GothicTitle"><w:name w:val="Gothic Title"/>' +
       '<w:basedOn w:val="Title"/><w:next w:val="Normal"/><w:qFormat/>' +
       '<w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>' +
-      fonts(title.font) +
-      `<w:b w:val="0"/><w:sz w:val="${Math.round(22 * title.size)}"/></w:rPr></w:style>`
+      fonts(look.title.font) +
+      `<w:b w:val="0"/><w:sz w:val="${Math.round(22 * look.title.size)}"/></w:rPr></w:style>`
     : ''
   return (
     xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + cap + gothic + '</w:styles>'
@@ -339,7 +342,7 @@ function documentBody(doc: Node, layout: WordLayout) {
 export function parts(
   doc: Node,
   layout: WordLayout = 'left',
-  title = gothicTitle,
+  look = looks[0],
 ): Record<string, string> {
   const { body, nums } = documentBody(doc, layout)
   return {
@@ -351,7 +354,7 @@ export function parts(
     ]),
     'word/document.xml': body,
     'word/numbering.xml': nums,
-    'word/styles.xml': styles(doc, layout, title),
+    'word/styles.xml': styles(doc, layout, look),
   }
 }
 export function encodeWord(doc: Node): Uint8Array {

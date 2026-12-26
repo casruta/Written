@@ -1405,10 +1405,10 @@ def screenshot_test(b):
     l("#accept").click()
     check_picture(1080, 1350)
     expect(l("#status")).to_have_text("Saved")
-    for preset, heading, body in (
-        ("essay", "IBM Plex Sans", "IBM Plex Serif"),
-        ("brief", "IBM Plex Serif", "IBM Plex Sans"),
-        ("mono", "Fira Code", "Fira Code"),
+    for preset, heading, body, earlier in (
+        ("essay", "Libre Franklin", "IBM Plex Serif", "IBM Plex Sans"),
+        ("brief", "Newsreader", "IBM Plex Sans", "IBM Plex Serif"),
+        ("mono", "Fira Sans", "Fira Code", ""),
     ):
         tool(p, "button[data-template=" + preset + "]")
         expect(l("html")).to_have_attribute("data-template", preset)
@@ -1433,6 +1433,27 @@ def screenshot_test(b):
         expect(l("#status")).to_have_text("Saved")
         expect(l("html")).to_have_attribute("data-template", preset)
         expect(l("html")).to_have_attribute("data-columns", "2")
+        # A file from 1.2.18 or earlier, which had another heading font, opens in place.
+        file = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(data))) as z, zipfile.ZipFile(file, "w") as old:
+            for part in z.namelist():
+                content = z.read(part)
+                if part == "word/styles.xml":
+                    content, found = re.subn(
+                        rf'<w:rFonts w:ascii="{heading}"[^>]*/>'.encode(),
+                        f'<w:rFonts w:ascii="{earlier}" w:hAnsi="{earlier}" w:cs="{earlier}"/>'.encode()
+                        if earlier
+                        else b"",
+                        content,
+                    )
+                    assert found == 3, found
+                old.writestr(part, content)
+        choose(p, "Earlier.docx", file.getvalue())
+        expect(l("#filename")).to_have_text("Earlier")
+        expect(l("#status")).to_have_text("Saved")
+        expect(l("html")).to_have_attribute("data-template", preset)
+        choose(p, name, base64.b64decode(data))
+        expect(l("#filename")).to_have_text(name.removesuffix(".docx"))
         capture(True)
         check_picture(1920, 1500)
     p.evaluate("window.failImage=true")
@@ -1477,7 +1498,7 @@ def reading_test(b):
           const title = getComputedStyle(document.querySelector('.tiptap h1'))
           const em = (s) => s.letterSpacing === 'normal' ? 0
             : Math.round(1000 * parseFloat(s.letterSpacing) / parseFloat(s.fontSize)) / 1000
-          return {color: css.color, weight: css.fontWeight, spacing: em(css), title: em(title),
+          return {color: css.color, weight: css.fontWeight, spacing: em(css), title: em(title), kerned: title.fontKerning,
             joined: css.fontVariantLigatures === 'common-ligatures' && css.fontFeatureSettings === 'normal'}
         }""")
 
@@ -1510,7 +1531,8 @@ def reading_test(b):
                 "color": gray if mode == "dark" else black,
                 "weight": "450" if mono and mode == "light" else "400",
                 "spacing": 0,
-                "title": -0.025 if mono else -0.026,
+                "title": -0.025 if template == "essay" else -0.015,
+                "kerned": "normal",
                 "joined": not mono,
             }, (template, mode, style())
             # Paper keeps its own type, whatever the screen shows.
@@ -1519,7 +1541,8 @@ def reading_test(b):
                 "color": black,
                 "weight": "400",
                 "spacing": 0.008 if mono else 0,
-                "title": -0.047 if mono else -0.026,
+                "title": -0.025 if template == "essay" else -0.015,
+                "kerned": "none",
                 "joined": False,
             }, (template, mode, style())
             p.emulate_media(media="screen")
@@ -1802,13 +1825,15 @@ def gothic_title_test(b):
     expect(l("#status")).to_have_text("Saved")
     expect(title).to_have_count(1)
     assert p.evaluate(draft) == before
-    # A file from 1.2.17, whose title had a typeface of its own, opens in place too.
+    # A file from 1.2.17, which had other fonts for this title and the headings, opens in place too.
     earlier = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(word)) as new_file, zipfile.ZipFile(earlier, "w") as old_file:
         for part in new_file.namelist():
             data = new_file.read(part)
             if part == "word/styles.xml":
                 assert data.count(b"Manufacturing Consent") == 3 and data.count(b'<w:sz w:val="62"/>') == 1
+                data, found = re.subn(rb'(<w:rFonts w:[^/]*)', lambda m: m[1].replace(b"Newsreader", b"IBM Plex Serif"), data)
+                assert found == 5 and b"Newsreader" not in data
                 data = data.replace(b"Manufacturing Consent", b"Written Fraktur")
                 data = data.replace(b'<w:sz w:val="62"/>', b'<w:sz w:val="55"/>')
             old_file.writestr(part, data)

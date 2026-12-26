@@ -1,4 +1,4 @@
-WRITTEN 1.2.18
+WRITTEN 1.2.19
 A quiet writing app for Windows
 
 OPEN
@@ -49,9 +49,9 @@ it. If part of it would be off the screen, the window moves to fit.
 Choose a template for the whole document. Your words and punctuation
 stay the same.
 
-Mono     Fira Code for headings and text. Useful for aligned numbers.
-Essay    IBM Plex Sans headings with IBM Plex Serif text.
-Brief    IBM Plex Serif headings with IBM Plex Sans text.
+Mono     Fira Sans headings with Fira Code text, for aligned numbers.
+Essay    Libre Franklin headings with IBM Plex Serif text.
+Brief    Newsreader headings with IBM Plex Sans text.
 
 The writing area sits in the middle of the window. Titles and
 paragraphs align left. Choose 1 column or 2 columns in the menu.
