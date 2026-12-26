@@ -108,7 +108,7 @@ const controls = byId('controls')
 // Set once a pointer has chosen something, when the next key is for the text.
 let chosen = false
 // What places the menu and its button.
-const held = ['--measure', '--button', '--button-left']
+const held = ['--measure', '--button', '--button-left', '--panel']
 
 export const menuOpen = () => toggle.getAttribute('aria-expanded') === 'true'
 

@@ -74,6 +74,7 @@
   --measure: 700px;
   --button: 52px;
   --button-left: 10px;
+  --panel: 188px;
   --clearance: 52px;
   --footer: 36px;
   --edge: clamp(24px, 3.3vw, 51px);
@@ -99,6 +100,8 @@
 :root[data-columns='2'] {
   --side: max(var(--edge), (100vw - 700px) / 2);
   --measure: calc(100vw - 2 * min(45px, var(--side)));
+  /* The open menu covers the text here, so it can take its full width. */
+  --panel: 222px;
 }
 /* The Menu button has to fit in that margin, clear of the text. */
 :root[data-columns='2']:not(.touch) {
@@ -221,8 +224,12 @@ button > * {
   padding: 0;
   font-size: 13px;
 }
+/* Page numbers in the left margin scroll behind the word. */
+:where(:root[data-columns='2']) button:where(#menu-button) {
+  background: var(--paper);
+}
 #menu {
-  --width: min(100vw - 20px, clamp(188px, var(--side-margin) - 32px, 222px));
+  --width: min(100vw - 20px, clamp(var(--panel), var(--side-margin) - 32px, 222px));
   top: calc(var(--menu-top) + 40px);
   max-height: calc(100vh - var(--menu-top) - 52px);
   overflow-y: auto;

@@ -332,6 +332,7 @@ def check_layout(p):
     original = p.viewport_size
     toggle = p.locator("#menu-button")
     menu = p.locator("#menu")
+    two = p.locator("html").get_attribute("data-columns") == "2"
     for width in [320, 390, 480, 520, 620, 720, 805, 861, 970, 1024, 1120, 1161, 1239, 1440, 1920]:
         height = 420 if width <= 480 else 881 if width >= 1161 else 790
         p.set_viewport_size({"width": width, "height": height})
@@ -346,26 +347,33 @@ def check_layout(p):
         text = p.locator(".tiptap").bounding_box()
         button = toggle.bounding_box()
         # Center the button between the left window edge and the first letter.
-        expected = max(10, (text["x"] - button["width"]) / 2)
+        expected = max(2 if two else 10, (text["x"] - button["width"]) / 2)
         assert abs(button["x"] - expected) < 0.05, (width, button, text)
+        if two:
+            # A page number that scrolls past stays hidden behind the word.
+            expect(toggle).to_have_css(
+                "background-color", p.evaluate("getComputedStyle(document.body).backgroundColor")
+            )
         toggle.click()
         expect(toggle).to_have_attribute("aria-expanded", "true")
         assert text == p.locator(".tiptap").bounding_box()
         assert button == toggle.bounding_box()
-        if width >= 1120:
+        if two:
+            assert menu.bounding_box()["width"] == 222, width
+        elif width >= 1120:
             box = menu.bounding_box()
             assert abs(box["x"] * 2 + box["width"] - text["x"]) < 0.05
         for group in ("files", "styles", "layout", "view"):
             expect(p.locator("#" + group)).to_be_visible()
-        assert menu.evaluate("""el => {
+        assert menu.evaluate("""(el, two) => {
           const box = el.getBoundingClientRect()
           const buttons = [...el.querySelectorAll('button')].filter(b => b.offsetWidth)
           return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
             && box.top >= document.querySelector('#menu-button').getBoundingClientRect().bottom
             && el.scrollWidth <= el.clientWidth + 1
             && buttons.every(b => b.scrollWidth <= b.clientWidth + 1)
-            && (innerWidth < 1120 || box.right < document.querySelector('.tiptap').getBoundingClientRect().left)
-        }"""), width
+            && (two || innerWidth < 1120 || box.right < document.querySelector('.tiptap').getBoundingClientRect().left)
+        }""", two), width
         p.keyboard.press("ArrowUp")
         expect(p.locator("[data-theme=auto]")).to_be_focused()
         expect(p.locator("[data-theme=auto]")).to_be_in_viewport()
@@ -1539,6 +1547,9 @@ def reading_test(b):
     # The menu still fits beside the narrower column.
     tool(p, "button[data-template=essay]")
     check_layout(p)
+    p.keyboard.press("Control+Shift+2")
+    check_layout(p)
+    p.keyboard.press("Control+Shift+1")
     assert not errors, errors
     print("Text color, weight, spacing, line length and unchanged print type passed.", flush=True)
     ctx.close()
