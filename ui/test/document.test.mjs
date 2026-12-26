@@ -203,6 +203,7 @@ test('a Gothic title has its own Word style and keeps the typed signs in Markdow
   // Above two columns it is centered.
   const centered = (doc) => parts({ ...doc, attrs: { columns: 2 } })['word/document.xml'].includes('<w:jc w:val="center"/><w:sectPr>')
   assert.ok(centered(essay) && !centered(ordinary))
+  assert.doesNotMatch(parts({ ...doc(title(true)), attrs: { columns: 2 } })['word/document.xml'], /<w:jc /)
   assert.doesNotMatch(word['word/document.xml'], /<w:jc /)
   // In a quote, its style is still defined. Bold is kept without thickening it.
   const quoted = doc({ type: 'blockquote', content: [title(true)] })

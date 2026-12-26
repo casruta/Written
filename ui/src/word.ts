@@ -310,8 +310,9 @@ function documentBody(doc: Node, layout: WordLayout) {
     if (num && !continuation)
       props += '<w:numPr><w:ilvl w:val="' + depth + '"/><w:numId w:val="' + num + '"/></w:numPr>'
     if (continuation) props += '<w:ind w:left="' + (depth + 1) * 500 + '"/>'
-    // Above two columns, a Gothic title stands in the middle.
-    if (columns === 2 && n === first && n.attrs?.gothic) props += '<w:jc w:val="center"/>'
+    // Above two columns, a Gothic title stands in the middle. Alone in the
+    // document it has no section of its own, only the left column.
+    if (spanTitle && n === first && n.attrs?.gothic) props += '<w:jc w:val="center"/>'
     if (spanTitle && n === first) props += section(1, false, layout, wide)
     paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map((child) => run(child, '', '', n.attrs?.gothic ? '<w:bCs/>' : '<w:b/>')).join('') + '</w:p>'
   }
