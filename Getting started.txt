@@ -1,4 +1,4 @@
-WRITTEN 1.2.17
+WRITTEN 1.2.18
 A quiet writing app for Windows
 
 OPEN
