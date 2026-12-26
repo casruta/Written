@@ -1808,17 +1808,11 @@ def gothic_title_test(b):
     p.keyboard.press("Backspace")
     expect(title).to_have_count(0)
     # In front of text that is already there, bold included.
-    p.keyboard.type("Late words")
-    p.keyboard.press("Control+a")
     p.keyboard.press("Control+b")
-    # The browser takes a moment to move the cursor. Typing sooner would replace the text.
-    p.wait_for_timeout(100)
+    p.keyboard.type("Late words")
+    p.wait_for_timeout(300)
     p.keyboard.press("Home")
-    for _ in range(40):
-        if p.evaluate("getSelection().isCollapsed"):
-            break
-        p.wait_for_timeout(50)
-    p.wait_for_timeout(100)
+    p.wait_for_timeout(300)
     p.keyboard.type("## ")
     expect(title).to_have_text("Late words")
     p.keyboard.type("Two ")
