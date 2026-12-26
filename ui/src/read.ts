@@ -206,7 +206,7 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
   const layouts: WordLayout[] =
     alignment === 'left'
       ? columns === 2
-        ? ['left', 'balanced']
+        ? ['left', 'narrow', 'balanced']
         : ['left']
       : [alignment === 'center' ? 'center' : 'legacy']
   const ours =

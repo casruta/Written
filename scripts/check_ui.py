@@ -171,7 +171,7 @@ def menu_test(b):
     p.keyboard.insert_text("A quiet crossing")
     p.keyboard.press("Shift+Home")
     toggle.click()
-    place = menu.bounding_box()
+    place, spot = menu.bounding_box(), toggle.bounding_box()
     # Essay is narrower than Mono with one column, which moves the margin.
     for button, state in [
         ("#two", "data-columns=2"),
@@ -186,7 +186,7 @@ def menu_test(b):
         if state:
             expect(l("html")).to_have_attribute(*state.split("="))
         expect(toggle).to_have_attribute("aria-expanded", "true")
-        assert menu.bounding_box() == place, button
+        assert menu.bounding_box() == place and toggle.bounding_box() == spot, button
         expect(text).to_be_focused()
     expect(l(".tiptap h1 strong")).to_have_text("A quiet crossing")
     # A click between the buttons keeps the menu and the selection.
@@ -285,6 +285,7 @@ def menu_test(b):
 
 def check_margins(p):
     original = p.viewport_size
+    two = p.locator("html").get_attribute("data-columns") == "2"
     cases = [
         (390, 18), (440, 18), (441, 24), (480, 24), (740, 24.42),
         (1000, 150), (1232, 266), (1239, 269.5), (1440, 370), (1920, 610),
@@ -297,8 +298,19 @@ def check_margins(p):
           const text = el.getBoundingClientRect()
           return [text.left, innerWidth - text.right, text.top + scroll.scrollTop]
         }""")
-        assert max(abs(left - expected), abs(right - expected)) < 0.05, (width, left, right)
-        # The top matches the sides, up to a third of the window height.
+        side = min(45, expected) if two else expected
+        assert max(abs(left - side), abs(right - side)) < 0.05, (width, left, right)
+        if two and side == 45:
+            # The word Menu stays clear of the lines that scroll past it.
+            word = p.locator("#menu-button").evaluate("""el => {
+              const range = document.createRange()
+              range.selectNodeContents(el)
+              const box = range.getBoundingClientRect()
+              return [box.left, box.right, el.getBoundingClientRect().right]
+            }""")
+            assert 2 < word[0] and word[1] < word[2] < left, (width, word)
+        # The top matches the sides of one column, up to a third of the window
+        # height, and two columns keep it.
         wanted = max(110 if height == 881 else 78, min(expected, height / 3))
         assert abs(top - wanted) < 0.05, (width, top, wanted)
     p.set_viewport_size(original)
@@ -610,7 +622,7 @@ def desktop_test(b):
         for value in [
             'w:val="Title"',
             "<w:b/>",
-            'w:top="2160" w:right="2160" w:bottom="720" w:left="2160"',
+            'w:top="2160" w:right="675" w:bottom="720" w:left="675"',
             "Montréal &amp; São Paulo",
             '<w:cols w:num="2"',
             '<w:type w:val="continuous"',
@@ -623,10 +635,11 @@ def desktop_test(b):
     expect(loc("#status")).to_have_text("New document")
     p.keyboard.press("Control+z")
     assert not loc(".tiptap").inner_text().strip()
-    # The format before 1.2.11 and both older half-inch formats should open in
-    # place with the new view. All three ended with an extra section.
+    # The formats before 1.2.16 and 1.2.11 and both older half-inch formats should
+    # open in place with the new view. The last three ended with an extra section.
     left = b'<w:jc w:val="left"/>'
     for name, alignment, margin in [
+        ("Narrow", left, b'="2160"'),
         ("Balanced", left, b'="2160"'),
         ("Legacy", b"", b'="720"'),
         ("Centered", b'<w:jc w:val="center"/>', b'="720"'),
@@ -636,10 +649,11 @@ def desktop_test(b):
             for path in src.namelist():
                 data = src.read(path)
                 if path == "word/document.xml":
-                    section = data[data.rindex(b"<w:sectPr>") : data.index(b"</w:body>")]
-                    end = data.rindex(b"</w:pPr>")
-                    data = data[:end] + section + data[end:]
-                    data = data.replace(b'="2160"', margin)
+                    if name != "Narrow":
+                        section = data[data.rindex(b"<w:sectPr>") : data.index(b"</w:body>")]
+                        end = data.rindex(b"</w:pPr>")
+                        data = data[:end] + section + data[end:]
+                    data = data.replace(b'="2160"', margin).replace(b'="675"', margin)
                 if path == "word/styles.xml":
                     data = data.replace(left, alignment)
                     if name == "Centered":
@@ -1347,7 +1361,9 @@ def screenshot_test(b):
     def check_picture(width, height):
         expect(l("#toast")).to_be_visible(timeout=8000)
         expect(l("#toast")).to_contain_text(".png")
-        size, colors = p.evaluate("""async ()=>{
+        # Two columns begin further left than the button area reaches with one.
+        blank = min(200, int(l(".tiptap").bounding_box()["x"] * 2) - 4)
+        size, colors = p.evaluate("""async blank=>{
             const d=Object.entries(window.disk).filter(x=>x[0].endsWith('.png')).at(-1)[1]
             const img=new Image()
             img.src='data:image/png;base64,'+d
@@ -1359,13 +1375,13 @@ def screenshot_test(b):
             g.drawImage(img,0,0)
             const pixels=g.getImageData(0,0,img.width,Math.min(img.height,450)).data
             // Both the top margin and the entire button area must be blank.
-            for(let y=0;y<450;y++) for(let x=0;x<(y<80?img.width:200);x++) {
+            for(let y=0;y<450;y++) for(let x=0;x<(y<80?img.width:blank);x++) {
                 if(pixels[0]!==pixels[(y*img.width+x)*4]) throw Error("Unexpected controls in PNG")
             }
             let different=0
             for(let i=0;i<pixels.length;i+=4) if(pixels[0]!==pixels[i])different++
             return [[img.width,img.height], different]
-        }""")
+        }""", blank)
         assert size == [width, height] and colors > 100, (size, colors)
         assert l(".tiptap").inner_text() == text
 
@@ -1517,7 +1533,7 @@ def reading_test(b):
         assert width == (700 if mono else 600), (template, width)
         p.keyboard.press("Control+Shift+2")
         expect(p.locator("html")).to_have_attribute("data-columns", "2")
-        assert p.locator(".tiptap").bounding_box()["width"] == 700, template
+        assert p.locator(".tiptap").bounding_box()["width"] == p.viewport_size["width"] - 90, template
         p.keyboard.press("Control+Shift+1")
         expect(p.locator("html")).to_have_attribute("data-columns", "1")
     # The menu still fits beside the narrower column.
