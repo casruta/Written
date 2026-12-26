@@ -385,7 +385,7 @@ func TestGothicTitle(t *testing.T) {
 	fonts := Fonts{
 		Mono:     read("firacode/distr/ttf/FiraCode-Regular.ttf"),
 		MonoBold: read("firacode/distr/ttf/FiraCode-Bold.ttf"),
-		Title:    read("../fonts/WrittenFraktur.ttf"),
+		Gothic:   read("@expo-google-fonts/manufacturing-consent/400Regular/ManufacturingConsent_400Regular.ttf"),
 	}
 	title := block("heading", 1, "THE FERRY — Паром")
 	title.Attrs.Gothic = true
@@ -403,8 +403,8 @@ func TestGothicTitle(t *testing.T) {
 	// A character that the Gothic face lacks comes from the heading face.
 	for _, row := range rows {
 		for _, g := range row.chars {
-			want := w.title
-			if g.ch > 0x3ff && g.ch < 0x500 {
+			want := w.gothic
+			if g.ch == '—' || g.ch > 0x3ff && g.ch < 0x500 {
 				want = w.heading
 			}
 			if w.font(g, true) != want {

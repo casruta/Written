@@ -1781,8 +1781,8 @@ def gothic_title_test(b):
               const css = getComputedStyle(e), text = getComputedStyle(e.parentNode)
               return [css.fontFamily, parseFloat(css.fontSize), parseFloat(text.fontSize), css.letterSpacing]
             }""")
-            assert face.startswith('"Written Fraktur"') and spacing in ("0px", "normal"), (face, spacing)
-            assert abs(size / body - 2.5) < 0.01, (template, media, size, body)
+            assert face.startswith('"Manufacturing Consent"') and spacing in ("0px", "normal"), (face, spacing)
+            assert abs(size / body - 2.8) < 0.01, (template, media, size, body)
     # It survives Word, the draft and a restart, and Markdown has the signs back.
     settle(p)
     p.keyboard.press("Control+s")
@@ -1801,6 +1801,20 @@ def gothic_title_test(b):
     expect(l("#filename")).to_have_text("Again")
     expect(l("#status")).to_have_text("Saved")
     expect(title).to_have_count(1)
+    assert p.evaluate(draft) == before
+    # A file from 1.2.17, whose title had a typeface of its own, opens in place too.
+    earlier = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as new_file, zipfile.ZipFile(earlier, "w") as old_file:
+        for part in new_file.namelist():
+            data = new_file.read(part)
+            if part == "word/styles.xml":
+                assert data.count(b"Manufacturing Consent") == 3 and data.count(b'<w:sz w:val="62"/>') == 1
+                data = data.replace(b"Manufacturing Consent", b"Written Fraktur")
+                data = data.replace(b'<w:sz w:val="62"/>', b'<w:sz w:val="55"/>')
+            old_file.writestr(part, data)
+    choose(p, "Earlier.docx", earlier.getvalue())
+    expect(l("#filename")).to_have_text("Earlier")
+    expect(l("#status")).to_have_text("Saved")
     assert p.evaluate(draft) == before
     # Title in the menu gives the ordinary one.
     p.keyboard.press("Control+Home")

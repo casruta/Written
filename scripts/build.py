@@ -71,7 +71,6 @@ def licenses():
         version = json.loads((folder / "package.json").read_text(encoding="utf-8"))["version"]
         include(name + " " + version, folder)
     include("Manufacturing Consent, the font behind the W in the icon", ROOT / "build")
-    include("Written Fraktur, changed from UnifrakturMaguntia, for the Gothic title", UI / "fonts")
     text = f"Written {VERSION}   |   Third-party notices\n\n"
     for material, uses in groups.items():
         text += "\n".join(uses) + "\n" + "─" * 64 + "\n" + material + "\n\n"
@@ -96,8 +95,6 @@ def word_fonts():
     name = "ManufacturingConsent_400Regular.ttf"
     yield package / "400Regular" / name, name
     yield package / "LICENSE_FONT", "Manufacturing-Consent-LICENSE.txt"
-    yield UI / "fonts" / "WrittenFraktur.ttf", "WrittenFraktur.ttf"
-    yield UI / "fonts" / "LICENSE_FONT", "Written-Fraktur-LICENSE.txt"
     for weight in ("Regular", "Bold"):
         name = f"FiraCode-{weight}.ttf"
         yield root / "firacode" / "distr" / "ttf" / name, name
@@ -218,7 +215,6 @@ def source():
         "docs/images/*.png",
         "ui/test/*.test.mjs",
         "ui/web/*",
-        "ui/fonts/*",
     ):
         names.extend(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern) if p.is_file())
     with zipfile.ZipFile(
