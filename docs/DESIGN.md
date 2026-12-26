@@ -11,7 +11,7 @@ The values come from [written.css](../ui/src/written.css). If the two differ, th
 3. **One place for controls.** Everything is in a single menu. There are no toolbars, tabs, sidebars or floating buttons. The page number is the one label that stays below the text, and it opens the pages.
 4. **Nothing moves the text.** Menus and messages open over the page and never push it.
 5. **Labels are words.** Buttons say what they do. Only the window buttons use icons.
-6. **Leave the writer's words alone.** No spelling marks, suggestions or automatic formatting.
+6. **Leave the writer's words alone.** No spelling marks, suggestions or automatic formatting. The one exception is `##`, which the writer types to ask for a Gothic title.
 
 ## Color
 
@@ -48,7 +48,8 @@ The interface is always in Fira Code. A document uses one of three pairs:
 - Essay and Brief run about 70 characters a line. Two columns use the full 700px in every template.
 - Headings are close to the text in size and tighter in spacing. In Mono, the three levels are 1.94, 1.4 and 1.16 times the body size at weight 570. Essay and Brief use weight 700, with titles at 2.05 and 2.25 times.
 - Text is aligned left, never justified.
-- A document can open with a Gothic drop cap, off by default. The letter is Manufacturing Consent, the font of the W in the icon, in the color of the text. It reaches from the top of the first line to the third baseline. This is the only place the text uses a fourth typeface.
+- A document can open with a Gothic drop cap, off by default. The letter is Manufacturing Consent, the font of the W in the icon, in the color of the text. It reaches from the top of the first line to the third baseline.
+- `##` and a space at the start of a paragraph make it a Gothic title. The signs disappear and the capitals stay as typed. It is 2.8 times the body size with a line height of 1.1, no added tracking, and half its size as space above and below. It looks the same in every template and on paper. Characters the typeface lacks come from the heading font. The drop cap and this title are the only places the text uses a fourth typeface.
 - Fira Code shows every character separately. Essay and Brief join letters such as fi.
 
 ## Space and shape

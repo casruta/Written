@@ -1721,6 +1721,118 @@ def drop_cap_test(b):
     print("Drop cap typing, layout, undo, Word and new documents passed.", flush=True)
 
 
+def gothic_title_test(b):
+    ctx = b.new_context(viewport={"width": 1120, "height": 790}, reduced_motion="reduce")
+    p, errors = render(ctx)
+    l = p.locator
+    title = l(".tiptap h1.gothic")
+    draft = "JSON.parse(localStorage.testdraft).doc"
+
+    def new():
+        settle(p)
+        p.keyboard.press("Control+n")
+        l("#discard").click()
+        expect(l("#status")).to_have_text("New document")
+        settle(p)
+
+    p.keyboard.type("## THIS IS THE TITLE OF THE ESSAY")
+    expect(title).to_have_text("THIS IS THE TITLE OF THE ESSAY")
+    p.keyboard.press("Enter")
+    p.keyboard.type("The text begins. ## stays here, and so does")
+    for line in ("# one", "### three", "##none", " ## space"):
+        p.keyboard.press("Enter")
+        p.keyboard.type(line)
+    expect(l(".tiptap h1, .tiptap h2, .tiptap h3")).to_have_count(1)
+    assert l(".tiptap p").all_text_contents() == [
+        "The text begins. ## stays here, and so does", "# one", "### three", "##none", " ## space"
+    ]
+    # Pasted signs stay too.
+    p.keyboard.press("Enter")
+    p.evaluate("""() => {
+      const d = new DataTransfer()
+      d.setData('text/plain', '## pasted')
+      document.querySelector('.tiptap').dispatchEvent(
+        new ClipboardEvent('paste', {bubbles: true, cancelable: true, clipboardData: d}))
+    }""")
+    expect(l(".tiptap p").last).to_have_text("## pasted")
+    # The same face and size in every template, on screen and on paper.
+    for template in ("mono", "essay", "brief"):
+        tool(p, "button[data-template=" + template + "]")
+        for media in ("print", "screen"):
+            p.emulate_media(media=media)
+            face, size, body, spacing = title.evaluate("""e => {
+              const css = getComputedStyle(e), text = getComputedStyle(e.parentNode)
+              return [css.fontFamily, parseFloat(css.fontSize), parseFloat(text.fontSize), css.letterSpacing]
+            }""")
+            assert face.startswith('"Manufacturing Consent"') and spacing in ("0px", "normal"), (face, spacing)
+            assert abs(size / body - 2.8) < 0.01, (template, media, size, body)
+    # It survives Word, the draft and a restart, and Markdown has the signs back.
+    settle(p)
+    p.keyboard.press("Control+s")
+    expect(l("#status")).to_have_text("Saved")
+    name = p.evaluate("localStorage.testname")
+    word = base64.b64decode(p.evaluate("name => window.disk[name]", name))
+    before = p.evaluate(draft)
+    settle(p)
+    p.keyboard.press("Control+Shift+m")
+    expect(l("#toast")).to_contain_text(".md")
+    md = p.evaluate("Object.entries(window.disk).find(x => x[0].endsWith('.md'))[1]")
+    assert md.startswith("## THIS IS THE TITLE OF THE ESSAY\nThe text begins."), md
+    p.reload()
+    expect(title).to_have_count(1)
+    choose(p, "Again.docx", word)
+    expect(l("#filename")).to_have_text("Again")
+    expect(l("#status")).to_have_text("Saved")
+    expect(title).to_have_count(1)
+    assert p.evaluate(draft) == before
+    # Title in the menu gives the ordinary one.
+    p.keyboard.press("Control+Home")
+    tool(p, "[data-act=title]")
+    expect(title).to_have_count(0)
+    expect(l(".tiptap h1")).to_have_text("THIS IS THE TITLE OF THE ESSAY")
+    new()
+    # Undo takes back the title first, then the change, and typing on leaves the signs.
+    p.keyboard.type("## A title")
+    p.keyboard.press("Control+z")
+    expect(title).to_have_text("")
+    p.keyboard.press("Control+z")
+    expect(title).to_have_count(0)
+    assert l(".tiptap p").text_content() == "## "
+    p.keyboard.type("as typed")
+    assert l(".tiptap p").text_content() == "## as typed"
+    expect(title).to_have_count(0)
+    new()
+    # Backspace in an empty title gives an ordinary paragraph.
+    p.keyboard.type("## ")
+    expect(title).to_have_count(1)
+    p.keyboard.press("Backspace")
+    expect(title).to_have_count(0)
+    # In front of text that is already there, bold included.
+    p.keyboard.type("Late words")
+    p.keyboard.press("Control+a")
+    p.keyboard.press("Control+b")
+    # The browser takes a moment to move the cursor. Typing sooner would replace the text.
+    p.wait_for_timeout(100)
+    p.keyboard.press("Home")
+    for _ in range(40):
+        if p.evaluate("getSelection().isCollapsed"):
+            break
+        p.wait_for_timeout(50)
+    p.wait_for_timeout(100)
+    p.keyboard.type("## ")
+    expect(title).to_have_text("Late words")
+    p.keyboard.type("Two ")
+    expect(title).to_have_text("Two Late words")
+    # A list or quote keeps the signs.
+    new()
+    tool(p, "[data-act=bulletList]")
+    p.keyboard.type("## item")
+    expect(l(".tiptap li")).to_have_text("## item")
+    assert not errors, errors
+    ctx.close()
+    print("Gothic title typing, undo, templates, paper, Word and Markdown passed.", flush=True)
+
+
 def foreign_word_test(b):
     """Words in a file from Word itself arrive once each, with nothing left out."""
     ctx = b.new_context(reduced_motion="reduce")
@@ -2017,6 +2129,7 @@ if __name__ == "__main__":
         screenshot_test(browser)
         reading_test(browser)
         drop_cap_test(browser)
+        gothic_title_test(browser)
         foreign_word_test(browser)
         previous_test(browser)
         update_click_test(browser)

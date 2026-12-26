@@ -131,9 +131,10 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
     const number = child(props, 'numPr')
     const id = value(child(number, 'numId'))
     const depth = Math.min(8, Math.max(0, Math.trunc(Number(value(child(number, 'ilvl'))) || 0)))
-    const level = ({ title: 1, heading1: 2, heading2: 3, heading3: 3 } as Record<string, number>)[
-      style
-    ]
+    const gothic = style === 'gothictitle'
+    const level = gothic
+      ? 1
+      : ({ title: 1, heading1: 2, heading2: 3, heading3: 3 } as Record<string, number>)[style]
     const content = joined(cap, inline(p))
     cap = []
     // A tracked move of a whole paragraph leaves only its empty shell behind.
@@ -144,7 +145,9 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
       capText ||= content.map((n) => n.text ?? '').join('')
       continue
     }
-    const para: Node = level ? { type: 'heading', attrs: { level } } : { type: 'paragraph' }
+    const para: Node = level
+      ? { type: 'heading', attrs: gothic ? { level, gothic } : { level } }
+      : { type: 'paragraph' }
     if (content.length) para.content = content
     const quote = style === 'quote' || style === 'intensequote'
     if (id && id !== '0') {

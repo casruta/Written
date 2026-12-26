@@ -33,7 +33,7 @@ type node struct {
 	Attrs struct {
 		Columns, Level, Start int
 		Template              string
-		DropCap               bool
+		DropCap, Gothic       bool
 		// Where each line of a paragraph starts, counted in UTF-16 units as in
 		// the editor, and the column of the document that it falls in. The editor
 		// adds these so that the PDF breaks lines and pages where print does.
@@ -44,9 +44,9 @@ type node struct {
 	Content []node
 }
 type glyph struct {
-	ch        rune
-	bold, cap bool
-	tab       bool // the first of the four spaces that stand for a tab
+	ch           rune
+	bold, gothic bool
+	tab          bool // the first of the four spaces that stand for a tab
 }
 
 // dropCap is a large Gothic first letter beside the first three lines.
@@ -56,6 +56,9 @@ type dropCap struct {
 }
 
 const capLines = 3
+
+// The Gothic title of written.css, in ems of the body text and of its own size.
+const gothicSize, gothicStep = 2.8, 1.1
 
 type line struct {
 	chars                             []glyph
@@ -135,7 +138,7 @@ func (f *flow) measureCap(text string, leading float64) *dropCap {
 		c.drop -= height - top*c.size
 	}
 	for _, ch := range text {
-		c.width += f.advance(glyph{ch: ch, cap: true}, false) * c.size
+		c.width += f.advance(glyph{ch: ch, gothic: true}, false) * c.size
 	}
 	c.width += 0.02 * c.size
 	return c
@@ -353,6 +356,7 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 		return errContent
 	}
 	heading := n.Type == "heading"
+	gothic := heading && n.Attrs.Gothic
 	size, step, before, after := float64(bodySize), f.style.step, 0.0, 1.05
 	if heading {
 		if n.Attrs.Level < 1 || n.Attrs.Level > 3 {
@@ -361,9 +365,15 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 		size *= []float64{f.style.titleSize, 1.4, 1.16}[n.Attrs.Level-1]
 		step, before, after = f.style.titleStep, 1.15, []float64{.8, .55, .55}[n.Attrs.Level-1]
 	}
+	if gothic {
+		size, step, before, after = gothicSize*bodySize, gothicStep, .5, .5
+	}
 	text, at, err := inline(n, heading)
 	if err != nil {
 		return err
+	}
+	for i := range text {
+		text[i].gothic = gothic
 	}
 	room := (f.width - indent) / size
 	if room < 2 {

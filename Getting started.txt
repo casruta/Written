@@ -29,9 +29,9 @@ also skips the introduction.
 
 New documents begin as a plain paragraph in Fira Code. Written turns
 off automatic spelling corrections, suggestions, capitalization and
-formatting. It keeps your punctuation, spacing and blank lines. Pasting
-uses plain text. A system keyboard or other typing utility may have
-its own settings.
+formatting, apart from the Gothic title described below. It keeps your
+punctuation, spacing and blank lines. Pasting uses plain text. A system
+keyboard or other typing utility may have its own settings.
 
 Click Menu on the left or press F10 or Alt + F. The menu shows
 your word count, save status, file options, formatting and layout.
@@ -66,6 +66,13 @@ letter. The words stay the same. Word, PDF and print include it.
 Written remembers your choice for new documents and for files from
 other apps. Each Word file saved in Written keeps its own.
 
+For a Gothic title, type ## and a space at the start of a paragraph,
+then the title. The signs disappear and the line turns into large
+blackletter. Capitals stay as you type them. Press Ctrl + Z to get the
+signs back, or choose Title or Body in the menu for an ordinary line.
+Word, PDF and print show the same title. In a Markdown copy the line
+starts with ## again. Pasted text and lists keep their signs.
+
 PAGES
 
 The number at the bottom shows the page you are on and how many there
@@ -96,9 +103,9 @@ left alignment, template and columns. Saving an older Written
 document applies this layout. Use Save Word as to keep the original
 file unchanged. PDFs embed the fonts. If a character needs system
 fonts, Written offers Microsoft Print to PDF instead.
-To see the same fonts in Microsoft Word, including the Gothic drop
-cap, install the optional fonts in the ZIP. Written already includes
-them.
+To see the same fonts in Microsoft Word, including the Gothic title
+and drop cap, install the optional fonts in the ZIP. Written already
+includes them.
 
 Markdown keeps typed punctuation as entered. Enter and Shift + Enter
 each produce one line break in the source file. If you manually apply

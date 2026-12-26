@@ -5,11 +5,13 @@ import {
   dropCap,
   fromPlainText,
   fresh,
+  gothicTitle,
   serialize,
   suggestedTitle,
   migrateDraft,
 } from '../src/model.ts'
 import { parts, encodeWord, wordLimits } from '../src/word.ts'
+import { readFileSync } from 'node:fs'
 import { decodeText, decodeWord } from '../src/read.ts'
 
 const text = (text, ...marks) => ({ type: 'text', text, marks: marks.map((type) => ({ type })) })
@@ -180,6 +182,25 @@ test('earlier drafts preserve words, bold and cursor positions without obsolete 
   assert.equal(old.attrs.columns, 1)
   assert.equal(migrateDraft(old), false)
   assert.doesNotMatch(parts(old)['word/document.xml'], /<w:i\/|<w:u /)
+})
+test('a Gothic title has its own Word style and keeps the typed signs in Markdown', () => {
+  const title = (gothic) => ({ type: 'heading', attrs: { level: 1, gothic }, content: [text('MY ESSAY')] })
+  const essay = doc(title(true), paragraph(text('Text')))
+  assert.equal(serialize(essay, true), '## MY ESSAY\nText')
+  assert.equal(serialize(essay), 'MY ESSAY\nText')
+  const word = parts(essay)
+  assert.match(word['word/document.xml'], /<w:pStyle w:val="GothicTitle"\/>.*MY ESSAY/)
+  assert.ok(word['word/styles.xml'].includes('w:ascii="' + gothicTitle.font + '"'))
+  // Without one, files stay byte for byte as earlier versions wrote them.
+  const ordinary = doc(title(false), paragraph(text('Text')))
+  assert.doesNotMatch(parts(ordinary)['word/styles.xml'], /Gothic/)
+  assert.equal(serialize(ordinary, true), '# MY ESSAY\nText')
+  // The screen, PDF and Word name the same typeface and size.
+  const source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8')
+  const rule = /h1\.gothic \{([^}]*)\}/.exec(source('ui/src/written.css'))[1]
+  assert.ok(rule.includes(`font-family: '${gothicTitle.font}'`))
+  assert.ok(rule.includes(`font-size: ${gothicTitle.size}em`))
+  assert.ok(source('internal/paper/layout.go').includes(`gothicSize, gothicStep = ${gothicTitle.size}, `))
 })
 test('the drop cap opens the first text below the headings, if it starts with a letter', () => {
   const find = (...content) => dropCap({ ...doc(...content), attrs: { dropCap: true } })

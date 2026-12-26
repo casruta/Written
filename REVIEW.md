@@ -14,7 +14,7 @@ Report these as Important when the change adds them or makes them worse:
 - The interface can pass the Go host a path to read or write that the user didn't choose
 - The workflow can publish without passing tests, or gives a job more access than it needs
 - Screen, PDF, print and Word disagree on columns, order or template
-- On Windows, Written corrects, suggests or formats text the user typed. On touch screens, the keyboard's own corrections are intended.
+- On Windows, Written corrects, suggests or formats text the user typed. The Gothic title that `##` and a space start is intended. On touch screens, the keyboard's own corrections are intended.
 - A tracked `.exe` or `.zip`, or its line in `SHA256SUMS.txt`, is added or changed and the owner didn't ask for that release
 
 ## Nits

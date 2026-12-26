@@ -8,6 +8,9 @@ export const templates = {
   essay: { heading: 'IBM Plex Sans', body: 'IBM Plex Serif' },
   brief: { heading: 'IBM Plex Serif', body: 'IBM Plex Sans' },
 } as const
+// The heading typed with ##. Its typeface is also named in written.css and
+// internal/paper/render.go, and its size in written.css and internal/paper.
+export const gothicTitle = { font: 'Manufacturing Consent', size: 2.8 }
 export type Template = keyof typeof templates
 export function templateKey(value: unknown): Template {
   return value === 'essay' || value === 'brief' ? value : 'mono'
@@ -145,7 +148,9 @@ export function serialize(node: Node, markdown = false): string {
         .join('\n')
     case 'heading':
       return (
-        (markdown ? '#'.repeat(node.attrs?.level ?? 2) + ' ' : '') + wordsInLine(node, markdown)
+        // A Gothic title keeps the two signs that its writer typed.
+        (markdown ? '#'.repeat(node.attrs?.gothic ? 2 : (node.attrs?.level ?? 2)) + ' ' : '') +
+        wordsInLine(node, markdown)
       )
     default:
       return wordsInLine(node, markdown)

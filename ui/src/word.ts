@@ -5,6 +5,7 @@ import {
   columnCount,
   dropCap,
   dropCapSize,
+  gothicTitle,
   templateKey,
   templates,
   type Columns,
@@ -129,7 +130,17 @@ function styles(doc: Node, layout: WordLayout) {
     ? '<w:style w:type="paragraph" w:styleId="DropCap"><w:name w:val="Drop Cap"/>' +
       '<w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
     : ''
-  return xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + cap + '</w:styles>'
+  // Only in files that use it, so that others keep their exact format.
+  const gothic = doc.content?.some((n) => n.attrs?.gothic)
+    ? '<w:style w:type="paragraph" w:styleId="GothicTitle"><w:name w:val="Gothic Title"/>' +
+      '<w:basedOn w:val="Title"/><w:next w:val="Normal"/><w:qFormat/>' +
+      '<w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>' +
+      fonts(gothicTitle.font) +
+      `<w:b w:val="0"/><w:kern w:val="2"/><w:sz w:val="${Math.round(22 * gothicTitle.size)}"/></w:rPr></w:style>`
+    : ''
+  return (
+    xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + cap + gothic + '</w:styles>'
+  )
 }
 
 function run(n: Node, face = '', size = ''): string {
@@ -282,7 +293,9 @@ function documentBody(doc: Node, layout: WordLayout) {
     if (++paragraphCount > wordLimits.paragraphs) throw Error(oversize)
     const style =
       n.type === 'heading'
-        ? ['Title', 'Heading1', 'Heading2'][Number(n.attrs?.level) - 1]
+        ? n.attrs?.gothic
+          ? 'GothicTitle'
+          : ['Title', 'Heading1', 'Heading2'][Number(n.attrs?.level) - 1]
         : quote
           ? 'Quote'
           : 'Normal'

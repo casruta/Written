@@ -36,7 +36,7 @@
   font-display: swap;
 }
 
-/* The drop cap, and the W in the icon. */
+/* The Gothic title, the drop cap, and the W in the icon. */
 @font-face {
   font-family: 'Manufacturing Consent';
   src: url('../node_modules/@expo-google-fonts/manufacturing-consent/400Regular/ManufacturingConsent_400Regular.ttf')
@@ -556,6 +556,25 @@ button > * {
 }
 :root[data-template='essay'] .tiptap h1 {
   font-size: 2.05em;
+}
+/* A title typed with ##, the same in every template and on paper. Characters
+   that its typeface lacks come from the heading font. internal/paper repeats
+   the size and spacing. */
+:root .tiptap h1.gothic {
+  font-family: 'Manufacturing Consent', var(--heading);
+  font-size: 2.8em;
+  line-height: 1.1;
+  letter-spacing: 0;
+  margin: 0.5em 0;
+  /* The typeface has one weight. Don't let the browser thicken it. */
+  font-synthesis: none;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'calt' 0,
+    'liga' 0;
+}
+:root .tiptap h1.gothic:first-child {
+  margin-top: 0;
 }
 /* A Gothic first letter, three lines deep. dropCapSize in model.ts explains the
    numbers. The margins put its baseline on the third line of text. */

@@ -21,6 +21,7 @@ type face struct {
 type writer struct {
 	pdf                         gopdf.GoPdf
 	body, bold, heading, gothic *face
+	title                       *face // the Gothic title
 	style                       style
 	err                         error
 }
@@ -30,6 +31,7 @@ func (w *writer) setup(template string, fonts Fonts) {
 	makeFace := func(name string, data []byte) *face { return &face{name: name, data: data} }
 	w.style = styleFor(template)
 	w.gothic = makeFace("ManufacturingConsent-Regular", fonts.Gothic)
+	w.title = w.gothic
 	switch template {
 	case "essay":
 		w.body = makeFace("IBMPlexSerif-Regular", fonts.Serif)
@@ -47,8 +49,12 @@ func (w *writer) setup(template string, fonts Fonts) {
 }
 
 func (w *writer) font(g glyph, heading bool) *face {
-	if g.cap {
+	if g.gothic && !heading {
 		return w.gothic
+	}
+	// The heading font has more characters, such as Greek and Cyrillic.
+	if g.gothic && w.has(w.title, g.ch) {
+		return w.title
 	}
 	if heading {
 		return w.heading
@@ -59,11 +65,42 @@ func (w *writer) font(g glyph, heading bool) *face {
 	return w.body
 }
 
-func (w *writer) tracking(heading bool) float64 {
+func (w *writer) tracking(g glyph, heading bool) float64 {
+	if g.gothic {
+		return 0
+	}
 	if heading {
 		return w.style.headTracking
 	}
 	return w.style.tracking
+}
+
+// use selects a face, loading it the first time.
+func (w *writer) use(f *face, size float64) bool {
+	if w.err == nil && f.widths == nil {
+		if len(f.data) == 0 {
+			w.err = errContent
+			return false
+		}
+		w.err = w.pdf.AddTTFFontData(f.name, f.data)
+		f.widths = make(map[rune]float64)
+	}
+	if w.err == nil {
+		w.err = w.pdf.SetFont(f.name, "", size)
+	}
+	return w.err == nil
+}
+
+// has reports whether a face can show a character.
+func (w *writer) has(f *face, ch rune) bool {
+	if _, ok := f.widths[ch]; ok {
+		return true
+	}
+	if ch > 0xffff || !w.use(f, 1000) {
+		return false
+	}
+	ok, err := w.pdf.IsCurrFontContainGlyph(ch)
+	return err == nil && ok
 }
 
 // Measure in ems once per distinct character and face. Use the PDF library's
@@ -73,34 +110,17 @@ func (w *writer) advance(g glyph, heading bool) float64 {
 		return cell
 	}
 	f := w.font(g, heading)
-	tracking := w.tracking(heading)
-	if g.cap {
-		tracking = 0
-	}
+	tracking := w.tracking(g, heading)
 	if val, ok := f.widths[g.ch]; ok {
 		return val + tracking
 	}
-	if f.widths == nil {
-		if len(f.data) == 0 {
-			w.err = errContent
-			return cell
+	if !w.has(f, g.ch) {
+		if w.err == nil {
+			w.err = ErrGlyph
 		}
-		if err := w.pdf.AddTTFFontData(f.name, f.data); err != nil {
-			w.err = err
-			return cell
-		}
-		f.widths = make(map[rune]float64)
-	}
-	if err := w.pdf.SetFont(f.name, "", 1000); err != nil {
-		w.err = err
 		return cell
 	}
-	if g.ch > 0xffff {
-		w.err = ErrGlyph
-		return cell
-	}
-	if ok, err := w.pdf.IsCurrFontContainGlyph(g.ch); err != nil || !ok {
-		w.err = ErrGlyph
+	if !w.use(f, 1000) {
 		return cell
 	}
 	measured, err := w.pdf.MeasureTextWidth(string(g.ch))
@@ -150,12 +170,12 @@ func (w *writer) draw(box region) error {
 			}
 		}
 		for chars := l.chars; len(chars) > 0; {
-			bold := chars[0].bold
 			heading := l.size != bodySize
+			face := w.font(chars[0], heading)
 			var part strings.Builder
 			width := 0.0
 			n := 0
-			for n < len(chars) && chars[n].bold == bold {
+			for n < len(chars) && w.font(chars[n], heading) == face {
 				part.WriteRune(chars[n].ch)
 				width += w.advance(chars[n], heading)
 				n++
@@ -163,10 +183,10 @@ func (w *writer) draw(box region) error {
 			if w.err != nil {
 				return w.err
 			}
-			if err := w.pdf.SetFont(w.font(chars[0], heading).name, "", l.size); err != nil {
+			if err := w.pdf.SetFont(face.name, "", l.size); err != nil {
 				return err
 			}
-			if err := w.pdf.SetCharSpacing(w.tracking(heading) * l.size); err != nil {
+			if err := w.pdf.SetCharSpacing(w.tracking(chars[0], heading) * l.size); err != nil {
 				return err
 			}
 			w.pdf.SetXY(x, baseline)
