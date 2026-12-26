@@ -1,4 +1,4 @@
-WRITTEN 1.2.20
+WRITTEN 1.2.21
 A quiet writing app for Windows
 
 OPEN
@@ -29,9 +29,14 @@ also skips the introduction.
 
 New documents begin as a plain paragraph in Fira Code. Written turns
 off automatic spelling corrections, suggestions, capitalization and
-formatting, apart from the Gothic title described below. It keeps your
-punctuation, spacing and blank lines. Pasting uses plain text. A system
-keyboard or other typing utility may have its own settings.
+formatting, apart from the em dash and Gothic title described below. It
+keeps your other punctuation, spacing and blank lines. Pasting uses
+plain text. A system keyboard or other typing utility may have its own
+settings.
+
+Type -- for an em dash (—). Press Ctrl + Z right after it to get the two
+hyphens back. Three or more in a row stay hyphens, and so do hyphens in
+text you paste or open.
 
 Click Menu on the left or press F10 or Alt + F. The menu shows
 your word count, save status, file options, formatting and layout.

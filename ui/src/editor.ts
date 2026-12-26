@@ -129,7 +129,8 @@ export function toggleDropCap() {
 }
 export const setTemplate = (value: string) => setLayout('template', templateKey(value))
 // Typing ## and a space at the start of a paragraph makes it a Gothic title.
-// This is the only formatting that typing causes. Pasted text stays as it is.
+// This is the only formatting that typing causes. EmDash is the only other
+// change to what is typed. Pasted text stays as it is.
 const GothicTitle = Extension.create({
   name: 'gothicTitle',
   addGlobalAttributes() {
@@ -172,6 +173,50 @@ const GothicTitle = Extension.create({
             closeHistory(view.state.tr)
               .delete(start, start + 3)
               .setBlockType(start, start, schema.nodes.heading, { level: 1, gothic: true })
+              .scrollIntoView(),
+          )
+          view.dispatch(closeHistory(view.state.tr))
+          return true
+        },
+      },
+    }),
+  ],
+})
+// Typing -- gives an em dash. Pasted and opened text stays as it is.
+// The plugin remembers where a dash was just made, until anything else happens.
+const freshDash = new PluginKey<number | null>('emDash')
+const EmDash = Extension.create({
+  name: 'emDash',
+  addProseMirrorPlugins: () => [
+    new Plugin<number | null>({
+      key: freshDash,
+      state: {
+        init: () => null,
+        apply: (tr, end) =>
+          tr.getMeta(freshDash) ?? (tr.docChanged || tr.selectionSet ? null : end),
+      },
+      props: {
+        handleTextInput(view, from, to, text) {
+          if (view.composing || text !== '-') return false
+          const place = view.state.doc.resolve(from)
+          // A third hyphen means a row of them, such as ---, so the first two return.
+          if (from === to && freshDash.getState(view.state) === from) {
+            const row = view.state.schema.text('---', place.marks())
+            view.dispatch(view.state.tr.replaceWith(from - 1, from, row).scrollIntoView())
+            return true
+          }
+          const { parent, parentOffset } = place
+          const before = parent.textBetween(0, parentOffset, '', '\n')
+          const next = place.doc.textBetween(to, Math.min(to + 1, place.doc.resolve(to).end()))
+          if (!/(^|[^-])-$/.test(before) || next === '-') return false
+          view.dispatch(view.state.tr.insertText(text, from, to).scrollIntoView())
+          // Undo first brings back the hyphens, exactly as typed.
+          const { schema, doc, tr } = view.state
+          const dash = schema.text('—', doc.resolve(from + 1).marks())
+          view.dispatch(
+            closeHistory(tr)
+              .replaceWith(from - 1, from + 1, dash)
+              .setMeta(freshDash, from)
               .scrollIntoView(),
           )
           view.dispatch(closeHistory(view.state.tr))
@@ -309,6 +354,7 @@ export function mount(
     extensions: [
       Layout,
       GothicTitle,
+      EmDash,
       StarterKit.configure({
         italic: false,
         underline: false,

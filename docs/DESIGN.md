@@ -11,7 +11,7 @@ The values come from [written.css](../ui/src/written.css). If the two differ, th
 3. **One place for controls.** Everything is in a single menu. There are no toolbars, tabs, sidebars or floating buttons. The page number is the one label that stays below the text, and it opens the pages.
 4. **Nothing moves the text.** Menus and messages open over the page and never push it.
 5. **Labels are words.** Buttons say what they do. Only the window buttons use icons.
-6. **Leave the writer's words alone.** No spelling marks, suggestions or automatic formatting. The one exception is `##`, which the writer types to ask for a Gothic title.
+6. **Leave the writer's words alone.** No spelling marks, suggestions or automatic formatting. The two exceptions are signs the writer types on purpose: `##` for a Gothic title and `--` for an em dash.
 
 ## Color
 
