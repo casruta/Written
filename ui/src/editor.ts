@@ -108,6 +108,59 @@ export function toggleDropCap() {
   return !on || !editor.getText().trim() || Boolean(editor.view.dom.querySelector('.drop-cap'))
 }
 export const setTemplate = (value: string) => setLayout('template', templateKey(value))
+// Typing ## and a space at the start of a paragraph makes it a Gothic title.
+// This is the only formatting that typing causes. Pasted text stays as it is.
+const GothicTitle = Extension.create({
+  name: 'gothicTitle',
+  addGlobalAttributes() {
+    return [
+      {
+        types: ['heading'],
+        attributes: {
+          gothic: {
+            default: false,
+            parseHTML: (element) => element.classList.contains('gothic'),
+            renderHTML: ({ gothic }) => (gothic ? { class: 'gothic' } : {}),
+          },
+        },
+      },
+    ]
+  },
+  // Tiptap's own heading shortcuts would keep the attribute.
+  priority: 1000,
+  addKeyboardShortcuts() {
+    const plain = (level: number) => () =>
+      this.editor.isActive('heading', { gothic: true }) &&
+      this.editor.commands.setNode('heading', { level, gothic: false })
+    return { 'Mod-Alt-1': plain(1), 'Mod-Alt-2': plain(2), 'Mod-Alt-3': plain(3) }
+  },
+  addProseMirrorPlugins: () => [
+    new Plugin({
+      props: {
+        handleTextInput(view, from, to, text) {
+          const { doc, schema, tr } = view.state
+          const place = doc.resolve(from)
+          if (view.composing || place.depth !== 1 || place.parent.type.name !== 'paragraph')
+            return false
+          // A line that began with the signs already was left that way by undo.
+          const before = place.parent.textBetween(0, place.parentOffset, '', '\n')
+          if (before.length > 2 || !(before + text).startsWith('## ')) return false
+          const start = place.start()
+          view.dispatch(tr.insertText(text, from, to).scrollIntoView())
+          // Undo first brings back the signs, exactly as typed.
+          view.dispatch(
+            closeHistory(view.state.tr)
+              .delete(start, start + 3)
+              .setBlockType(start, start, schema.nodes.heading, { level: 1, gothic: true })
+              .scrollIntoView(),
+          )
+          view.dispatch(closeHistory(view.state.tr))
+          return true
+        },
+      },
+    }),
+  ],
+})
 const styleActions = ['paragraph', 'title', 'heading', 'subheading']
 export let editor: Editor
 let statTimer = 0
@@ -235,6 +288,7 @@ export function mount(
     enablePasteRules: false,
     extensions: [
       Layout,
+      GothicTitle,
       StarterKit.configure({
         italic: false,
         underline: false,
@@ -397,11 +451,11 @@ function run(command: string) {
     case 'orderedList':
       return c.toggleOrderedList().run()
     case 'title':
-      return c.setHeading({ level: 1 }).run()
+      return c.setNode('heading', { level: 1, gothic: false }).run()
     case 'heading':
-      return c.setHeading({ level: 2 }).run()
+      return c.setNode('heading', { level: 2, gothic: false }).run()
     case 'subheading':
-      return c.setHeading({ level: 3 }).run()
+      return c.setNode('heading', { level: 3, gothic: false }).run()
     case 'paragraph':
       return c.setParagraph().run()
     case 'clear':

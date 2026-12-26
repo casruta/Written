@@ -148,6 +148,8 @@ async function renderRegion(box: Rect) {
         const family = rule.style.fontFamily
         const used = family.includes('Manufacturing')
           ? editor.querySelector('.drop-cap')
+          : family.includes('Fraktur')
+            ? editor.querySelector('.gothic')
           : family.includes('Fira') === (root.dataset.template === 'mono')
         if (used) css.push(rule.cssText)
       } else if (

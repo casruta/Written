@@ -45,6 +45,14 @@
   font-display: swap;
 }
 
+/* The Gothic title. scripts/title_font.py makes this font. */
+@font-face {
+  font-family: 'Written Fraktur';
+  src: url('../fonts/WrittenFraktur.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
 /* Shared with casruta.github.io's light and dark document palettes. */
 :root {
   color-scheme: light;
@@ -571,6 +579,32 @@ button > * {
 }
 :root[data-template='essay'] .tiptap h1 {
   font-size: 2.05em;
+}
+/* A title typed with ##, the same in every template and on paper. Characters
+   that its typeface lacks come from the heading font. internal/paper repeats
+   the size and spacing. */
+:root .tiptap h1.gothic {
+  font-family: 'Written Fraktur', var(--heading);
+  font-size: 2.5em;
+  line-height: 1.12;
+  letter-spacing: 0;
+  margin: 0.5em 0;
+  /* The typeface has one weight. Don't let the browser thicken it. */
+  font-synthesis: none;
+  /* The PDF and Word don't kern either. */
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'calt' 0,
+    'liga' 0;
+}
+:root .tiptap h1.gothic:first-child {
+  margin-top: 0;
+}
+/* Above two columns it stands in the middle. */
+:root[data-columns='2'] .tiptap > h1.gothic:first-child {
+  text-align: center;
+  text-wrap: balance;
 }
 /* A Gothic first letter, three lines deep. dropCapSize in model.ts explains the
    numbers. The margins put its baseline on the third line of text. */

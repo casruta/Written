@@ -319,7 +319,10 @@ var serifBoldPDF []byte
 //go:embed ui/node_modules/@expo-google-fonts/manufacturing-consent/400Regular/ManufacturingConsent_400Regular.ttf
 var gothicPDF []byte
 
-var pdfFonts = paper.Fonts{Gothic: gothicPDF, Mono: regularPDF, MonoBold: boldPDF, Sans: sansRegularPDF, SansBold: sansBoldPDF, Serif: serifRegularPDF, SerifBold: serifBoldPDF}
+//go:embed ui/fonts/WrittenFraktur.ttf
+var titlePDF []byte
+
+var pdfFonts = paper.Fonts{Gothic: gothicPDF, Title: titlePDF, Mono: regularPDF, MonoBold: boldPDF, Sans: sansRegularPDF, SansBold: sansBoldPDF, Serif: serifRegularPDF, SerifBold: serifBoldPDF}
 
 func exportBytes(source, kind string) (data []byte, ext, label string, err error) {
 	switch kind {

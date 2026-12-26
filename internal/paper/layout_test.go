@@ -373,3 +373,64 @@ func TestDropCapBelowLongTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestGothicTitle(t *testing.T) {
+	read := func(path string) []byte {
+		data, err := os.ReadFile("../../ui/node_modules/" + path)
+		if err != nil {
+			t.Skip("the fonts are not installed")
+		}
+		return data
+	}
+	fonts := Fonts{
+		Mono:     read("firacode/distr/ttf/FiraCode-Regular.ttf"),
+		MonoBold: read("firacode/distr/ttf/FiraCode-Bold.ttf"),
+		Title:    read("../fonts/WrittenFraktur.ttf"),
+	}
+	title := block("heading", 1, "THE FERRY — Паром")
+	title.Attrs.Gothic = true
+	d := node{Type: "doc", Content: []node{title, block("paragraph", 0, "Text")}}
+	var w writer
+	w.setup("mono", fonts)
+	pages, err := layoutDocument(d, w.advance)
+	if err != nil || w.err != nil {
+		t.Fatal(err, w.err)
+	}
+	rows := pages[0][0].rows
+	if rows[0].size != gothicSize*bodySize {
+		t.Fatal("wrong size", rows[0].size)
+	}
+	// A character that the Gothic face lacks comes from the heading face.
+	for _, row := range rows {
+		for _, g := range row.chars {
+			want := w.title
+			if g.ch > 0x3ff && g.ch < 0x500 {
+				want = w.heading
+			}
+			if w.font(g, true) != want {
+				t.Fatalf("wrong face for %q", g.ch)
+			}
+		}
+	}
+	// Above two columns it stands in the middle.
+	d.Attrs.Columns = 2
+	pages, err = layoutDocument(d, w.advance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range pages[0][0].rows {
+		right := pageWidth - 2*wideMargin - row.indent
+		for _, g := range row.chars {
+			right -= w.advance(g, true) * row.size
+		}
+		if row.indent < 1 || right-row.indent > .01 || row.indent-right > .01 {
+			t.Fatal("not centered", row.indent, right)
+		}
+	}
+	source, _ := json.Marshal(map[string]any{"type": "doc", "content": []any{map[string]any{
+		"type": "heading", "attrs": map[string]any{"level": 1, "gothic": true},
+		"content": []any{map[string]any{"type": "text", "text": "THE FERRY — Паром"}}}}})
+	if _, err := Render(string(source), fonts); err != nil {
+		t.Fatal(err)
+	}
+}

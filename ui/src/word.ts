@@ -5,6 +5,8 @@ import {
   columnCount,
   dropCap,
   dropCapSize,
+  gothicTitle,
+  hasGothicTitle,
   templateKey,
   templates,
   type Columns,
@@ -130,15 +132,27 @@ function styles(doc: Node, layout: WordLayout) {
     ? '<w:style w:type="paragraph" w:styleId="DropCap"><w:name w:val="Drop Cap"/>' +
       '<w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
     : ''
-  return xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + cap + '</w:styles>'
+  // Only in files that use it, so that others keep their exact format.
+  const gothic = hasGothicTitle(doc)
+    ? '<w:style w:type="paragraph" w:styleId="GothicTitle"><w:name w:val="Gothic Title"/>' +
+      '<w:basedOn w:val="Title"/><w:next w:val="Normal"/><w:qFormat/>' +
+      '<w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>' +
+      fonts(gothicTitle.font) +
+      `<w:b w:val="0"/><w:sz w:val="${Math.round(22 * gothicTitle.size)}"/></w:rPr></w:style>`
+    : ''
+  return (
+    xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + cap + gothic + '</w:styles>'
+  )
 }
 
-function run(n: Node, face = '', size = ''): string {
+// The typeface of a Gothic title has one weight, which Word would smear to make
+// it bold. There, bold is stored as the kind for Arabic and Hebrew letters only.
+function run(n: Node, face = '', size = '', bold = '<w:b/>'): string {
   if (n.type === 'hardBreak') return '<w:r><w:br/></w:r>'
   if (n.type !== 'text') throw Error('This document contains unsupported inline formatting.')
   const attrs = (n.marks ?? [])
     .map((m) => {
-      if (m.type === 'bold') return '<w:b/>'
+      if (m.type === 'bold') return bold
       throw Error('This document contains an unsupported text style.')
     })
     .join('')
@@ -286,7 +300,9 @@ function documentBody(doc: Node, layout: WordLayout) {
     if (++paragraphCount > wordLimits.paragraphs) throw Error(oversize)
     const style =
       n.type === 'heading'
-        ? ['Title', 'Heading1', 'Heading2'][Number(n.attrs?.level) - 1]
+        ? n.attrs?.gothic
+          ? 'GothicTitle'
+          : ['Title', 'Heading1', 'Heading2'][Number(n.attrs?.level) - 1]
         : quote
           ? 'Quote'
           : 'Normal'
@@ -294,8 +310,11 @@ function documentBody(doc: Node, layout: WordLayout) {
     if (num && !continuation)
       props += '<w:numPr><w:ilvl w:val="' + depth + '"/><w:numId w:val="' + num + '"/></w:numPr>'
     if (continuation) props += '<w:ind w:left="' + (depth + 1) * 500 + '"/>'
+    // Above two columns, a Gothic title stands in the middle. Alone in the
+    // document it has no section of its own, only the left column.
+    if (spanTitle && n === first && n.attrs?.gothic) props += '<w:jc w:val="center"/>'
     if (spanTitle && n === first) props += section(1, false, layout, wide)
-    paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map((child) => run(child)).join('') + '</w:p>'
+    paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map((child) => run(child, '', '', n.attrs?.gothic ? '<w:bCs/>' : '<w:b/>')).join('') + '</w:p>'
   }
   emit(doc)
   // A continuous break after the last paragraph makes Word even out the two
