@@ -63,7 +63,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 
 ## Controls
 
-- **Menu.** A plain word in the left margin, in `--muted`. It fits beside two columns too, where the open panel covers part of the text. It opens a panel up to 222px wide just below it. File name, word count and save status sit at the top. It stays open, and stays in place, while someone tries formatting, columns, templates and themes. A click on the page, typing, Esc or a file action closes it.
+- **Menu.** A plain word in the left margin, in `--muted`. With two columns the margin is too narrow for it, so it moves up level with the window buttons, and the open panel covers part of the text. It opens a panel up to 222px wide just below it. File name, word count and save status sit at the top. It stays open, and stays in place, while someone tries formatting, columns, templates and themes. A click on the page, typing, Esc or a file action closes it.
 - **Buttons.** No border and no fill until hovered or selected. In a dialog, the main action is filled with `--brand` and the others with `--hover`.
 - **Discard.** Plain text on the far left of the dialog, away from Save. It is not red.
 - **Page number.** Bottom center, in `--muted`, as in "2 of 5". It names the page being written, or the page in view after scrolling away. A click or a swipe opens the pages.
