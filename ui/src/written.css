@@ -36,19 +36,11 @@
   font-display: swap;
 }
 
-/* The drop cap, and the W in the icon. */
+/* The Gothic title, the drop cap, and the W in the icon. */
 @font-face {
   font-family: 'Manufacturing Consent';
   src: url('../node_modules/@expo-google-fonts/manufacturing-consent/400Regular/ManufacturingConsent_400Regular.ttf')
     format('truetype');
-  font-weight: 400;
-  font-display: swap;
-}
-
-/* The Gothic title. scripts/title_font.py makes this font. */
-@font-face {
-  font-family: 'Written Fraktur';
-  src: url('../fonts/WrittenFraktur.ttf') format('truetype');
   font-weight: 400;
   font-display: swap;
 }
@@ -584,9 +576,9 @@ button > * {
    that its typeface lacks come from the heading font. internal/paper repeats
    the size and spacing. */
 :root .tiptap h1.gothic {
-  font-family: 'Written Fraktur', var(--heading);
-  font-size: 2.5em;
-  line-height: 1.12;
+  font-family: 'Manufacturing Consent', var(--heading);
+  font-size: 2.8em;
+  line-height: 1.1;
   letter-spacing: 0;
   margin: 0.5em 0;
   /* The typeface has one weight. Don't let the browser thicken it. */

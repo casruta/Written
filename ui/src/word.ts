@@ -88,7 +88,7 @@ function escape(s: string) {
 export type WordLayout = 'left' | 'narrow' | 'balanced' | 'center' | 'legacy'
 const fonts = (face: string) =>
   '<w:rFonts w:ascii="' + face + '" w:hAnsi="' + face + '" w:cs="' + face + '"/>'
-function styles(doc: Node, layout: WordLayout) {
+function styles(doc: Node, layout: WordLayout, title: typeof gothicTitle) {
   const pair = templates[templateKey(doc.attrs?.template)]
   const font = fonts(pair.body)
   // Retain the original XML for existing mono documents.
@@ -137,8 +137,8 @@ function styles(doc: Node, layout: WordLayout) {
     ? '<w:style w:type="paragraph" w:styleId="GothicTitle"><w:name w:val="Gothic Title"/>' +
       '<w:basedOn w:val="Title"/><w:next w:val="Normal"/><w:qFormat/>' +
       '<w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>' +
-      fonts(gothicTitle.font) +
-      `<w:b w:val="0"/><w:sz w:val="${Math.round(22 * gothicTitle.size)}"/></w:rPr></w:style>`
+      fonts(title.font) +
+      `<w:b w:val="0"/><w:sz w:val="${Math.round(22 * title.size)}"/></w:rPr></w:style>`
     : ''
   return (
     xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + cap + gothic + '</w:styles>'
@@ -336,7 +336,11 @@ function documentBody(doc: Node, layout: WordLayout) {
   return { body, nums: numbering(lists) }
 }
 
-export function parts(doc: Node, layout: WordLayout = 'left'): Record<string, string> {
+export function parts(
+  doc: Node,
+  layout: WordLayout = 'left',
+  title = gothicTitle,
+): Record<string, string> {
   const { body, nums } = documentBody(doc, layout)
   return {
     '[Content_Types].xml': contentTypes,
@@ -347,7 +351,7 @@ export function parts(doc: Node, layout: WordLayout = 'left'): Record<string, st
     ]),
     'word/document.xml': body,
     'word/numbering.xml': nums,
-    'word/styles.xml': styles(doc, layout),
+    'word/styles.xml': styles(doc, layout, title),
   }
 }
 export function encodeWord(doc: Node): Uint8Array {

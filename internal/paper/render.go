@@ -9,7 +9,7 @@ import (
 )
 
 type Fonts struct {
-	Mono, MonoBold, Sans, SansBold, Serif, SerifBold, Gothic, Title []byte
+	Mono, MonoBold, Sans, SansBold, Serif, SerifBold, Gothic []byte
 }
 
 type face struct {
@@ -21,7 +21,6 @@ type face struct {
 type writer struct {
 	pdf                         gopdf.GoPdf
 	body, bold, heading, gothic *face
-	title                       *face // the Gothic title
 	style                       style
 	err                         error
 }
@@ -31,7 +30,6 @@ func (w *writer) setup(template string, fonts Fonts) {
 	makeFace := func(name string, data []byte) *face { return &face{name: name, data: data} }
 	w.style = styleFor(template)
 	w.gothic = makeFace("ManufacturingConsent-Regular", fonts.Gothic)
-	w.title = makeFace("WrittenFraktur-Regular", fonts.Title)
 	switch template {
 	case "essay":
 		w.body = makeFace("IBMPlexSerif-Regular", fonts.Serif)
@@ -49,12 +47,9 @@ func (w *writer) setup(template string, fonts Fonts) {
 }
 
 func (w *writer) font(g glyph, heading bool) *face {
-	if g.gothic && !heading {
+	// In a title, the heading font has more characters, such as dashes and Greek.
+	if g.gothic && (!heading || w.has(w.gothic, g.ch)) {
 		return w.gothic
-	}
-	// The heading font has more characters, such as Greek and Cyrillic.
-	if g.gothic && w.has(w.title, g.ch) {
-		return w.title
 	}
 	if heading {
 		return w.heading

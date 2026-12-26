@@ -1,5 +1,12 @@
 import { unzipSync, strFromU8 } from 'fflate'
-import { dropCap, templates, type Node } from './model.ts'
+import {
+  dropCap,
+  earlierGothicTitle,
+  gothicTitle,
+  hasGothicTitle,
+  templates,
+  type Node,
+} from './model.ts'
 import { parts, wns, wordLimits, type WordLayout } from './word.ts'
 
 const keep = new Set([
@@ -212,10 +219,13 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
         ? ['left', 'narrow', 'balanced']
         : ['left']
       : [alignment === 'center' ? 'center' : 'legacy']
+  const titles = hasGothicTitle(doc) ? [gothicTitle, earlierGothicTitle] : [gothicTitle]
   const ours =
     entries === keep.size &&
     layouts.some((layout) =>
-      Object.entries(parts(doc, layout)).every(([name, text]) => strings[name] === text),
+      titles.some((title) =>
+        Object.entries(parts(doc, layout, title)).every(([name, text]) => strings[name] === text),
+      ),
     )
   // Word keeps the style after someone removes the drop cap there.
   if (!ours && !capText) doc.attrs!.dropCap = false
