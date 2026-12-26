@@ -10,7 +10,7 @@ export const templates = {
 } as const
 // The heading typed with ##. Its typeface is also named in written.css and
 // internal/paper/render.go, and its size in written.css and internal/paper.
-export const gothicTitle = { font: 'Manufacturing Consent', size: 2.8 }
+export const gothicTitle = { font: 'Written Fraktur', size: 2.5 }
 export const hasGothicTitle = (n: Node): boolean =>
   Boolean(n.attrs?.gothic || n.content?.some(hasGothicTitle))
 export type Template = keyof typeof templates

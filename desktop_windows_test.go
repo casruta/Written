@@ -297,10 +297,10 @@ func TestPDFTemplateFonts(t *testing.T) {
 		if err != nil || !bytes.Contains(data, []byte(preset.heading)) || !bytes.Contains(data, []byte(preset.body)) || !bytes.Contains(data, []byte("ManufacturingConsent")) {
 			t.Fatal(preset.key, err)
 		}
-		// A title typed with ## has the Gothic face even without a drop cap.
+		// A title typed with ## has a face of its own.
 		source = strings.Replace(strings.Replace(source, `"dropCap":true`, `"dropCap":false`, 1), `"level":1`, `"level":1,"gothic":true`, 1)
 		data, _, _, err = exportBytes(source, "pdf")
-		if err != nil || !bytes.Contains(data, []byte("ManufacturingConsent")) {
+		if err != nil || !bytes.Contains(data, []byte("WrittenFraktur")) {
 			t.Fatal(preset.key, "Gothic title", err)
 		}
 	}

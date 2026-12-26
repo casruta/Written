@@ -9,7 +9,7 @@ import (
 )
 
 type Fonts struct {
-	Mono, MonoBold, Sans, SansBold, Serif, SerifBold, Gothic []byte
+	Mono, MonoBold, Sans, SansBold, Serif, SerifBold, Gothic, Title []byte
 }
 
 type face struct {
@@ -31,7 +31,7 @@ func (w *writer) setup(template string, fonts Fonts) {
 	makeFace := func(name string, data []byte) *face { return &face{name: name, data: data} }
 	w.style = styleFor(template)
 	w.gothic = makeFace("ManufacturingConsent-Regular", fonts.Gothic)
-	w.title = w.gothic
+	w.title = makeFace("WrittenFraktur-Regular", fonts.Title)
 	switch template {
 	case "essay":
 		w.body = makeFace("IBMPlexSerif-Regular", fonts.Serif)

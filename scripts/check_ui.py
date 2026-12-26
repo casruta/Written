@@ -1781,8 +1781,8 @@ def gothic_title_test(b):
               const css = getComputedStyle(e), text = getComputedStyle(e.parentNode)
               return [css.fontFamily, parseFloat(css.fontSize), parseFloat(text.fontSize), css.letterSpacing]
             }""")
-            assert face.startswith('"Manufacturing Consent"') and spacing in ("0px", "normal"), (face, spacing)
-            assert abs(size / body - 2.8) < 0.01, (template, media, size, body)
+            assert face.startswith('"Written Fraktur"') and spacing in ("0px", "normal"), (face, spacing)
+            assert abs(size / body - 2.5) < 0.01, (template, media, size, body)
     # It survives Word, the draft and a restart, and Markdown has the signs back.
     settle(p)
     p.keyboard.press("Control+s")

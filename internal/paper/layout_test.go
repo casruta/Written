@@ -385,9 +385,9 @@ func TestGothicTitle(t *testing.T) {
 	fonts := Fonts{
 		Mono:     read("firacode/distr/ttf/FiraCode-Regular.ttf"),
 		MonoBold: read("firacode/distr/ttf/FiraCode-Bold.ttf"),
-		Gothic:   read("@expo-google-fonts/manufacturing-consent/400Regular/ManufacturingConsent_400Regular.ttf"),
+		Title:    read("../fonts/WrittenFraktur.ttf"),
 	}
-	title := block("heading", 1, "THE FERRY – Паром")
+	title := block("heading", 1, "THE FERRY — Паром")
 	title.Attrs.Gothic = true
 	d := node{Type: "doc", Content: []node{title, block("paragraph", 0, "Text")}}
 	var w writer
@@ -404,7 +404,7 @@ func TestGothicTitle(t *testing.T) {
 	for _, row := range rows {
 		for _, g := range row.chars {
 			want := w.title
-			if g.ch == '–' || g.ch > 0x3ff && g.ch < 0x500 {
+			if g.ch > 0x3ff && g.ch < 0x500 {
 				want = w.heading
 			}
 			if w.font(g, true) != want {
@@ -429,7 +429,7 @@ func TestGothicTitle(t *testing.T) {
 	}
 	source, _ := json.Marshal(map[string]any{"type": "doc", "content": []any{map[string]any{
 		"type": "heading", "attrs": map[string]any{"level": 1, "gothic": true},
-		"content": []any{map[string]any{"type": "text", "text": "THE FERRY – Паром"}}}}})
+		"content": []any{map[string]any{"type": "text", "text": "THE FERRY — Паром"}}}}})
 	if _, err := Render(string(source), fonts); err != nil {
 		t.Fatal(err)
 	}

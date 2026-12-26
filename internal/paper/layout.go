@@ -58,7 +58,7 @@ type dropCap struct {
 const capLines = 3
 
 // The Gothic title of written.css, in ems of the body text and of its own size.
-const gothicSize, gothicStep = 2.8, 1.1
+const gothicSize, gothicStep = 2.5, 1.12
 
 type line struct {
 	chars                             []glyph
