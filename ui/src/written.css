@@ -72,8 +72,7 @@
   --heading-tracking: -0.02em;
   --title-tracking: -0.025em;
   --measure: 700px;
-  --button: 52px;
-  --button-left: 10px;
+  --menu-lowest: 105px;
   --panel: 188px;
   --clearance: 52px;
   --footer: 36px;
@@ -100,13 +99,10 @@
 :root[data-columns='2'] {
   --side: max(var(--edge), (100vw - 700px) / 2);
   --measure: calc(100vw - 2 * min(45px, var(--side)));
-  /* The open menu covers the text here, so it can take its full width. */
+  /* Menu has no room in that margin, so it sits above the text that scrolls.
+     The open panel covers the text anyway and can take its full width. */
+  --menu-lowest: 14px;
   --panel: 222px;
-}
-/* The Menu button has to fit in that margin, clear of the text. */
-:root[data-columns='2']:not(.touch) {
-  --button: 40px;
-  --button-left: 2px;
 }
 :root[data-mode='dark'] {
   color-scheme: dark;
@@ -205,7 +201,7 @@ button > * {
 /* One fixed control in the left margin. Opening it never moves the text. */
 #controls {
   --side-margin: calc((100vw - var(--measure)) / 2);
-  --menu-top: clamp(14px, 100vh - 726px, clamp(73px, 12.5vh - 5px, 105px));
+  --menu-top: clamp(14px, 100vh - 726px, min(clamp(73px, 12.5vh - 5px, 105px), var(--menu-lowest)));
   color: var(--muted);
 }
 #menu-button,
@@ -217,16 +213,11 @@ button > * {
   left: max(10px, (var(--side-margin) - var(--width)) / 2);
 }
 #menu-button {
-  --width: var(--button);
-  left: max(var(--button-left), (var(--side-margin) - var(--width)) / 2);
+  --width: 52px;
   top: var(--menu-top);
   height: 36px;
   padding: 0;
   font-size: 13px;
-}
-/* Page numbers in the left margin scroll behind the word. */
-:where(:root[data-columns='2']) button:where(#menu-button) {
-  background: var(--paper);
 }
 #menu {
   --width: min(100vw - 20px, clamp(var(--panel), var(--side-margin) - 32px, 222px));

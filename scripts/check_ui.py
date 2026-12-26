@@ -300,15 +300,6 @@ def check_margins(p):
         }""")
         side = min(45, expected) if two else expected
         assert max(abs(left - side), abs(right - side)) < 0.05, (width, left, right)
-        if two and side == 45:
-            # The word Menu stays clear of the lines that scroll past it.
-            word = p.locator("#menu-button").evaluate("""el => {
-              const range = document.createRange()
-              range.selectNodeContents(el)
-              const box = range.getBoundingClientRect()
-              return [box.left, box.right, el.getBoundingClientRect().right]
-            }""")
-            assert 2 < word[0] and word[1] < word[2] < left, (width, word)
         # The top matches the sides of one column, up to a third of the window
         # height, and two columns keep it.
         wanted = max(110 if height == 881 else 78, min(expected, height / 3))
@@ -347,13 +338,11 @@ def check_layout(p):
         text = p.locator(".tiptap").bounding_box()
         button = toggle.bounding_box()
         # Center the button between the left window edge and the first letter.
-        expected = max(2 if two else 10, (text["x"] - button["width"]) / 2)
+        expected = max(10, (text["x"] - button["width"]) / 2)
         assert abs(button["x"] - expected) < 0.05, (width, button, text)
         if two:
-            # A page number that scrolls past stays hidden behind the word.
-            expect(toggle).to_have_css(
-                "background-color", p.evaluate("getComputedStyle(document.body).backgroundColor")
-            )
+            # List and page numbers in the narrow margin scroll below Menu.
+            assert button["y"] + button["height"] <= p.locator("#scroll").bounding_box()["y"], width
         toggle.click()
         expect(toggle).to_have_attribute("aria-expanded", "true")
         assert text == p.locator(".tiptap").bounding_box()
