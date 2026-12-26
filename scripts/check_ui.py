@@ -1731,7 +1731,8 @@ def gothic_title_test(b):
     def new():
         settle(p)
         p.keyboard.press("Control+n")
-        l("#discard").click()
+        if l("#filename").get_attribute("data-dirty") is not None or l("#filename").inner_text() == "Untitled":
+            l("#discard").click()
         expect(l("#status")).to_have_text("New document")
         settle(p)
 
@@ -1817,6 +1818,39 @@ def gothic_title_test(b):
     expect(title).to_have_text("Late words")
     p.keyboard.type("Two ")
     expect(title).to_have_text("Two Late words")
+    # A bold title, and one in a quote, reopen from Word in place.
+    for quote in (False, True):
+        if quote:
+            tool(p, "[data-act=blockquote]")
+            expect(l(".tiptap blockquote h1.gothic")).to_have_count(1)
+        settle(p)
+        p.keyboard.press("Control+Shift+s")
+        expect(l("#status")).to_have_text("Saved")
+        settle(p)
+        last = p.evaluate("window.disk[localStorage.testname]")
+        choose(p, "Bold.docx", base64.b64decode(last))
+        expect(l("#filename")).to_have_text("Bold")
+        expect(l("#status")).to_have_text("Saved")
+        expect(title.locator("strong")).to_have_text("Two Late words")
+        p.keyboard.press("Control+Home")
+    # The heading shortcuts give ordinary headings.
+    for level in (1, 2, 3):
+        new()
+        p.keyboard.type("## Plain")
+        expect(title).to_have_count(1)
+        p.keyboard.press(f"Control+Alt+{level}")
+        expect(l(f".tiptap h{level}:not(.gothic)")).to_have_text("Plain")
+        assert p.evaluate("document.querySelectorAll('.gothic').length") == 0
+    # At the top of two columns, the title spans both.
+    new()
+    p.keyboard.type("## THIS IS THE TITLE OF THE ESSAY")
+    p.keyboard.press("Enter")
+    p.keyboard.insert_text("The first ferry left the pier before the fog had lifted. " * 40)
+    p.keyboard.press("Control+Shift+2")
+    expect(title).to_have_css("column-span", "all")
+    whole, own = l(".tiptap").bounding_box(), title.bounding_box()
+    assert abs(whole["width"] - own["width"]) < 1 and abs(whole["x"] - own["x"]) < 1, (whole, own)
+    p.keyboard.press("Control+Shift+1")
     # A list or quote keeps the signs.
     new()
     tool(p, "[data-act=bulletList]")

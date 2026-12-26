@@ -6,6 +6,7 @@ import {
   dropCap,
   dropCapSize,
   gothicTitle,
+  hasGothicTitle,
   templateKey,
   templates,
   type Columns,
@@ -131,24 +132,26 @@ function styles(doc: Node, layout: WordLayout) {
       '<w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
     : ''
   // Only in files that use it, so that others keep their exact format.
-  const gothic = doc.content?.some((n) => n.attrs?.gothic)
+  const gothic = hasGothicTitle(doc)
     ? '<w:style w:type="paragraph" w:styleId="GothicTitle"><w:name w:val="Gothic Title"/>' +
       '<w:basedOn w:val="Title"/><w:next w:val="Normal"/><w:qFormat/>' +
       '<w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>' +
       fonts(gothicTitle.font) +
-      `<w:b w:val="0"/><w:kern w:val="2"/><w:sz w:val="${Math.round(22 * gothicTitle.size)}"/></w:rPr></w:style>`
+      `<w:b w:val="0"/><w:sz w:val="${Math.round(22 * gothicTitle.size)}"/></w:rPr></w:style>`
     : ''
   return (
     xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + cap + gothic + '</w:styles>'
   )
 }
 
-function run(n: Node, face = '', size = ''): string {
+// The typeface of a Gothic title has one weight, which Word would smear to make
+// it bold. There, bold is stored as the kind for Arabic and Hebrew letters only.
+function run(n: Node, face = '', size = '', bold = '<w:b/>'): string {
   if (n.type === 'hardBreak') return '<w:r><w:br/></w:r>'
   if (n.type !== 'text') throw Error('This document contains unsupported inline formatting.')
   const attrs = (n.marks ?? [])
     .map((m) => {
-      if (m.type === 'bold') return '<w:b/>'
+      if (m.type === 'bold') return bold
       throw Error('This document contains an unsupported text style.')
     })
     .join('')
@@ -304,7 +307,7 @@ function documentBody(doc: Node, layout: WordLayout) {
       props += '<w:numPr><w:ilvl w:val="' + depth + '"/><w:numId w:val="' + num + '"/></w:numPr>'
     if (continuation) props += '<w:ind w:left="' + (depth + 1) * 500 + '"/>'
     if (spanTitle && n === first) props += section(1, false, layout)
-    paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map((child) => run(child)).join('') + '</w:p>'
+    paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map((child) => run(child, '', '', n.attrs?.gothic ? '<w:bCs/>' : '<w:b/>')).join('') + '</w:p>'
   }
   emit(doc)
   // A continuous break after the last paragraph makes Word even out the two

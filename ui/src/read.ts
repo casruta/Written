@@ -26,14 +26,14 @@ function xml(source?: string): Document | undefined {
   return doc
 }
 
-function inline(p: Element): Node[] {
+function inline(p: Element, gothic: boolean): Node[] {
   const content: Node[] = []
   for (const r of all(p, 'r')) {
     // Leave out the text of a box anchored here, which has paragraphs of its
     // own, and words that a tracked move has taken elsewhere.
     if (r.closest('p, moveFrom') !== p) continue
     const props = child(r, 'rPr')
-    const bold = child(props, 'b')
+    const bold = child(props, 'b') ?? (gothic ? child(props, 'bCs') : undefined)
     const marks =
       bold && !['0', 'false', 'off', 'none'].includes(value(bold)) ? [{ type: 'bold' }] : []
     // Tabs are separate XML elements inside a single run. Rejoin them
@@ -135,7 +135,7 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
     const level = gothic
       ? 1
       : ({ title: 1, heading1: 2, heading2: 3, heading3: 3 } as Record<string, number>)[style]
-    const content = joined(cap, inline(p))
+    const content = joined(cap, inline(p, gothic))
     cap = []
     // A tracked move of a whole paragraph leaves only its empty shell behind.
     if (!content.length && child(child(props, 'rPr'), 'moveFrom')) continue

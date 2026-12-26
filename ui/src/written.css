@@ -568,6 +568,8 @@ button > * {
   margin: 0.5em 0;
   /* The typeface has one weight. Don't let the browser thicken it. */
   font-synthesis: none;
+  /* The PDF and Word don't kern either. */
+  font-kerning: none;
   font-variant-ligatures: none;
   font-feature-settings:
     'calt' 0,

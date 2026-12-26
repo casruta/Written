@@ -126,6 +126,14 @@ const GothicTitle = Extension.create({
       },
     ]
   },
+  // Tiptap's own heading shortcuts would keep the attribute.
+  priority: 1000,
+  addKeyboardShortcuts() {
+    const plain = (level: number) => () =>
+      this.editor.isActive('heading', { gothic: true }) &&
+      this.editor.commands.setNode('heading', { level, gothic: false })
+    return { 'Mod-Alt-1': plain(1), 'Mod-Alt-2': plain(2), 'Mod-Alt-3': plain(3) }
+  },
   addProseMirrorPlugins: () => [
     new Plugin({
       props: {

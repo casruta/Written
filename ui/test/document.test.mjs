@@ -195,6 +195,12 @@ test('a Gothic title has its own Word style and keeps the typed signs in Markdow
   const ordinary = doc(title(false), paragraph(text('Text')))
   assert.doesNotMatch(parts(ordinary)['word/styles.xml'], /Gothic/)
   assert.equal(serialize(ordinary, true), '# MY ESSAY\nText')
+  // In a quote, its style is still defined. Bold is kept without thickening it.
+  const quoted = doc({ type: 'blockquote', content: [title(true)] })
+  assert.match(parts(quoted)['word/styles.xml'], /GothicTitle/)
+  const bold = doc({ ...title(true), content: [text('MY', 'bold'), text(' ESSAY')] })
+  assert.match(parts(bold)['word/document.xml'], /<w:bCs\/>/)
+  assert.doesNotMatch(parts(bold)['word/document.xml'], /<w:b\/>/)
   // The screen, PDF and Word name the same typeface and size.
   const source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8')
   const rule = /h1\.gothic \{([^}]*)\}/.exec(source('ui/src/written.css'))[1]
