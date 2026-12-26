@@ -163,8 +163,13 @@ test('two-column Word files span only the leading title, then flow continuously'
     ['1', '2'],
   )
   assert.equal(body.split('<w:type w:val="continuous"/>').length - 1, 1)
-  const margins = '<w:pgMar w:top="2160" w:right="2160" w:bottom="720" w:left="2160"'
+  // The title and the columns below it share the 45-pixel sides.
+  const margins = '<w:pgMar w:top="2160" w:right="675" w:bottom="720" w:left="675"'
   assert.equal(body.split(margins).length - 1, 2)
+  const single = parts(example)['word/document.xml']
+  assert.match(single, /<w:pgMar w:top="2160" w:right="2160" w:bottom="720" w:left="2160"/)
+  // Files from before 1.2.16 differ only in their sides.
+  assert.equal(body.replaceAll('="675"', '="2160"'), parts(paper, 'narrow')['word/document.xml'])
   assert.equal(serialize(paper, true), serialize(example, true))
   const noTitle = { ...fromPlainText('First paragraph'), attrs: { columns: 2 } }
   const simple = parts(noTitle)['word/document.xml']
@@ -195,6 +200,10 @@ test('a Gothic title has its own Word style and keeps the typed signs in Markdow
   const ordinary = doc(title(false), paragraph(text('Text')))
   assert.doesNotMatch(parts(ordinary)['word/styles.xml'], /Gothic/)
   assert.equal(serialize(ordinary, true), '# MY ESSAY\nText')
+  // Above two columns it is centered.
+  const centered = (doc) => parts({ ...doc, attrs: { columns: 2 } })['word/document.xml'].includes('<w:jc w:val="center"/><w:sectPr>')
+  assert.ok(centered(essay) && !centered(ordinary))
+  assert.doesNotMatch(word['word/document.xml'], /<w:jc /)
   // In a quote, its style is still defined. Bold is kept without thickening it.
   const quoted = doc({ type: 'blockquote', content: [title(true)] })
   assert.match(parts(quoted)['word/styles.xml'], /GothicTitle/)

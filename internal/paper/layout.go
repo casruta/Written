@@ -15,9 +15,9 @@ import (
 const (
 	pageWidth    = 612
 	pageHeight   = 792
-	margin       = 108 // top, left and right
+	margin       = 108   // the top, and the sides of one column
+	wideMargin   = 33.75 // the sides of two columns, 45 CSS pixels
 	bottomMargin = 36
-	fullWidth    = pageWidth - 2*margin
 	gap          = 18
 	bodySize     = 11
 	// The two Fira Code faces have the same 1200/1950 em character advance.
@@ -485,14 +485,15 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 	if doc.Type != "doc" || len(doc.Content) == 0 {
 		return nil, errContent
 	}
-	columns := 1
+	columns, side := 1, float64(margin)
 	if doc.Attrs.Columns == 2 {
-		columns = 2
+		columns, side = 2, wideMargin
 	}
+	fullWidth := pageWidth - 2*side
 	look := styleFor(doc.Attrs.Template)
 	body := flow{width: fullWidth, advance: advance, style: look, measured: hasFlow(doc)}
 	if columns == 2 {
-		body.width = (fullWidth - gap) / 2.0
+		body.width = (fullWidth - gap) / 2
 	}
 	title := flow{width: fullWidth, advance: advance, style: look}
 	capBlock, capText := findCap(doc)
@@ -510,6 +511,17 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		}
 		if err := target.block(n, 0, false, "", 0); err != nil {
 			return nil, err
+		}
+		// Above two columns, a Gothic title stands in the middle.
+		if target == &title && columns == 2 && n.Attrs.Gothic {
+			for i := range title.lines {
+				l := &title.lines[i]
+				l.indent = fullWidth
+				for _, g := range l.chars {
+					l.indent -= advance(g, true) * l.size
+				}
+				l.indent = max(0, l.indent/2)
+			}
 		}
 	}
 	pages := []sheet{{}}
@@ -530,12 +542,12 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 		}
 		rows := title.lines[:count]
 		last := len(pages) - 1
-		pages[last] = append(pages[last], region{margin, top, rows})
+		pages[last] = append(pages[last], region{side, top, rows})
 		top += height(rows) + columnGap
 		title.lines = title.lines[count:]
 	}
 	if measuredFlow(body.lines) {
-		return placeMeasured(pages, body, columns, top), nil
+		return placeMeasured(pages, body, columns, side, top), nil
 	}
 	// Read down the whole left column, then continue at the top of the right.
 	for lines := body.lines; len(lines) > 0; {
@@ -551,9 +563,9 @@ func layoutDocument(doc node, advance advanceFunc) ([]sheet, error) {
 			end += place(lines[first:], available)
 		}
 		if first > 0 {
-			pages[last] = append(pages[last], region{margin, top, lines[:first]})
+			pages[last] = append(pages[last], region{side, top, lines[:first]})
 			if end > first {
-				pages[last] = append(pages[last], region{margin + body.width + gap, top, lines[first:end]})
+				pages[last] = append(pages[last], region{side + body.width + gap, top, lines[first:end]})
 			}
 		}
 		lines = lines[end:]
@@ -585,7 +597,7 @@ func measuredFlow(lines []line) bool {
 
 // placeMeasured puts each line in the column that the editor measured. A
 // column number counts from the first page, two to a page in two columns.
-func placeMeasured(pages []sheet, body flow, columns int, top float64) []sheet {
+func placeMeasured(pages []sheet, body flow, columns int, side, top float64) []sheet {
 	// A long title can end on a later page, with the text below it.
 	titlePage := len(pages) - 1
 	for lines := body.lines; len(lines) > 0; {
@@ -601,7 +613,7 @@ func placeMeasured(pages []sheet, body flow, columns int, top float64) []sheet {
 		if page > titlePage {
 			top = margin
 		}
-		x := margin + float64(column%columns)*(body.width+gap)
+		x := side + float64(column%columns)*(body.width+gap)
 		pages[page] = append(pages[page], region{x, top, lines[:end]})
 		lines = lines[end:]
 	}
