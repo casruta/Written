@@ -1307,6 +1307,13 @@ def em_dash_test(b):
     p.keyboard.type("bold--text")
     expect(line.locator("strong")).to_have_text("bold—text")
     new()
+    # Bold chosen right after a dash holds for a hyphen and the words after it.
+    p.keyboard.type("a--")
+    p.keyboard.press("Control+b")
+    p.keyboard.type("-text")
+    shows("a—-text")
+    expect(line.locator("strong")).to_have_text("-text")
+    new()
     p.keyboard.type("## THE FERRY -- A TITLE")
     expect(p.locator(".tiptap h1.gothic")).to_have_text("THE FERRY — A TITLE")
     new()
@@ -1830,8 +1837,11 @@ def gothic_title_test(b):
 
     def new():
         settle(p)
+        # Look first, because a saved file gives way to the new one at once.
+        name = l("#filename")
+        asks = name.get_attribute("data-dirty") is not None or name.inner_text() == "Untitled"
         p.keyboard.press("Control+n")
-        if l("#filename").get_attribute("data-dirty") is not None or l("#filename").inner_text() == "Untitled":
+        if asks:
             l("#discard").click()
         expect(l("#status")).to_have_text("New document")
         settle(p)

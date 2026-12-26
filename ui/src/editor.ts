@@ -193,7 +193,7 @@ const EmDash = Extension.create({
       state: {
         init: () => null,
         apply: (tr, end) =>
-          tr.getMeta(freshDash) ?? (tr.docChanged || tr.selectionSet ? null : end),
+          tr.getMeta(freshDash) ?? (tr.docChanged || tr.selectionSet || tr.storedMarksSet ? null : end),
       },
       props: {
         handleTextInput(view, from, to, text) {
