@@ -29,6 +29,9 @@ function xml(source?: string): Document | undefined {
 function inline(p: Element): Node[] {
   const content: Node[] = []
   for (const r of all(p, 'r')) {
+    // Leave out the text of a box anchored here, which has paragraphs of its
+    // own, and words that a tracked move has taken elsewhere.
+    if (r.closest('p, moveFrom') !== p) continue
     const props = child(r, 'rPr')
     const bold = child(props, 'b')
     const marks =
@@ -46,7 +49,9 @@ function inline(p: Element): Node[] {
         content.push({ type: 'hardBreak' })
         continue
       }
-      text += node.localName === 'tab' ? '\t' : node.localName === 't' ? node.textContent || '' : ''
+      if (node.localName === 'tab') text += '\t'
+      else if (node.localName === 'noBreakHyphen') text += '-'
+      else if (node.localName === 't') text += node.textContent || ''
     }
     flush()
   }
@@ -114,7 +119,9 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
   const refs = readNumbers(xml(strings['word/numbering.xml']))
   const blocks: Node[] = []
   const lists: { id: string; list: Node }[] = []
-  const paras = all(body, 'p')
+  // Word stores a text box twice, with a fallback for older programs, and once
+  // more where a tracked move took it from.
+  const paras = all(body, 'p').filter((p) => !p.closest('Fallback, moveFrom'))
   if (paras.length > wordLimits.paragraphs) throw Error(limit)
   let cap: Node[] = []
   let capText = ''
@@ -129,6 +136,8 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
     ]
     const content = joined(cap, inline(p))
     cap = []
+    // A tracked move of a whole paragraph leaves only its empty shell behind.
+    if (!content.length && child(child(props, 'rPr'), 'moveFrom')) continue
     const frame = get(child(props, 'framePr'), 'dropCap')
     if ((frame === 'drop' || frame === 'margin') && content.length && i < paras.length - 1) {
       cap = content

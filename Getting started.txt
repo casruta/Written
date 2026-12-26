@@ -160,7 +160,9 @@ previous Linen recovery draft from the same Windows account.
 
 Other Word files open as copies. Text, bold, simple headings, lists and
 quotes are supported. Images, comments, tables, footnotes and complex
-layouts may be omitted or flattened. Markdown and text open as literal
+layouts may be omitted or flattened. Text in a text box comes after the
+paragraph it belongs to, and words in a tracked move appear only at their
+new place. Markdown and text open as literal
 text copies. The input limit is 24 MB.
 
 To remove Written, save your draft, close the app and delete the
