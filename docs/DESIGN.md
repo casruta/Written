@@ -36,7 +36,7 @@ The values come from [written.css](../ui/src/written.css). If the two differ, th
 
 The interface is always in Fira Code. A document uses one of three pairs:
 
-| Template | Headings | Body | Column width |
+| Template | Headings | Body | One column |
 | --- | --- | --- | --- |
 | Mono | Fira Code | Fira Code | 700px |
 | Essay | IBM Plex Sans | IBM Plex Serif | 600px |
@@ -45,7 +45,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 - Include the font files with the project. Do not depend on installed fonts or a font service.
 - Interface text is 12.5px, weight 430, with a line height of 1.45. Menu items are 12px, details 11px and shortcuts 10px.
 - Document text starts at 16px in Mono and 18px in Essay and Brief. Line height is 1.5625 in Mono and 1.54 in the others.
-- Essay and Brief run about 70 characters a line. Two columns use the full 700px in every template.
+- Essay and Brief run about 70 characters a line. Two columns fill the window up to 45px from each side, in every template.
 - Headings are close to the text in size and tighter in spacing. In Mono, the three levels are 1.94, 1.4 and 1.16 times the body size at weight 570. Essay and Brief use weight 700, with titles at 2.05 and 2.25 times.
 - Text is aligned left, never justified.
 - A document can open with a Gothic drop cap, off by default. The letter is Manufacturing Consent, the font of the W in the icon, in the color of the text. It reaches from the top of the first line to the third baseline. This is the only place the text uses a fourth typeface.
@@ -53,7 +53,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 
 ## Space and shape
 
-- Center the text column and keep its side margins equal. The space above the first line matches the side margins, up to a third of the window height.
+- Center the text column and keep its side margins equal. The space above the first line matches the side margins, up to a third of the window height. Two columns have 45px at the sides, or less in a window under 790px wide, and keep the top space of one 700px column.
 - Two columns read like an academic paper. Fill the left column, then continue at the top of the right one. Never split the text evenly, except in engines without `column-wrap`.
 - Corners are 13px on the menu and dialogs, 10px on messages, 7px on buttons and 5px on menu items.
 - A hairline in `--line` shows where each printed page starts, with the page number in the margin in 11px `--muted`. It steps around the words when a page starts partway along a line, and never moves them.
@@ -62,7 +62,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 
 ## Controls
 
-- **Menu.** A plain word in the left margin, in `--muted`. It opens a panel up to 222px wide just below it. File name, word count and save status sit at the top. It stays open, and stays in place, while someone tries formatting, columns, templates and themes. A click on the page, typing, Esc or a file action closes it.
+- **Menu.** A plain word in the left margin, in `--muted`. With two columns the margin is too narrow for it, so it moves up level with the window buttons, and the open panel covers part of the text. It opens a panel up to 222px wide just below it. File name, word count and save status sit at the top. It stays open, and stays in place, while someone tries formatting, columns, templates and themes. A click on the page, typing, Esc or a file action closes it.
 - **Buttons.** No border and no fill until hovered or selected. In a dialog, the main action is filled with `--brand` and the others with `--hover`.
 - **Discard.** Plain text on the far left of the dialog, away from Save. It is not red.
 - **Page number.** Bottom center, in `--muted`, as in "2 of 5". It names the page being written, or the page in view after scrolling away. A click or a swipe opens the pages.
@@ -92,7 +92,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 
 ## Print
 
-Printed pages do not follow the screen settings. They are black on white, 11pt, on letter paper with 1.5-inch top and side margins and a half-inch bottom margin. The marks on screen, the pages view, print and PDF all break pages in the same places. Word lays out its own pages, so its breaks can differ.
+Printed pages do not follow the screen settings. They are black on white, 11pt, on letter paper with 1.5-inch top and side margins and a half-inch bottom margin. Two columns have 45px (0.47-inch) sides on paper as well. The marks on screen, the pages view, print and PDF all break pages in the same places. Word lays out its own pages, so its breaks can differ.
 
 ## Icon
 

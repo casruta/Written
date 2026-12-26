@@ -72,6 +72,8 @@
   --heading-tracking: -0.02em;
   --title-tracking: -0.025em;
   --measure: 700px;
+  --menu-lowest: 105px;
+  --panel: 188px;
   --clearance: 52px;
   --footer: 36px;
   --edge: clamp(24px, 3.3vw, 51px);
@@ -88,9 +90,19 @@
   --heading: 'IBM Plex Serif', serif;
   --body: 'IBM Plex Sans', sans-serif;
 }
-/* About 70 characters a line in one column. Two columns need the full width. */
+/* About 70 characters a line in one column. */
 :root:is([data-template='essay'], [data-template='brief']):not([data-columns='2']) {
   --measure: 600px;
+}
+/* Two columns fill the window, 45px from each side, or less where a narrow
+   window has less. The space at the top stays as it is with 700px of text. */
+:root[data-columns='2'] {
+  --side: max(var(--edge), (100vw - 700px) / 2);
+  --measure: calc(100vw - 2 * min(45px, var(--side)));
+  /* Menu has no room in that margin, so it sits above the text that scrolls.
+     The open panel covers the text anyway and can take its full width. */
+  --menu-lowest: 14px;
+  --panel: 222px;
 }
 :root[data-mode='dark'] {
   color-scheme: dark;
@@ -189,7 +201,7 @@ button > * {
 /* One fixed control in the left margin. Opening it never moves the text. */
 #controls {
   --side-margin: calc((100vw - var(--measure)) / 2);
-  --menu-top: clamp(14px, 100vh - 726px, clamp(73px, 12.5vh - 5px, 105px));
+  --menu-top: clamp(14px, 100vh - 726px, min(clamp(73px, 12.5vh - 5px, 105px), var(--menu-lowest)));
   color: var(--muted);
 }
 #menu-button,
@@ -208,7 +220,7 @@ button > * {
   font-size: 13px;
 }
 #menu {
-  --width: min(100vw - 20px, clamp(188px, var(--side-margin) - 32px, 222px));
+  --width: min(100vw - 20px, clamp(var(--panel), var(--side-margin) - 32px, 222px));
   top: calc(var(--menu-top) + 40px);
   max-height: calc(100vh - var(--menu-top) - 52px);
   overflow-y: auto;
@@ -453,6 +465,9 @@ button > * {
   #editor {
     max-width: min(var(--measure), 100vw - 2 * var(--edge));
     margin-inline: auto;
+  }
+  :root[data-columns='2'] #editor {
+    max-width: var(--measure);
   }
 }
 .tiptap {
@@ -870,7 +885,7 @@ body:has(#pages[open]) :is(#controls, #number) {
 .printed {
   position: absolute;
   inset: 0;
-  padding: calc(144px * var(--scale)) calc(144px * var(--scale)) 0;
+  padding: calc(144px * var(--scale)) calc(var(--sides) * var(--scale)) 0;
   overflow: hidden;
   color: #000;
   pointer-events: none;
@@ -988,6 +1003,12 @@ body:has(#pages[open]) :is(#controls, #number) {
   @page {
     size: letter;
     margin: 1.5in 1.5in 0.5in;
+  }
+  @page two-columns {
+    margin: 1.5in 45px 0.5in;
+  }
+  :root[data-columns='2'] {
+    page: two-columns;
   }
   :root,
   :root[data-mode] {

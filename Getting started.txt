@@ -1,4 +1,4 @@
-WRITTEN 1.2.15
+WRITTEN 1.2.16
 A quiet writing app for Windows
 
 OPEN
@@ -56,8 +56,8 @@ Brief    IBM Plex Serif headings with IBM Plex Sans text.
 The writing area sits in the middle of the window. Titles and
 paragraphs align left. Choose 1 column or 2 columns in the menu.
 Text flows down the left column and continues on the right. Format
-the first line as Title to span both columns. Use Undo to reverse
-a layout change.
+the first line as Title to span both columns. Two columns fill the
+window, 45 pixels from each side. Use Undo to reverse a layout change.
 
 Choose Gothic drop cap in the menu to open the text with a large
 blackletter first letter, three lines deep. It goes on the first
@@ -91,7 +91,8 @@ If River already exists, choose that folder or use another name.
 Written leaves existing documents where they are.
 
 Word, PDF and print use US Letter pages with 1.5-inch margins at
-the top and sides and a half-inch bottom margin. They keep the
+the top and sides and a half-inch bottom margin. With two columns,
+the sides are 45 pixels, just under half an inch. They keep the
 left alignment, template and columns. Saving an older Written
 document applies this layout. Use Save Word as to keep the original
 file unchanged. PDFs embed the fonts. If a character needs system

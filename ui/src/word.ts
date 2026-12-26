@@ -80,9 +80,10 @@ function escape(s: string) {
 }
 
 // The two half-inch layouts are only used to recognize older Written files.
-// Files saved before 1.2.11 split the last page evenly between two columns.
-// Keep their exact format so that they still open in place.
-export type WordLayout = 'left' | 'balanced' | 'center' | 'legacy'
+// Two-column files saved before 1.2.16 have 1.5-inch sides ('narrow'), and those
+// from before 1.2.11 also split the last page evenly between the columns
+// ('balanced'). Keep their exact format so that they still open in place.
+export type WordLayout = 'left' | 'narrow' | 'balanced' | 'center' | 'legacy'
 const fonts = (face: string) =>
   '<w:rFonts w:ascii="' + face + '" w:hAnsi="' + face + '" w:cs="' + face + '"/>'
 function styles(doc: Node, layout: WordLayout) {
@@ -216,13 +217,14 @@ function numbering(lists: List[]) {
 
 // A continuous section below the title allows Word to flow the body into
 // real newspaper columns. The document remains a single stream of text.
-function section(columns: Columns, continuous: boolean, layout: WordLayout) {
-  const margin = layout === 'left' || layout === 'balanced' ? 2160 : 720 // twips
+function section(columns: Columns, continuous: boolean, layout: WordLayout, wide: boolean) {
+  const margin = layout === 'center' || layout === 'legacy' ? 720 : 2160 // twips
+  const side = wide ? 675 : margin // 45 CSS pixels
   return (
     '<w:sectPr>' +
     (continuous ? '<w:type w:val="continuous"/>' : '') +
     '<w:pgSz w:w="12240" w:h="15840"/>' +
-    `<w:pgMar w:top="${margin}" w:right="${margin}" w:bottom="720" w:left="${margin}" w:header="360" w:footer="360" w:gutter="0"/>` +
+    `<w:pgMar w:top="${margin}" w:right="${side}" w:bottom="720" w:left="${side}" w:header="360" w:footer="360" w:gutter="0"/>` +
     '<w:cols w:num="' +
     columns +
     '" w:space="360" w:equalWidth="1"/></w:sectPr>'
@@ -236,6 +238,8 @@ function documentBody(doc: Node, layout: WordLayout) {
     first?.type === 'heading' &&
     first.attrs?.level === 1 &&
     (doc.content?.length ?? 0) > 1
+  // The title above two columns has the same sides as they do.
+  const wide = columns === 2 && layout === 'left'
   const cap = dropCap(doc)
   const lists: List[] = []
   let paragraphs = ''
@@ -290,17 +294,17 @@ function documentBody(doc: Node, layout: WordLayout) {
     if (num && !continuation)
       props += '<w:numPr><w:ilvl w:val="' + depth + '"/><w:numId w:val="' + num + '"/></w:numPr>'
     if (continuation) props += '<w:ind w:left="' + (depth + 1) * 500 + '"/>'
-    if (spanTitle && n === first) props += section(1, false, layout)
+    if (spanTitle && n === first) props += section(1, false, layout, wide)
     paragraphs += '<w:p><w:pPr>' + props + '</w:pPr>' + children.map((child) => run(child)).join('') + '</w:p>'
   }
   emit(doc)
   // A continuous break after the last paragraph makes Word even out the two
   // columns. Without one, the text fills the left column before the right.
-  const balanced = columns === 2 && layout !== 'left'
+  const balanced = columns === 2 && layout !== 'left' && layout !== 'narrow'
   if (balanced) {
     const end = paragraphs.lastIndexOf('</w:pPr>')
     if (end >= 0)
-      paragraphs = paragraphs.slice(0, end) + section(2, spanTitle, layout) + paragraphs.slice(end)
+      paragraphs = paragraphs.slice(0, end) + section(2, spanTitle, layout, wide) + paragraphs.slice(end)
   }
   const body =
     xml +
@@ -308,7 +312,7 @@ function documentBody(doc: Node, layout: WordLayout) {
     wns +
     '"><w:body>' +
     paragraphs +
-    section(columns, balanced || spanTitle, layout) +
+    section(columns, balanced || spanTitle, layout, wide) +
     '</w:body></w:document>'
   return { body, nums: numbering(lists) }
 }

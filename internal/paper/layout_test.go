@@ -22,6 +22,10 @@ func plain(row line) string {
 }
 
 // paginate lays out a document with the fixed advance of the mono faces.
+// The left margin and the width of a column in each layout.
+var sides = map[int]float64{1: 108, 2: 33.75}
+var columnWidths = map[int]float64{1: 396, 2: (544.5 - 18) / 2}
+
 func paginate(doc node) ([]sheet, error) {
 	return layoutDocument(doc, func(glyph, bool) float64 { return cell })
 }
@@ -44,7 +48,7 @@ func TestPaginateAndReadBack(t *testing.T) {
 		if err != nil || len(pages) < 3 {
 			t.Fatal(err, len(pages))
 		}
-		if pages[0][0].x != margin || len(pages[0][0].rows) != 2 || len(pages[0]) != columns+1 {
+		if pages[0][0].x != sides[columns] || len(pages[0][0].rows) != 3-columns || len(pages[0]) != columns+1 {
 			t.Fatal("incorrect title or columns")
 		}
 		var got strings.Builder
@@ -101,7 +105,7 @@ func TestFillLeftColumnFirstAndLongToken(t *testing.T) {
 		for _, box := range page {
 			for _, row := range box.rows {
 				width := float64(len(row.chars)) * row.size * cell
-				if width > (fullWidth-gap)/2 {
+				if width > columnWidths[2] {
 					t.Fatal("wide line", width)
 				}
 				got.WriteString(plain(row))
@@ -143,15 +147,15 @@ func TestLeftAlignedPageAndColumns(t *testing.T) {
 		if err != nil || len(pages) != 1 || len(pages[0]) != columns+1 {
 			t.Fatalf("%d columns: %v, pages %d", columns, err, len(pages))
 		}
-		if pages[0][0].y != 108 || fullWidth != 396 || bottomMargin != 36 {
-			t.Fatal("expected 1.5 inch top and side margins and a half-inch bottom margin")
+		if pages[0][0].y != 108 || bottomMargin != 36 {
+			t.Fatal("expected a 1.5 inch top margin and a half-inch bottom margin")
 		}
 		for i, box := range pages[0] {
-			left, right := 108.0, 504.0
+			left, right := sides[columns], pageWidth-sides[columns]
 			if columns == 2 && i == 1 {
-				right = 297
+				right = left + columnWidths[2]
 			} else if i == 2 {
-				left = 315
+				left += columnWidths[2] + gap
 			}
 			for _, row := range box.rows {
 				want := left
@@ -270,7 +274,7 @@ func TestDropCap(t *testing.T) {
 		if cap == nil || cap.text != "“W" || rows[1].cap != nil || strings.HasPrefix(plain(rows[0]), "“") {
 			t.Fatal("wrong drop cap", rows[0])
 		}
-		right := map[int]float64{1: fullWidth, 2: (fullWidth - gap) / 2}[columns]
+		right := columnWidths[columns]
 		for i, row := range rows {
 			if want := map[bool]float64{true: cap.width}[i < 3]; row.indent != want {
 				t.Fatalf("line %d starts at %g, want %g", i, row.indent, want)

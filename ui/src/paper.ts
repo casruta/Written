@@ -6,9 +6,14 @@ import { byId } from './views.ts'
 
 // US Letter in CSS pixels, with the margins of the print rules.
 export const sheet = { width: 816, height: 1056 }
-const margin = 144
-const area = { width: sheet.width - 2 * margin, height: sheet.height - margin - 48 }
-const stride = area.width + 200
+const top = 144
+const height = sheet.height - top - 48
+const twoColumns = () => document.documentElement.dataset.columns === '2'
+const sides = () => (twoColumns() ? 45 : 144)
+const areaWidth = () => sheet.width - 2 * sides()
+// From the left of one page's text to the next, with room between them.
+const between = 200
+const stride = () => areaWidth() + between
 const blocks = 'p, h1, h2, h3'
 
 export type Place = { node: Node; offset: number }
@@ -35,10 +40,9 @@ function printRules() {
   for (const source of Array.from(document.styleSheets)) collect(source.cssRules)
   css.push(
     `.document {
-      width: ${area.width}px;
-      height: ${area.height}px;
+      height: ${height}px;
       columns: 1;
-      column-gap: ${stride - area.width}px;
+      column-gap: ${between}px;
       column-fill: auto;
       font-variant-ligatures: none;
       /* Measure letters as a printer does, not rounded to screen pixels. */
@@ -58,6 +62,7 @@ function copyInto(host: HTMLElement) {
   const paper = document.createElement('div')
   paper.className = 'document'
   Object.assign(paper.dataset, document.documentElement.dataset)
+  paper.style.width = areaWidth() + 'px'
   const copy = byId('editor').cloneNode(true) as HTMLElement
   copy.querySelector('.tiptap')?.removeAttribute('contenteditable')
   // Browsers give the wrong column for a <br> element, but not for a newline,
@@ -83,7 +88,7 @@ function measure(visit: (original: Element, block: Element, left: number) => voi
     host.remove()
   }
 }
-const pageOf = (box: DOMRect, left: number) => Math.floor((box.left - left + 50) / stride)
+const pageOf = (box: DOMRect, left: number) => Math.floor((box.left - left + 50) / stride())
 
 // The text and line breaks of a block, counted in the same units as the
 // editor's model: one for each UTF-16 unit and one for each line break.
@@ -173,7 +178,7 @@ export function pageStarts(): Place[] {
 // Add the printed lines to a document, so that the PDF breaks in the same places.
 export function withLines(doc: Content): Content {
   const flows: Line[][] = []
-  const two = document.documentElement.dataset.columns === '2'
+  const two = twoColumns()
   measure((_, block, left) => {
     const lines: Line[] = []
     flows.push(lines)
@@ -182,7 +187,7 @@ export function withLines(doc: Content): Content {
     const column = (box: DOMRect) => {
       const page = pageOf(box, left)
       if (!two) return page
-      return page * 2 + (box.left - left - page * stride > area.width / 2 ? 1 : 0)
+      return page * 2 + (box.left - left - page * stride() > areaWidth() / 2 ? 1 : 0)
     }
     const text = letters(block)
     let at = 0
@@ -222,8 +227,9 @@ export function withLines(doc: Content): Content {
 export function drawPage(index: number): HTMLElement {
   const host = document.createElement('div')
   host.className = 'printed'
+  host.style.setProperty('--sides', sides() + 'px')
   const paper = copyInto(host)
   paper.style.transformOrigin = '0 0'
-  paper.style.transform = `scale(var(--scale)) translateX(${-index * stride}px)`
+  paper.style.transform = `scale(var(--scale)) translateX(${-index * stride()}px)`
   return host
 }

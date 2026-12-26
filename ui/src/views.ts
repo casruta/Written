@@ -107,14 +107,17 @@ const panel = byId('menu')
 const controls = byId('controls')
 // Set once a pointer has chosen something, when the next key is for the text.
 let chosen = false
+// What places the menu and its button. Keep window units out of --menu-lowest:
+// Chromium can bring back its value from an earlier window size.
+const held = ['--measure', '--menu-lowest', '--panel']
 
 export const menuOpen = () => toggle.getAttribute('aria-expanded') === 'true'
 
 function openMenu() {
   // A template or column choice can change the margin that the menu is centered
   // in. Hold its place while it is open, so nothing slides under the pointer.
-  const measure = getComputedStyle(document.documentElement).getPropertyValue('--measure')
-  controls.style.setProperty('--measure', measure)
+  const style = getComputedStyle(document.documentElement)
+  for (const name of held) controls.style.setProperty(name, style.getPropertyValue(name))
   toggle.setAttribute('aria-expanded', 'true')
   panel.hidden = false
   panel.inert = false
@@ -139,11 +142,12 @@ export function closeMenu() {
 
 function putAway() {
   panel.hidden = true
-  const before = toggle.offsetLeft
-  controls.style.removeProperty('--measure')
-  const moved = before - toggle.offsetLeft
-  if (moved && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-    toggle.animate([{ transform: `translateX(${moved}px)` }, { transform: 'none' }], {
+  const { offsetLeft, offsetTop } = toggle
+  for (const name of held) controls.style.removeProperty(name)
+  const x = offsetLeft - toggle.offsetLeft
+  const y = offsetTop - toggle.offsetTop
+  if ((x || y) && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    toggle.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], {
       duration: 260,
       easing: 'ease-in-out',
     })
