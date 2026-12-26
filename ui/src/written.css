@@ -36,6 +36,31 @@
   font-display: swap;
 }
 
+/* The headings of each template. They have a single weight. */
+@font-face {
+  font-family: 'Fira Sans';
+  src: url('../node_modules/@expo-google-fonts/fira-sans/700Bold/FiraSans_700Bold.ttf')
+    format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Libre Franklin';
+  src: url('../node_modules/@expo-google-fonts/libre-franklin/700Bold/LibreFranklin_700Bold.ttf')
+    format('truetype');
+  font-weight: 700;
+  /* It has four Greek letters. Leave those out, so that a word has one font. */
+  unicode-range: U+0-36F, U+400-10FFFF;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Newsreader';
+  src: url('../node_modules/@expo-google-fonts/newsreader/700Bold/Newsreader_700Bold.ttf')
+    format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
 /* The Gothic title, the drop cap, and the W in the icon. */
 @font-face {
   font-family: 'Manufacturing Consent';
@@ -50,7 +75,8 @@
   color-scheme: light;
   --mono: 'Fira Code', Consolas, 'Liberation Mono', monospace;
   --ui: var(--mono);
-  --heading: var(--mono);
+  /* After the heading font comes one that has the characters it lacks. */
+  --heading: 'Fira Sans', var(--mono);
   --body: var(--mono);
   --size: 16px;
   --paper: #fff;
@@ -69,8 +95,7 @@
   --words: var(--ink);
   --weight: 450;
   --tracking: 0;
-  --heading-tracking: -0.02em;
-  --title-tracking: -0.025em;
+  --heading-tracking: -0.015em;
   --measure: 700px;
   --menu-lowest: 105px;
   --panel: 188px;
@@ -83,11 +108,12 @@
   --page-top: max(clamp(78px, 12.5vh, 110px), min(var(--side), 100vh / 3));
 }
 :root[data-template='essay'] {
-  --heading: 'IBM Plex Sans', sans-serif;
+  --heading: 'Libre Franklin', 'IBM Plex Sans', sans-serif;
+  --heading-tracking: -0.025em;
   --body: 'IBM Plex Serif', serif;
 }
 :root[data-template='brief'] {
-  --heading: 'IBM Plex Serif', serif;
+  --heading: 'Newsreader', 'IBM Plex Serif', serif;
   --body: 'IBM Plex Sans', sans-serif;
 }
 /* About 70 characters a line in one column. */
@@ -533,16 +559,16 @@ button > * {
 .tiptap h3 {
   font-family: var(--heading);
   text-wrap: pretty;
-  line-height: 1.22;
-  font-weight: 570;
+  line-height: 1.12;
+  font-weight: 700;
+  font-kerning: normal;
   letter-spacing: var(--heading-tracking);
   margin: 1.15em 0 0.55em;
   break-inside: avoid;
   break-after: avoid;
 }
 .tiptap h1 {
-  font-size: 1.94em;
-  letter-spacing: var(--title-tracking);
+  font-size: 2.05em;
   margin-bottom: 0.8em;
 }
 .tiptap h2 {
@@ -561,16 +587,11 @@ button > * {
   --leading: 1.54;
   --middle: 0.375;
 }
-:root:is([data-template='essay'], [data-template='brief']) .tiptap :is(h1, h2, h3) {
-  font-weight: 700;
-  letter-spacing: -0.026em;
-  line-height: 1.12;
-}
 :root[data-template='brief'] .tiptap h1 {
   font-size: 2.25em;
 }
 :root[data-template='essay'] .tiptap h1 {
-  font-size: 2.05em;
+  font-size: 1.95em;
 }
 /* A title typed with ##, the same in every template and on paper. Characters
    that its typeface lacks come from the heading font. internal/paper repeats
@@ -1046,8 +1067,6 @@ body:has(#pages[open]) :is(#controls, #number) {
     --words: black;
     --weight: 400;
     --tracking: 0.008em;
-    --heading-tracking: -0.036em;
-    --title-tracking: -0.047em;
     color-scheme: light;
   }
   #intro,
@@ -1091,6 +1110,10 @@ body:has(#pages[open]) :is(#controls, #number) {
   .tiptap {
     caret-color: transparent;
     --leading: 1.45;
+  }
+  /* The PDF doesn't kern, so its lines would be longer than measured here. */
+  .tiptap :is(h1, h2, h3) {
+    font-kerning: none;
   }
   :root[data-columns='2'] .tiptap {
     column-gap: 0.25in;

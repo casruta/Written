@@ -111,10 +111,10 @@ test('templates affect only Word styles and leave every typed character intact',
   const markdown = serialize(example, true)
   const mono = parts(example)
   for (const [template, heading, body] of [
-    ['mono', 'Fira Code', 'Fira Code'],
-    ['essay', 'IBM Plex Sans', 'IBM Plex Serif'],
-    ['brief', 'IBM Plex Serif', 'IBM Plex Sans'],
-    ['unrecognized', 'Fira Code', 'Fira Code'],
+    ['mono', 'Fira Sans', 'Fira Code'],
+    ['essay', 'Libre Franklin', 'IBM Plex Serif'],
+    ['brief', 'Newsreader', 'IBM Plex Sans'],
+    ['unrecognized', 'Fira Sans', 'Fira Code'],
   ]) {
     const sample = { ...example, attrs: { template } }
     const pkg = parts(sample)
@@ -125,8 +125,7 @@ test('templates affect only Word styles and leave every typed character intact',
     }
     const styles = pkg['word/styles.xml']
     const fonts = [...styles.matchAll(/w:ascii="([^"]+)"/g)].map(([, face]) => face)
-    if (heading === body) assert.equal(styles, mono['word/styles.xml'])
-    else assert.deepEqual(fonts, [body, heading, heading, heading])
+    assert.deepEqual(fonts, [body, heading, heading, heading])
   }
 })
 test('nested list indentation survives Word and Markdown export', () => {

@@ -142,13 +142,15 @@ async function renderRegion(box: Rect) {
   surface.style.setProperty('--size', getComputedStyle(root).getPropertyValue('--size'))
   const styles = document.createElement('style')
   const css: string[] = []
+  const look = getComputedStyle(root)
+  const typefaces = look.getPropertyValue('--body') + look.getPropertyValue('--heading')
   for (const sheet of Array.from(document.styleSheets)) {
     for (const rule of Array.from(sheet.cssRules)) {
       if (rule instanceof CSSFontFaceRule) {
         const family = rule.style.fontFamily
         const used = family.includes('Manufacturing')
           ? editor.querySelector('.drop-cap, .gothic')
-          : family.includes('Fira') === (root.dataset.template === 'mono')
+          : typefaces.includes(family.replace(/["']/g, ''))
         if (used) css.push(rule.cssText)
       } else if (
         rule instanceof CSSStyleRule &&

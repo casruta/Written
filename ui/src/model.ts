@@ -4,15 +4,31 @@ export type Node = JSONContent
 export type Columns = 1 | 2
 export const columnCount = (doc: Node): Columns => (doc.attrs?.columns === 2 ? 2 : 1)
 export const templates = {
-  mono: { heading: 'Fira Code', body: 'Fira Code' },
-  essay: { heading: 'IBM Plex Sans', body: 'IBM Plex Serif' },
-  brief: { heading: 'IBM Plex Serif', body: 'IBM Plex Sans' },
+  mono: { heading: 'Fira Sans', body: 'Fira Code' },
+  essay: { heading: 'Libre Franklin', body: 'IBM Plex Serif' },
+  brief: { heading: 'Newsreader', body: 'IBM Plex Sans' },
 } as const
 // The heading typed with ##. Its typeface is also named in written.css and
 // internal/paper/render.go, and its size in written.css and internal/paper.
 export const gothicTitle = { font: 'Manufacturing Consent', size: 2.8 }
-// Version 1.2.17 used another one. Its Word files still open in place.
-export const earlierGothicTitle = { font: 'Written Fraktur', size: 2.5 }
+// The heading fonts of 1.2.18 and earlier. They still show the characters that
+// the new ones lack.
+const earlier = { mono: 'Fira Code', essay: 'IBM Plex Sans', brief: 'IBM Plex Serif' }
+// What each version wrote in its Word files, newest first. All of them open in
+// place. Only 1.2.17 had a typeface of its own for the Gothic title.
+export type Look = { headings: Record<Template, string>; title: typeof gothicTitle }
+export const looks: Look[] = [
+  {
+    headings: {
+      mono: templates.mono.heading,
+      essay: templates.essay.heading,
+      brief: templates.brief.heading,
+    },
+    title: gothicTitle,
+  },
+  { headings: earlier, title: gothicTitle },
+  { headings: earlier, title: { font: 'Written Fraktur', size: 2.5 } },
+]
 export const hasGothicTitle = (n: Node): boolean =>
   Boolean(n.attrs?.gothic || n.content?.some(hasGothicTitle))
 export type Template = keyof typeof templates

@@ -95,6 +95,15 @@ def word_fonts():
     name = "ManufacturingConsent_400Regular.ttf"
     yield package / "400Regular" / name, name
     yield package / "LICENSE_FONT", "Manufacturing-Consent-LICENSE.txt"
+    for family, prefix in (
+        ("fira-sans", "FiraSans"),
+        ("libre-franklin", "LibreFranklin"),
+        ("newsreader", "Newsreader"),
+    ):
+        package = root / "@expo-google-fonts" / family
+        name = prefix + "_700Bold.ttf"
+        yield package / "700Bold" / name, name
+        yield package / "LICENSE_FONT", family.title() + "-LICENSE.txt"
     for weight in ("Regular", "Bold"):
         name = f"FiraCode-{weight}.ttf"
         yield root / "firacode" / "distr" / "ttf" / name, name

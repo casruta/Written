@@ -32,7 +32,7 @@ func paginate(doc node) ([]sheet, error) {
 
 func TestPaginateAndReadBack(t *testing.T) {
 	for _, columns := range []int{1, 2} {
-		d := node{Type: "doc", Content: []node{block("heading", 1, "An academic title that spans both columns")}}
+		d := node{Type: "doc", Content: []node{block("heading", 1, "An academic title above both columns")}}
 		d.Attrs.Columns = columns
 		var want strings.Builder
 		for i := range 900 {
@@ -383,11 +383,12 @@ func TestGothicTitle(t *testing.T) {
 		return data
 	}
 	fonts := Fonts{
-		Mono:     read("firacode/distr/ttf/FiraCode-Regular.ttf"),
-		MonoBold: read("firacode/distr/ttf/FiraCode-Bold.ttf"),
-		Gothic:   read("@expo-google-fonts/manufacturing-consent/400Regular/ManufacturingConsent_400Regular.ttf"),
+		Mono:        read("firacode/distr/ttf/FiraCode-Regular.ttf"),
+		MonoBold:    read("firacode/distr/ttf/FiraCode-Bold.ttf"),
+		MonoHeading: read("@expo-google-fonts/fira-sans/700Bold/FiraSans_700Bold.ttf"),
+		Gothic:      read("@expo-google-fonts/manufacturing-consent/400Regular/ManufacturingConsent_400Regular.ttf"),
 	}
-	title := block("heading", 1, "THE FERRY — Паром")
+	title := block("heading", 1, "THE FERRY — Паром ∀")
 	title.Attrs.Gothic = true
 	d := node{Type: "doc", Content: []node{title, block("paragraph", 0, "Text")}}
 	var w writer
@@ -400,12 +401,15 @@ func TestGothicTitle(t *testing.T) {
 	if rows[0].size != gothicSize*bodySize {
 		t.Fatal("wrong size", rows[0].size)
 	}
-	// A character that the Gothic face lacks comes from the heading face.
+	// A character that the Gothic face lacks comes from the heading face, and
+	// one that both lack from the spare face.
 	for _, row := range rows {
 		for _, g := range row.chars {
 			want := w.gothic
 			if g.ch == '—' || g.ch > 0x3ff && g.ch < 0x500 {
 				want = w.heading
+			} else if g.ch == '∀' {
+				want = w.spare
 			}
 			if w.font(g, true) != want {
 				t.Fatalf("wrong face for %q", g.ch)
@@ -429,8 +433,30 @@ func TestGothicTitle(t *testing.T) {
 	}
 	source, _ := json.Marshal(map[string]any{"type": "doc", "content": []any{map[string]any{
 		"type": "heading", "attrs": map[string]any{"level": 1, "gothic": true},
-		"content": []any{map[string]any{"type": "text", "text": "THE FERRY — Паром"}}}}})
+		"content": []any{map[string]any{"type": "text", "text": "THE FERRY — Паром ∀"}}}}})
 	if _, err := Render(string(source), fonts); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestGreekAndAccentsInEssayHeadings(t *testing.T) {
+	read := func(path string) []byte {
+		data, err := os.ReadFile("../../ui/node_modules/@expo-google-fonts/" + path)
+		if err != nil {
+			t.Skip("the fonts are not installed")
+		}
+		return data
+	}
+	var w writer
+	w.setup("essay", Fonts{
+		EssayHeading: read("libre-franklin/700Bold/LibreFranklin_700Bold.ttf"),
+		SansBold:     read("ibm-plex-sans/700Bold/IBMPlexSans_700Bold.ttf"),
+	})
+	for text, want := range map[string]*face{"Μαθηματικά\u0301": w.spare, "Łódź — Паром": w.heading} {
+		for _, ch := range text {
+			if w.font(glyph{ch: ch}, true) != want {
+				t.Fatalf("wrong face for %q", ch)
+			}
+		}
 	}
 }

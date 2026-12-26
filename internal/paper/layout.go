@@ -79,11 +79,11 @@ type style struct {
 func styleFor(template string) style {
 	switch template {
 	case "essay":
-		return style{1.54, 2.05, 1.12, 0, -.026}
+		return style{1.54, 1.95, 1.12, 0, -.025}
 	case "brief":
-		return style{1.54, 2.25, 1.12, 0, -.026}
+		return style{1.54, 2.25, 1.12, 0, -.015}
 	}
-	return style{1.45, 1.94, 1.22, .008, -.04}
+	return style{1.45, 2.05, 1.12, .008, -.015}
 }
 
 func markerWidth(label string) float64 {

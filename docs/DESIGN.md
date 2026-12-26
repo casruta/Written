@@ -38,15 +38,16 @@ The interface is always in Fira Code. A document uses one of three pairs:
 
 | Template | Headings | Body | One column |
 | --- | --- | --- | --- |
-| Mono | Fira Code | Fira Code | 700px |
-| Essay | IBM Plex Sans | IBM Plex Serif | 600px |
-| Brief | IBM Plex Serif | IBM Plex Sans | 600px |
+| Mono | Fira Sans | Fira Code | 700px |
+| Essay | Libre Franklin | IBM Plex Serif | 600px |
+| Brief | Newsreader | IBM Plex Sans | 600px |
 
 - Include the font files with the project. Do not depend on installed fonts or a font service.
 - Interface text is 12.5px, weight 430, with a line height of 1.45. Menu items are 12px, details 11px and shortcuts 10px.
 - Document text starts at 16px in Mono and 18px in Essay and Brief. Line height is 1.5625 in Mono and 1.54 in the others.
 - Essay and Brief run about 70 characters a line. Two columns fill the window up to 45px from each side, in every template.
-- Headings are close to the text in size and tighter in spacing. In Mono, the three levels are 1.94, 1.4 and 1.16 times the body size at weight 570. Essay and Brief use weight 700, with titles at 2.05 and 2.25 times.
+- Headings suit both the body and the Gothic title. Fira Sans belongs to the same family as Fira Code. Libre Franklin and Newsreader come from newspaper type, where a blackletter name often stands above such headlines. Characters they lack, such as Greek in Essay and Cyrillic in Brief, come from the headings of 1.2.18: Fira Code, IBM Plex Sans and IBM Plex Serif. Microsoft Word picks its own font for them.
+- Headings are close to the text in size and tighter in spacing, at weight 700 with a line height of 1.12. Titles are 2.05 times the body size in Mono, 1.95 in Essay and 2.25 in Brief. The next two levels are 1.4 and 1.16 times.
 - Text is aligned left, never justified.
 - A document can open with a Gothic drop cap, off by default. The letter is Manufacturing Consent, the font of the W in the icon, in the color of the text. It reaches from the top of the first line to the third baseline.
 - `##` and a space at the start of a paragraph make it a Gothic title. The signs disappear and the capitals stay as typed. The letters are Manufacturing Consent, as in the drop cap. It is 2.8 times the body size with a line height of 1.1, no added tracking, and half its size as space above and below. At the top of a two-column document it spans both columns and is centered over them. It looks the same in every template and on paper. Characters the typeface lacks come from the heading font. The drop cap and this title are the only places the text leaves its template's typefaces, and they share one.

@@ -10,6 +10,8 @@ import (
 
 type Fonts struct {
 	Mono, MonoBold, Sans, SansBold, Serif, SerifBold, Gothic []byte
+	// The headings of each template.
+	MonoHeading, EssayHeading, BriefHeading []byte
 }
 
 type face struct {
@@ -21,6 +23,7 @@ type face struct {
 type writer struct {
 	pdf                         gopdf.GoPdf
 	body, bold, heading, gothic *face
+	spare                       *face // for characters that the heading font lacks
 	style                       style
 	err                         error
 }
@@ -34,25 +37,35 @@ func (w *writer) setup(template string, fonts Fonts) {
 	case "essay":
 		w.body = makeFace("IBMPlexSerif-Regular", fonts.Serif)
 		w.bold = makeFace("IBMPlexSerif-Bold", fonts.SerifBold)
-		w.heading = makeFace("IBMPlexSans-Bold", fonts.SansBold)
+		w.heading = makeFace("LibreFranklin-Bold", fonts.EssayHeading)
+		w.spare = makeFace("IBMPlexSans-Bold", fonts.SansBold)
 	case "brief":
 		w.body = makeFace("IBMPlexSans-Regular", fonts.Sans)
 		w.bold = makeFace("IBMPlexSans-Bold", fonts.SansBold)
-		w.heading = makeFace("IBMPlexSerif-Bold", fonts.SerifBold)
+		w.heading = makeFace("Newsreader-Bold", fonts.BriefHeading)
+		w.spare = makeFace("IBMPlexSerif-Bold", fonts.SerifBold)
 	default:
 		w.body = makeFace("FiraCode-Regular", fonts.Mono)
 		w.bold = makeFace("FiraCode-Bold", fonts.MonoBold)
-		w.heading = w.bold
+		w.heading = makeFace("FiraSans-Bold", fonts.MonoHeading)
+		w.spare = w.bold
 	}
 }
 
 func (w *writer) font(g glyph, heading bool) *face {
-	// In a title, the heading font has more characters, such as dashes and Greek.
+	// As in written.css, a heading takes the characters that its font lacks
+	// from the next one.
 	if g.gothic && (!heading || w.has(w.gothic, g.ch)) {
 		return w.gothic
 	}
 	if heading {
-		return w.heading
+		// Libre Franklin has only four Greek letters, and a word gets one font.
+		// Its loose accents would stand over the next letter here.
+		other := g.ch >= 0x300 && g.ch < 0x400 && w.heading.name == "LibreFranklin-Bold"
+		if !other && w.has(w.heading, g.ch) {
+			return w.heading
+		}
+		return w.spare
 	}
 	if g.bold {
 		return w.bold

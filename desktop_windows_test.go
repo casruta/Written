@@ -288,9 +288,9 @@ func TestDocumentFolderAcrossExports(t *testing.T) {
 
 func TestPDFTemplateFonts(t *testing.T) {
 	for _, preset := range []struct{ key, heading, body string }{
-		{"mono", "FiraCode-Bold", "FiraCode-Regular"},
-		{"essay", "IBMPlexSans-Bold", "IBMPlexSerif-Regular"},
-		{"brief", "IBMPlexSerif-Bold", "IBMPlexSans-Regular"},
+		{"mono", "FiraSans-Bold", "FiraCode-Regular"},
+		{"essay", "LibreFranklin-Bold", "IBMPlexSerif-Regular"},
+		{"brief", "Newsreader-Bold", "IBMPlexSans-Regular"},
 	} {
 		source := `{"type":"doc","attrs":{"columns":2,"dropCap":true,"template":"` + preset.key + `"},"content":[{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"This is a heading"}]},{"type":"paragraph","content":[{"type":"text","text":"Walking in the rain."},{"type":"text","text":" More words.","marks":[{"type":"bold"}]}]}]}`
 		data, _, _, err := exportBytes(source, "pdf")
