@@ -1226,6 +1226,8 @@ def literal_test(b):
     }""",
         paste,
     )
+    # The one change to typed text: two hyphens become an em dash.
+    lines[1] = lines[1].replace("--", "—")
     original = "\n".join(lines) + "\t" + paste
 
     def read():
@@ -1254,6 +1256,72 @@ def literal_test(b):
         flush=True,
     )
     assert not errors, errors
+    ctx.close()
+
+
+def em_dash_test(b):
+    ctx = b.new_context(viewport={"width": 1152, "height": 800})
+    p, errors = render(ctx)
+    line = p.locator(".tiptap > *").last
+
+    def shows(text):
+        assert line.text_content() == text, repr(line.text_content())
+
+    def new():
+        settle(p)
+        p.keyboard.press("Control+n")
+        p.locator("#discard").click()
+        expect(p.locator("#status")).to_have_text("New document")
+        settle(p)
+
+    p.keyboard.type("and even -")
+    shows("and even -")
+    p.keyboard.type("-")
+    shows("and even —")
+    p.keyboard.type(" to some extent--our own")
+    shows("and even — to some extent—our own")
+    # Undo takes back the words, then the change. Typing on leaves the hyphens.
+    p.keyboard.press("Control+z")
+    shows("and even — to some extent—")
+    p.keyboard.press("Control+z")
+    shows("and even — to some extent--")
+    p.keyboard.type(" kept")
+    shows("and even — to some extent-- kept")
+    new()
+    # Longer rows, and single hyphens, stay as typed.
+    for text in ("---", "-----", "well-known - and", "- - -"):
+        p.keyboard.type(text)
+        shows(text)
+        p.keyboard.press("Enter")
+    # A hyphen after a dash that was made earlier is only a hyphen.
+    p.keyboard.type("a--")
+    p.keyboard.press("ArrowLeft")
+    p.wait_for_timeout(300)
+    p.keyboard.press("ArrowRight")
+    p.wait_for_timeout(300)
+    p.keyboard.type("-")
+    shows("a—-")
+    new()
+    # Bold, titles and lists.
+    p.keyboard.press("Control+b")
+    p.keyboard.type("bold--text")
+    expect(line.locator("strong")).to_have_text("bold—text")
+    new()
+    # Bold chosen right after a dash holds for a hyphen and the words after it.
+    p.keyboard.type("a--")
+    p.keyboard.press("Control+b")
+    p.keyboard.type("-text")
+    shows("a—-text")
+    expect(line.locator("strong")).to_have_text("-text")
+    new()
+    p.keyboard.type("## THE FERRY -- A TITLE")
+    expect(p.locator(".tiptap h1.gothic")).to_have_text("THE FERRY — A TITLE")
+    new()
+    tool(p, "[data-act=bulletList]")
+    p.keyboard.type("one--two")
+    expect(p.locator(".tiptap li")).to_have_text("one—two")
+    assert not errors, errors
+    print("Em dash while typing, its undo and rows of hyphens passed.", flush=True)
     ctx.close()
 
 
@@ -1769,8 +1837,11 @@ def gothic_title_test(b):
 
     def new():
         settle(p)
+        # Look first, because a saved file gives way to the new one at once.
+        name = l("#filename")
+        asks = name.get_attribute("data-dirty") is not None or name.inner_text() == "Untitled"
         p.keyboard.press("Control+n")
-        if l("#filename").get_attribute("data-dirty") is not None or l("#filename").inner_text() == "Untitled":
+        if asks:
             l("#discard").click()
         expect(l("#status")).to_have_text("New document")
         settle(p)
@@ -2269,6 +2340,7 @@ if __name__ == "__main__":
         pages_test(browser)
         intro_test(browser)
         literal_test(browser)
+        em_dash_test(browser)
         verbatim_export_test(browser)
         immediate_paste_test(browser)
         screenshot_test(browser)
