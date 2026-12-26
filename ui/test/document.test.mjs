@@ -8,6 +8,7 @@ import {
   gothicTitle,
   serialize,
   suggestedTitle,
+  titleAbove,
   migrateDraft,
 } from '../src/model.ts'
 import { parts, encodeWord, wordLimits } from '../src/word.ts'
@@ -204,6 +205,13 @@ test('a Gothic title has its own Word style and keeps the typed signs in Markdow
   assert.ok(centered(essay) && !centered(ordinary))
   assert.doesNotMatch(parts({ ...doc(title(true)), attrs: { columns: 2 } })['word/document.xml'], /<w:jc /)
   assert.doesNotMatch(word['word/document.xml'], /<w:jc /)
+  // Empty lines may come before it, but not before an ordinary title, and no text may.
+  const below = (...before) => ({ ...doc(...before, ...essay.content), attrs: { columns: 2 } })
+  assert.equal(titleAbove(below(paragraph(), paragraph(text(' ')))), 2)
+  assert.ok(centered(below(paragraph())))
+  assert.equal(titleAbove(below(paragraph(text('By me')))), -1)
+  assert.equal(titleAbove({ ...doc(paragraph(), title(false)), attrs: { columns: 2 } }), -1)
+  assert.equal(titleAbove(doc(title(true))), -1)
   // In a quote, its style is still defined. Bold is kept without thickening it.
   const quoted = doc({ type: 'blockquote', content: [title(true)] })
   assert.match(parts(quoted)['word/styles.xml'], /GothicTitle/)

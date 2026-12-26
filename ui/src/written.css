@@ -523,12 +523,12 @@ button > * {
   column-gap: clamp(24px, 4vw, 68px);
   column-fill: balance;
 }
-:root[data-columns='2'] .tiptap > h1:first-child {
+:root[data-columns='2'] .tiptap > .above {
   column-span: all;
 }
 /* The title already supplies the space above both columns. Match the
    second column, where the browser suppresses a heading's top margin. */
-:root[data-columns='2'] .tiptap > h1:first-child + :is(h2, h3) {
+:root[data-columns='2'] .tiptap > h1.above + :is(h2, h3) {
   margin-top: 0;
 }
 /* Read down the whole left column before starting the right, as in a paper.
@@ -615,7 +615,7 @@ button > * {
   margin-top: 0;
 }
 /* Above two columns it stands in the middle. */
-:root[data-columns='2'] .tiptap > h1.gothic:first-child {
+:root[data-columns='2'] .tiptap > h1.gothic.above {
   text-align: center;
   text-wrap: balance;
 }
@@ -1118,6 +1118,13 @@ body:has(#pages[open]) :is(#controls, #number) {
   :root[data-columns='2'] .tiptap {
     column-gap: 0.25in;
     column-fill: auto;
+  }
+  /* Above two columns, browsers don't keep a title with the text below it. This
+     room for a drop cap's three lines, which the text then uses, moves both to the
+     next page. */
+  :root[data-columns='2'] .tiptap > h1.gothic.above:not(:last-child) {
+    padding-bottom: 2.15em;
+    margin-bottom: -1.65em;
   }
   .tiptap > h1:first-child:is(:empty, :has(> br:only-child)) {
     display: none;
