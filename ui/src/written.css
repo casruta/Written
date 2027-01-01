@@ -791,7 +791,7 @@ button.primary:hover:not(:disabled) {
     margin: 8px 0;
   }
   #help dl {
-    row-gap: 3px;
+    row-gap: 1px;
   }
   #help .hint {
     margin-top: 10px;
