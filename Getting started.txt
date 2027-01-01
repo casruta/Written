@@ -1,4 +1,4 @@
-WRITTEN 1.3.0
+WRITTEN 1.3.1
 A quiet writing app for Windows
 
 OPEN
@@ -82,22 +82,32 @@ Empty lines above it make no difference.
 
 SECTION DRAFTS
 
-Select a passage and choose Redraft (Ctrl + Shift + D). With no selection
-Written uses the current paragraph or its existing section. Choose Redraft
-under heading to work on the body up to the next heading. Sections must
-stay separate. For lists and quotes, work inside one paragraph at a time.
+Place the cursor in a paragraph or select a passage. Press Ctrl + Shift + D
+or choose Redraft in the menu. The original fades and a space to write
+opens just below it. Choose Write above to move that space. You can
+scroll through the whole article while you write.
 
-Compare keeps a reference on the left. Overlay fades it behind your
-writing and lets you adjust its opacity. Blank hides it. Use New draft
-to start again or Duplicate to revise a copy. The surrounding lines give
-you context. Drafts are edited as plain text. Check any inline formatting
-after replacing text.
+Press F1 or Ctrl + Enter to use the draft. Only the faded passage changes.
+Ctrl + Z undoes the replacement in one step. Press Esc or choose Close
+to keep the draft for later and leave the article as it was.
+Ctrl + S saves the article with the words you have already approved.
+The draft you are working on stays open.
 
-Close or Esc keeps an alternative without changing the document. Use
-draft (Ctrl + Enter) replaces just that passage. Ctrl + Z reverses it
-in one step. Open Sections (Ctrl + Alt + D) to return to an unfinished
-draft or bring back the original. If a passage can no longer be located,
-its drafts remain available to copy.
+Press Ctrl + Alt + D for Sections. Choose a passage, then a version to
+continue writing or bring back earlier words. The first version is named
+Original. Press F1 to restore it. Earlier versions remain available here
+after saving. If Written loses track of a passage you can still copy its
+drafts.
+
+Options lets you name a draft, start a new one or duplicate a version
+to edit it. Compare shows a reference beside your draft or above it in
+a narrow window. Overlay fades the reference behind your writing. Blank
+hides it. Drafts are plain text. Check the formatting after using one.
+
+Inside an existing section, Redraft works on that section. On a heading,
+it uses the text up to the next heading. You can also choose Redraft
+under heading from the menu. Sections must stay separate. For lists
+and quotes, work inside one paragraph at a time.
 
 Only the chosen words appear in Word, PDF, Markdown, print and screenshots.
 On Windows, save a Word file to keep separate histories for multiple
@@ -184,7 +194,9 @@ Ctrl + Z / Y         Undo or redo
 Ctrl + minus / plus  Zoom the view
 Ctrl + 0             Reset zoom
 Ctrl + P             Print
-F1                   Keyboard shortcuts
+Ctrl + Shift + D     Redraft
+Ctrl + Alt + D       Sections
+F1                   Use draft while redrafting, otherwise show shortcuts
 Alt + F4             Close Written
 
 KEEP YOUR WORK
