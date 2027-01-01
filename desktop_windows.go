@@ -139,7 +139,18 @@ func (a *Desktop) Restart() error {
 func (a *Desktop) Remember(snapshot string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.recovery.SaveWithSource(a.active, a.source, snapshot)
+	if err := a.recovery.SaveWithSource(a.active, a.source, snapshot); err != nil {
+		return err
+	}
+	return a.recovery.SaveLayers(a.active, snapshot)
+}
+
+// ChosenLayers reads only the file selected through Choose. Begin still checks
+// the pending file again before replacing the current recovery draft.
+func (a *Desktop) ChosenLayers() (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.recovery.LoadLayers(a.pending)
 }
 
 func (a *Desktop) Choose(fromLaunch bool) (Choice, error) {

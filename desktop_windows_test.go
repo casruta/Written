@@ -305,3 +305,45 @@ func TestPDFTemplateFonts(t *testing.T) {
 		}
 	}
 }
+
+func TestProtectedLayersSurviveDocumentSwitch(t *testing.T) {
+	dir := t.TempDir()
+	store := files.Recovery{Path: filepath.Join(dir, "Resume.dat"), Seal: files.Seal, Open: files.Open}
+	target, err := files.WriteDocument(filepath.Join(dir, "Essay.docx"), []byte("PK\x03\x04Word"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := &Desktop{recovery: store, active: target}
+	const layers = `{"previous":"private alternate ending"}`
+	const snapshot = `{"dirty":false,"layers":` + layers + `}`
+	if err := app.Remember(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Begin(false, false, `{}`); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := filepath.Glob(filepath.Join(dir, "Layers", "*.dat"))
+	if err != nil || len(entries) != 1 {
+		t.Fatal(entries, err)
+	}
+	protected, err := os.ReadFile(entries[0])
+	if err != nil || bytes.Contains(protected, []byte("private alternate ending")) {
+		t.Fatal("missing or unprotected layer history", err)
+	}
+	reopened := &Desktop{recovery: store, launch: target.Path}
+	if got, err := reopened.ChosenLayers(); err != nil || got != "" {
+		t.Fatal("no pending file", got, err)
+	}
+	if _, err := reopened.Choose(true); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := reopened.ChosenLayers(); err != nil || got != layers {
+		t.Fatal(got, err)
+	}
+	if err := reopened.Begin(true, false, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := reopened.ChosenLayers(); err != nil || got != "" {
+		t.Fatal("pending choice retained", got, err)
+	}
+}

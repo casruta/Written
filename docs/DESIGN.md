@@ -72,6 +72,10 @@ The interface is always in Fira Code. A document uses one of three pairs:
 - **Messages.** One small box, bottom center, that goes away by itself after about 3 seconds. Errors and warnings stay about 7.
 - **Shortcuts.** Show them in the menu, right-aligned in `--muted`. Hide them when the window is under 1200px wide.
 
+## Section drafts
+
+Open Redraft, Redraft under heading or Sections from the menu. The page stays in place. A temporary dialog shows nearby words in muted type and the passage in the document typeface. Compare puts the read-only source beside the writing area, stacking the two in narrow windows. Overlay masks the reference line by line as the writer types. Only that optional reference may fade below normal text contrast. Blank hides it. Use draft is the single primary action. Close keeps the alternative. The document, page marks and printed copy show only accepted text.
+
 ## Motion
 
 - Hover changes take 0.12 seconds. The menu unrolls in 0.42 seconds, each group settling just after the one above it, and rolls up in 0.34. The page takes clicks and typing the whole time.

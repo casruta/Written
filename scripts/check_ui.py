@@ -52,6 +52,7 @@ MOCK = """
 window.commands = [];
 window.messages = [];
 window.disk = {};
+window.chrome ??= {};
 window.chrome.webview={postMessage(data) {
   if (data[0]!=='C') { window.messages.push(data); return }
   const {name,args,callbackID}=JSON.parse(data.slice(1));
@@ -61,10 +62,14 @@ window.chrome.webview={postMessage(data) {
   if (name===':wails:WindowIsMaximised') result=Boolean(window.maximised);
   else if (method==='Restore') result={snapshot:localStorage.getItem('testdraft')||'',
     filename:localStorage.getItem('testname')||'',warning:'',hasLaunch:false};
+  else if (method==='ChosenLayers') result=localStorage.getItem('layers:'+window.selected.name)||'';
   else if (method==='Remember'||method==='Begin') {
     if (window.storageError)error='Local storage is full';
     else{
       localStorage.setItem('testdraft',args.at(-1));
+      const snap=JSON.parse(args.at(-1));
+      if(method==='Remember' && !snap.dirty && snap.layers && localStorage.testname)
+        localStorage.setItem('layers:'+localStorage.testname, JSON.stringify(snap.layers));
       if(method==='Begin') {localStorage.setItem('testname',args[0]?window.selected.name:'');window.textFile=args[1]}
     }
   }
@@ -528,6 +533,71 @@ def choose(p, name, data):
     settle(p)
     p.evaluate("o=>window.selected=o", {"name": name, "base64": base64.b64encode(data).decode()})
     p.keyboard.press("Control+o")
+
+
+def section_test(b):
+    ctx = b.new_context(viewport={"width": 1280, "height": 850}, reduced_motion="reduce")
+    p, errors = render(ctx)
+    l, key = p.locator, p.keyboard.press
+    p.keyboard.insert_text("Opening line.")
+    key("Enter")
+    p.keyboard.insert_text("Original passage.")
+    key("Enter")
+    p.keyboard.insert_text("Last paragraph.")
+    key("ArrowUp")
+    key("Home")
+    key("Shift+End")
+    key("Control+Shift+d")
+    expect(l("#draft-original")).to_have_text("Original passage.")
+    l("#draft-mode").select_option("overlay")
+    expect(l("#draft-trace")).to_be_visible()
+    l("#draft-text").fill("Rewritten passage.")
+    key("Control+Enter")
+    expect(l(".tiptap p")).to_have_text(["Opening line.", "Rewritten passage.", "Last paragraph."])
+    key("Control+z")
+    expect(l(".tiptap p").nth(1)).to_have_text("Original passage.")
+    key("Control+y")
+    expect(l(".tiptap p").nth(1)).to_have_text("Rewritten passage.")
+    key("Control+End")
+    l("#menu-button").click()
+    l("[data-act=redraft]").click()
+    expect(l("#draft-original")).to_have_text("Last paragraph.")
+    l("#draft-name").fill("Alternative")
+    l("#draft-text").fill("Private alternative")
+    key("Escape")
+    key("Control+s")
+    settle(p)
+    name = p.evaluate("localStorage.testname")
+    data = base64.b64decode(p.evaluate("n=>window.disk[n]", name))
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        xml = z.read("word/document.xml")
+        assert b"Rewritten passage." in xml
+        assert b"Private alternative" not in xml and b"Original passage." not in xml
+    key("Control+n")
+    settle(p)
+    choose(p, name, data)
+    settle(p)
+    key("Control+Alt+d")
+    rows = l("#section-rows button")
+    expect(rows).to_have_count(2)
+    rows.nth(1).click()
+    expect(l("#draft-text")).to_have_value("Private alternative")
+    l("#draft-copy").click()
+    l("#draft-text").fill("New closing.")
+    l("#draft-apply").click()
+    expect(l(".tiptap p")).to_have_text(["Opening line.", "Rewritten passage.", "New closing."])
+    expect(l("#status")).to_have_text("Draft saved")
+    assert "New closing." in p.evaluate("localStorage.testdraft")
+    p.reload()
+    expect(l(".tiptap p").last).to_have_text("New closing.")
+    key("Control+Alt+d")
+    rows.first.click()
+    l("#draft-version").select_option("0")
+    l("#draft-apply").click()
+    expect(l(".tiptap p")).to_have_text(["Opening line.", "Original passage.", "New closing."])
+    assert not errors, errors
+    ctx.close()
+    print("Section drafts, undo, reopen, recovery and clean Word export passed.", flush=True)
 
 
 def desktop_test(b):
@@ -2333,6 +2403,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(
             executable_path=BROWSER, headless=True, ignore_default_args=["--hide-scrollbars"]
         )
+        section_test(browser)
         desktop_test(browser)
         menu_test(browser)
         column_flow_test(browser)
