@@ -21,7 +21,7 @@ Written opens to your last draft and stays out of the way. It doesn't correct yo
 
 ## Rewrite one passage at a time
 
-Select a passage and press **Ctrl + Shift + D**. Write beside the original, fade it behind your words or start with a blank page. Close keeps the alternative. Choose **Use draft** to replace just that passage. **Menu → Sections** brings back earlier versions. The alternatives stay on your PC when you share the Word file.
+Place the cursor in a paragraph or select a passage and press **Ctrl + Shift + D**. The original fades so you can write below or above it while reading the rest of the article. Press **F1** or **Ctrl + Enter** to use the draft, or **Esc** to keep it for later. **Ctrl + Alt + D** opens Sections, where you can return to earlier versions even after saving. On Windows, the alternatives stay on your PC when you share the Word file.
 
 ## Three ways to set a page
 

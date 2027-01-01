@@ -53,8 +53,8 @@
         <button id="dropCap" data-act="dropCap" title="Large Gothic first letter" aria-pressed="false">Gothic drop cap</button>
       </div>
       <div id="draft-commands" role="group" aria-label="Drafts">
-        <button data-act="redraft" title="Rewrite a selection or paragraph (Ctrl+Shift+D)">Redraft</button>
-        <button data-act="sections" title="Section drafts (Ctrl+Alt+D)">Sections</button>
+        <button data-act="redraft" aria-keyshortcuts="Control+Shift+D" title="Rewrite a selection or paragraph (Ctrl+Shift+D)">Redraft</button>
+        <button data-act="sections" aria-keyshortcuts="Control+Alt+D" title="Section drafts (Ctrl+Alt+D)">Sections</button>
         <button data-act="redraftHeading" title="Rewrite the text under the current heading">Redraft under heading</button>
       </div>
       <div id="view" role="group" aria-label="Type and theme">
@@ -112,10 +112,11 @@
       <dt>Gothic title</dt><dd>## and a space</dd>
       <dt>Numbered · Bulleted list</dt><dd>Ctrl + Shift + 7 / 8</dd>
       <dt>Redraft · Sections</dt><dd>Ctrl+Shift+D / Ctrl+Alt+D</dd>
+      <dt>Use draft · Close draft</dt><dd>F1 or Ctrl + Enter / Esc</dd>
       <dt>Undo · Redo</dt><dd>Ctrl + Z / Y</dd>
       <dt>Zoom · Reset</dt><dd>Ctrl + − / + / 0</dd>
     </dl>
-    <p class="hint">Written reopens your last draft. Press Ctrl + S to save a Word file.</p>
+    <p class="hint">Written reopens your draft. Ctrl + S saves a Word file.</p>
   </dialog>
 </body>
 </html>

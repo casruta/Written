@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getSchema } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { EditorState, TextSelection } from '@tiptap/pm/state'
+import { AllSelection, EditorState, TextSelection } from '@tiptap/pm/state'
 import { history, undo, redo } from '@tiptap/pm/history'
 import { checkpoint, current, replacement, restoreLayers, sectionFor, track, words } from '../src/sections.ts'
 
@@ -31,6 +31,22 @@ function fixture(...blocks) {
   }
   return { get state() { return state }, create, dispatch, use, book }
 }
+
+test('Select All redrafts the text and restores the original paragraphs and marks', () => {
+  for (const blocks of [[para('First', true)], [para('First', true), para('Second')]]) {
+    const f = fixture(...blocks)
+    const original = f.state.doc
+    f.dispatch(f.state.tr.setSelection(new AllSelection(original)))
+    const s = sectionFor(f.state, f.book, false)
+    assert.equal(s.from, 1)
+    assert.equal(s.to, original.content.size - 1)
+    checkpoint(original, s)
+    f.use(s, 'Changed')
+    assert.equal(f.state.doc.textContent, 'Changed')
+    f.use(s, 0)
+    assert.ok(f.state.doc.eq(original))
+  }
+})
 
 test('independent sections, exact restoration, undo, redo and recovery', () => {
   const f = fixture(para('Before'), para('Old', true), para('After'))

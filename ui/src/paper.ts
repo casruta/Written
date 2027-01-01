@@ -64,6 +64,7 @@ function copyInto(host: HTMLElement) {
   Object.assign(paper.dataset, document.documentElement.dataset)
   paper.style.width = areaWidth() + 'px'
   const copy = byId('editor').cloneNode(true) as HTMLElement
+  copy.querySelector('#section-draft')?.remove()
   copy.querySelector('.tiptap')?.removeAttribute('contenteditable')
   // Browsers give the wrong column for a <br> element, but not for a newline,
   // which breaks the line in the same way here.

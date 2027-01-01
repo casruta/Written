@@ -535,6 +535,151 @@ def choose(p, name, data):
     p.keyboard.press("Control+o")
 
 
+def section_shortcuts_test(b):
+    ctx = b.new_context(reduced_motion="reduce")
+    p, errors = render(ctx)
+    l, key = p.locator, p.keyboard.press
+    p.keyboard.insert_text("First paragraph.")
+    key("Enter")
+    p.keyboard.insert_text("Last paragraph.")
+    key("Control+a")
+    key("Control+Shift+d")
+    expect(l("#draft-text")).to_be_focused()
+    expect(l(".draft-passage")).to_have_text(["First paragraph.", "Last paragraph."])
+    expect(l("dialog[open]")).to_have_count(0)
+    key("F1")
+    expect(l("#draft-text")).to_be_focused()
+    p.keyboard.insert_text("New version.")
+    l("#draft-mode").select_option("above")
+    expect(l(".tiptap > #section-draft:first-child")).to_be_visible()
+    expect(l("#draft-text")).to_have_value("New version.")
+    key("Escape")
+    expect(l(".tiptap")).to_be_focused()
+    expect(l(".tiptap p")).to_have_text(["First paragraph.", "Last paragraph."])
+
+    key("Control+Alt+d")
+    expect(l("#section-rows button")).to_be_focused()
+    key("Enter")
+    expect(l("#draft-text")).to_have_value("New version.")
+    p.keyboard.down("F1")
+    p.keyboard.down("F1")
+    p.keyboard.up("F1")
+    expect(l("#section-draft")).to_have_count(0)
+    expect(l("#help")).to_be_hidden()
+    expect(l(".tiptap")).to_be_focused()
+    expect(l(".tiptap p")).to_have_text(["New version."])
+    key("Control+z")
+    expect(l(".tiptap p")).to_have_text(["First paragraph.", "Last paragraph."])
+    key("F1")
+    expect(l("#help")).to_be_visible()
+    assert not errors, errors
+    ctx.close()
+    print("Redraft after Select All, reopen by keyboard, apply and undo passed.", flush=True)
+
+
+def section_selection_test(b):
+    ctx = b.new_context(reduced_motion="reduce")
+    p, errors = render(ctx)
+    l, key = p.locator, p.keyboard.press
+    p.keyboard.insert_text("Under the low clouds.")
+    # Start Redraft in the same task, before the selectionchange event.
+    l(".tiptap").evaluate("""el => {
+        const text = el.querySelector('p').firstChild
+        getSelection().setBaseAndExtent(text, 10, text, 13)
+        el.dispatchEvent(new KeyboardEvent('keydown',
+          {key:'D', ctrlKey:true, shiftKey:true, bubbles:true, cancelable:true}))
+    }""")
+    expect(l(".draft-passage")).to_have_text("low")
+    assert l(".draft-passage").evaluate(
+        "el => getComputedStyle(el).color !== getComputedStyle(el.parentElement).color"
+    )
+    p.keyboard.insert_text("bright")
+    key("Control+z")
+    expect(l("#draft-text")).to_have_value("")
+    key("Control+y")
+    key("Control+Shift+d")
+    expect(l("#draft-text")).to_have_value("bright")
+    expect(l("#draft-version option")).to_have_count(2)
+    expect(l(".tiptap p")).to_have_text("Under the low clouds.")
+    p.emulate_media(media="print")
+    expect(l("#section-draft")).to_be_hidden()
+    expect(l(".tiptap p")).to_be_visible()
+    p.emulate_media(media="screen")
+    key("Control+s")
+    settle(p)
+    # Saving with the draft still open keeps the alternative separate.
+    expect(l("#draft-text")).to_be_focused()
+    expect(l("#draft-text")).to_have_value("bright")
+    saved = p.evaluate("JSON.parse(localStorage.testdraft)")
+    assert saved["doc"]["content"][0]["content"][0]["text"] == "Under the low clouds."
+    assert saved["layers"]["sections"][0]["versions"][1]["text"] == "bright"
+    key("Control+Alt+d")
+    key("Enter")
+    key("F1")
+    expect(l(".tiptap p")).to_have_text("Under the bright clouds.")
+    key("Control+Shift+d")
+    p.keyboard.insert_text("silver")
+    key("F1")
+    key("Control+s")
+    settle(p)
+    p.reload()
+    expect(l(".tiptap p")).to_have_text("Under the silver clouds.")
+    key("Control+Alt+d")
+    key("Enter")
+    expect(l("#draft-version option")).to_have_count(3)
+    expect(l("#draft-text")).to_have_value("bright")
+    expect(l("#draft-text")).not_to_be_editable()
+    l("#draft-version").select_option("0")
+    expect(l("#draft-text")).to_have_value("low")
+    l("#draft-version").select_option("1")
+    key("F1")
+    expect(l(".tiptap p")).to_have_text("Under the bright clouds.")
+    assert not errors, errors
+    ctx.close()
+    print("Selected words, draft undo, save before approval and earlier versions passed.", flush=True)
+
+
+def section_layout_test(b):
+    ctx = b.new_context(viewport={"width": 450, "height": 480}, reduced_motion="reduce")
+    p, errors = render(ctx, desktop=False)
+    l, key = p.locator, p.keyboard.press
+    key("Control+Shift+2")
+    for i in range(15):
+        p.keyboard.insert_text(f"Paragraph {i} of the article.")
+        key("Enter")
+    p.keyboard.insert_text("Closing words.")
+    key("Control+Shift+d")
+    expect(l(".draft-passage")).to_have_text("Closing words.")
+    long_text = "A long alternative that grows as the writer types. " * 40
+    p.keyboard.insert_text(long_text)
+
+    def in_view():
+        p.wait_for_function("""() => {
+            const field = document.querySelector('#draft-text')
+            const box = field.getBoundingClientRect()
+            const area = document.querySelector('#scroll').getBoundingClientRect()
+            return document.querySelector('#section-draft').getClientRects().length === 1
+              && box.top >= area.top - 1 && box.bottom <= area.bottom + 1
+              && field.scrollHeight > field.clientHeight
+        }""")
+
+    in_view()
+    l("#draft-options").click()
+    expect(l("#draft-name")).to_be_in_viewport()
+    l("#draft-mode").select_option("above")
+    p.set_viewport_size({"width": 1120, "height": 790})
+    key("Control+=")
+    expect(l("#draft-text")).to_be_focused()
+    in_view()
+    expect(l("#draft-text")).to_have_value(long_text)
+    key("Escape")
+    expect(l(".tiptap p").last).to_have_text("Closing words.")
+    expect(l(".tiptap")).to_be_focused()
+    assert not errors, errors
+    ctx.close()
+    print("Inline draft growth, narrow columns and window resizing passed.", flush=True)
+
+
 def section_test(b):
     ctx = b.new_context(viewport={"width": 1280, "height": 850}, reduced_motion="reduce")
     p, errors = render(ctx)
@@ -548,6 +693,9 @@ def section_test(b):
     key("Home")
     key("Shift+End")
     key("Control+Shift+d")
+    expect(l(".draft-passage")).to_have_text("Original passage.")
+    expect(l(".tiptap > p + #section-draft + p")).to_have_text("Last paragraph.")
+    l("#draft-mode").select_option("compare")
     expect(l("#draft-original")).to_have_text("Original passage.")
     l("#draft-mode").select_option("overlay")
     expect(l("#draft-trace")).to_be_visible()
@@ -561,7 +709,8 @@ def section_test(b):
     key("Control+End")
     l("#menu-button").click()
     l("[data-act=redraft]").click()
-    expect(l("#draft-original")).to_have_text("Last paragraph.")
+    expect(l(".draft-passage")).to_have_text("Last paragraph.")
+    l("#draft-options").click()
     l("#draft-name").fill("Alternative")
     l("#draft-text").fill("Private alternative")
     key("Escape")
@@ -582,6 +731,7 @@ def section_test(b):
     expect(rows).to_have_count(2)
     rows.nth(1).click()
     expect(l("#draft-text")).to_have_value("Private alternative")
+    l("#draft-options").click()
     l("#draft-copy").click()
     l("#draft-text").fill("New closing.")
     l("#draft-apply").click()
@@ -592,7 +742,9 @@ def section_test(b):
     expect(l(".tiptap p").last).to_have_text("New closing.")
     key("Control+Alt+d")
     rows.first.click()
-    l("#draft-version").select_option("0")
+    expect(l("#draft-text")).to_have_value("Original passage.")
+    expect(l("#draft-version option:checked")).to_have_text("Original")
+    expect(l("#draft-status")).to_contain_text("restore this version")
     l("#draft-apply").click()
     expect(l(".tiptap p")).to_have_text(["Opening line.", "Original passage.", "New closing."])
     assert not errors, errors
@@ -2403,6 +2555,9 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(
             executable_path=BROWSER, headless=True, ignore_default_args=["--hide-scrollbars"]
         )
+        section_shortcuts_test(browser)
+        section_selection_test(browser)
+        section_layout_test(browser)
         section_test(browser)
         desktop_test(browser)
         menu_test(browser)
