@@ -104,3 +104,24 @@ test('a detached passage never binds to an unrelated later occurrence', () => {
   assert.equal(s.detached, true)
   assert.throws(() => f.use(s, 0))
 })
+
+
+test('redraft preserves exact intentional paragraph breaks without extra empty blocks', () => {
+  for (const [draft, expected] of [
+    ['First', ['First']],
+    ['First\nSecond', ['First', 'Second']],
+    ['First\n\nSecond', ['First', '', 'Second']],
+  ]) {
+    const f = fixture(para('Before'), para('Original'), para('After'))
+    const s = f.create(10)
+    f.use(s, draft)
+    const texts = []
+    f.state.doc.forEach(node => texts.push(node.textContent))
+    assert.deepEqual(texts, ['Before', ...expected, 'After'])
+    assert.equal(words(f.state.doc, s), draft)
+    undo(f.state, f.dispatch)
+    assert.equal(f.state.doc.textBetween(0, f.state.doc.content.size, '\n'), 'Before\nOriginal\nAfter')
+    redo(f.state, f.dispatch)
+    assert.equal(words(f.state.doc, s), draft)
+  }
+})
