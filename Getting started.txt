@@ -1,4 +1,4 @@
-WRITTEN 1.3.1
+WRITTEN 1.3.2
 A quiet writing app for Windows
 
 OPEN
@@ -82,10 +82,12 @@ Empty lines above it make no difference.
 
 SECTION DRAFTS
 
-Place the cursor in a paragraph or select a passage. Press Ctrl + Shift + D
-or choose Redraft in the menu. The original fades and a space to write
-opens just below it. Choose Write above to move that space. You can
-scroll through the whole article while you write.
+Highlight the words you want to rewrite and press Ctrl + D. The original
+fades and a space to write opens just below it. Choose Write above to
+move that space. You can scroll through the article while you write.
+
+Ctrl + Shift + D and Redraft in the menu also work on selected words.
+With no selection, they use the paragraph at the cursor.
 
 Press F1 or Ctrl + Enter to use the draft. Only the faded passage changes.
 Ctrl + Z undoes the replacement in one step. Press Esc or choose Close
@@ -194,6 +196,7 @@ Ctrl + Z / Y         Undo or redo
 Ctrl + minus / plus  Zoom the view
 Ctrl + 0             Reset zoom
 Ctrl + P             Print
+Ctrl + D             Redraft selected text
 Ctrl + Shift + D     Redraft
 Ctrl + Alt + D       Sections
 F1                   Use draft while redrafting, otherwise show shortcuts

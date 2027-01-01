@@ -16,6 +16,7 @@ import { encodeWord } from './word.ts'
 import { decodeWord, decodeText } from './read.ts'
 import {
   editor,
+  visibleRange,
   mount,
   format,
   refocus,
@@ -442,14 +443,21 @@ function shortcut(e: KeyboardEvent) {
     e.stopPropagation()
     return
   }
+  // Some keyboard layouts send a non-Latin letter for D. Respect remapped
+  // Latin letters and leave AltGr combinations available for typing.
+  const d = key === 'd' || (e.code === 'KeyD' && (key === 'unidentified' || /^[^a-z]$/u.test(key)))
+  if (mod && d && !e.getModifierState('AltGraph')) {
+    if (e.altKey) command = 'sections'
+    else if (e.shiftKey) command = 'redraft'
+    else if (e.ctrlKey && editor.isEditable && editor.view.hasFocus() &&
+             visibleRange(editor.view)?.collapsed === false) command = 'redraft'
+  }
   if (mod && e.shiftKey && !e.altKey) {
-    if (key === 'd') command = 'redraft'
     if (e.code === 'Digit1' || key === '1') command = 'one'
     if (e.code === 'Digit2' || key === '2') command = 'two'
     if (e.code === 'Digit4' || key === '4') command = 'capture'
     if (e.code === 'Digit5' || key === '5') command = 'pages'
   }
-  if (mod && e.altKey && key === 'd') command = 'sections'
   if (key === 'f1') command = 'help'
   if (mod && !e.altKey && !command) {
     if (key === 's') command = e.shiftKey ? 'saveAs' : 'save'

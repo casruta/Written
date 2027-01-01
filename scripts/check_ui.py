@@ -577,12 +577,68 @@ def section_shortcuts_test(b):
     print("Redraft after Select All, reopen by keyboard, apply and undo passed.", flush=True)
 
 
+def highlighted_redraft_test(b):
+    ctx = b.new_context(reduced_motion="reduce")
+    p, errors = render(ctx)
+    l, key = p.locator, p.keyboard.press
+    p.keyboard.insert_text("Under the low clouds.")
+    key("Control+d")
+    expect(l("#section-draft")).to_have_count(0)
+    # Drag backwards across one word and press the shortcut without opening Menu.
+    left, right, y = l(".tiptap p").evaluate("""el => {
+        const r = new Range()
+        r.setStart(el.firstChild, 10)
+        r.setEnd(el.firstChild, 13)
+        const box = r.getBoundingClientRect()
+        return [box.left + 1, box.right - 1, box.top + box.height / 2]
+    }""")
+    p.mouse.move(right, y)
+    p.mouse.down()
+    p.mouse.move(left, y, steps=5)
+    p.mouse.up()
+    assert p.evaluate("getSelection().toString()") == "low"
+    key("Control+d")
+    expect(l("#draft-text")).to_be_focused()
+    expect(l(".draft-passage")).to_have_text("low")
+    p.keyboard.insert_text("silver")
+    key("Control+a")
+    key("Control+d")
+    expect(l("#draft-text")).to_have_value("silver")
+    expect(l("#draft-version option")).to_have_count(2)
+    key("F1")
+    expect(l(".tiptap p")).to_have_text("Under the silver clouds.")
+
+    # The physical D key can send a non-Latin character.
+    def physical_d(**modifiers):
+        return l(".tiptap").evaluate("""(el, mods) => el.dispatchEvent(
+          new KeyboardEvent("keydown", {key:"В", code:"KeyD", ctrlKey:true,
+            bubbles:true, cancelable:true, ...mods}))""", modifiers)
+
+    assert physical_d(shiftKey=True, isComposing=True)
+    assert physical_d(altKey=True, modifierAltGraph=True)
+    assert physical_d(shiftKey=True, key="E")
+    expect(l("#section-draft")).to_have_count(0)
+    assert not physical_d(altKey=True)
+    expect(l("#section-rows button")).to_be_focused()
+    key("Enter")
+    expect(l("#draft-text")).to_have_value("low")
+    key("F1")
+    expect(l(".tiptap p")).to_have_text("Under the low clouds.")
+    assert not physical_d(shiftKey=True)
+    expect(l(".draft-passage")).to_have_text("low")
+    expect(l("#draft-text")).to_be_focused()
+    assert not errors, errors
+    ctx.close()
+    print("Highlight, Ctrl+D, F1 and section shortcuts across keyboard layouts passed.", flush=True)
+
+
 def section_selection_test(b):
     ctx = b.new_context(reduced_motion="reduce")
     p, errors = render(ctx)
     l, key = p.locator, p.keyboard.press
     p.keyboard.insert_text("Under the low clouds.")
-    # Start Redraft in the same task, before the selectionchange event.
+    # Narrow Select All and start Redraft before the selectionchange event.
+    key("Control+a")
     l(".tiptap").evaluate("""el => {
         const text = el.querySelector('p').firstChild
         getSelection().setBaseAndExtent(text, 10, text, 13)
@@ -1333,9 +1389,27 @@ def long_document_test(b):
         p.keyboard.press(key)
         start, end = caret()
         assert 0 < start < end < 1, (start, end)
+    # A new document can paint before its first page measurement. After a
+    # redraft and save, none of the old article's marks belong to that frame.
+    p.keyboard.press("Shift+Home")
+    p.keyboard.press("Control+d")
+    expect(p.locator("#draft-text")).to_be_focused()
+    p.keyboard.insert_text("Closing words.")
+    p.keyboard.press("F1")
+    p.keyboard.press("Control+s")
+    settle(p)
+    expect(p.locator(".mark-page").first).to_be_attached()
+    p.evaluate("""() => {
+        const later = window.setTimeout
+        window.setTimeout = (run, ms, ...args) => later(run, ms === 0 ? 200 : ms, ...args)
+    }""")
+    p.keyboard.press("Control+n")
+    settle(p)
+    expect(p.locator(".mark-page")).to_have_count(0)
+    expect(p.locator("#number")).to_have_text("1 of 1")
     assert not errors, errors
     print(
-        "Long document at 150% scale retained the caret through column flow, snapping and zoom.",
+        "Long document at 150% scale, redraft, save and fresh page marks passed.",
         flush=True,
     )
     ctx.close()
@@ -2556,6 +2630,7 @@ if __name__ == "__main__":
             executable_path=BROWSER, headless=True, ignore_default_args=["--hide-scrollbars"]
         )
         section_shortcuts_test(browser)
+        highlighted_redraft_test(browser)
         section_selection_test(browser)
         section_layout_test(browser)
         section_test(browser)

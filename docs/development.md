@@ -1,4 +1,4 @@
-# Written 1.3.1
+# Written 1.3.2
 
 Written is a portable Windows writing app built with Go, Wails and a local Tiptap editor. See [Getting started](../Getting%20started.txt) for controls, file formats, compatibility and privacy.
 
@@ -81,7 +81,9 @@ For hardware validation, launch on both Windows architectures, check maximize, r
 
 The recovery snapshot can include a layers object. Each section has a range in the editor, a copy of the last known words, and versions including immutable editor slices for restoring accepted text. `ui/src/sections.ts` maps ranges through transactions, converts Select All to a text range and blocks overlapping sections.
 
-Ctrl + Shift + D starts Redraft. `ui/src/drafts.ts` temporarily makes the article read-only and adds ProseMirror decorations for the faded words and a writing area between blocks. `ui/src/draft-view.ts` keeps the plain-text alternative in the section history. Switching between Write below and Write above moves the same field. The article is still scrollable. The print layout omits the field, and changes to its height reposition the on-screen page marks without repaginating the article.
+Ctrl + D starts Redraft only when text is highlighted in the article. Ctrl + Shift + D also works at the cursor. Both read the visible selection even if the editor still has Select All. The D shortcuts also recognize the physical D key on non-Latin layouts. `scripts/check_app.ps1` checks both shortcuts in the Windows app by replacing a highlighted word with F1 and restoring it through Sections.
+
+`ui/src/drafts.ts` temporarily makes the article read-only and adds ProseMirror decorations for the faded words and a writing area between blocks. `ui/src/draft-view.ts` keeps the plain-text alternative in the section history. Switching between Write below and Write above moves the same field. The article is still scrollable. The print layout omits the field, and changes to its height reposition the on-screen page marks without repaginating the article.
 
 F1 or Ctrl + Enter applies the draft as one undoable change. Esc keeps the alternative. Ctrl + Alt + D opens Sections, which shows the most recent alternative for a passage and offers all earlier versions. Outside Redraft, F1 opens Help. The shortcut and section tests in `scripts/check_ui.py` exercise approval, undo, recovery, reopening a Word document and restoring the original. Only accepted words enter the exported document.
 

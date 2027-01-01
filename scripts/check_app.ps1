@@ -190,6 +190,7 @@ $text = Copy-All
 Save-Screen 'reopened'
 if ($text -ne $expected) { throw "Recovered text was '$text'" }
 Test-Redraft '^{END}' '+({LEFT 6})' 'pasted' '^+d' 'edited'
+Test-Redraft '^{HOME}' '+({RIGHT 5})' 'Typed' '^d' 'Written'
 
 # The window buttons sit in the top right corner, each 46 pixels wide.
 $h = $p.MainWindowHandle
