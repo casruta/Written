@@ -736,6 +736,50 @@ def section_layout_test(b):
     print("Inline draft growth, narrow columns and window resizing passed.", flush=True)
 
 
+def redraft_line_break_test(b):
+    ctx = b.new_context(viewport={"width": 1280, "height": 850}, reduced_motion="reduce")
+    p, errors = render(ctx)
+    l, key = p.locator, p.keyboard.press
+    p.keyboard.insert_text("Opening line.")
+    key("Enter")
+    p.keyboard.insert_text("Original passage.")
+    key("Enter")
+    p.keyboard.insert_text("Last paragraph.")
+    key("ArrowUp")
+    key("Home")
+    key("Shift+End")
+    key("Control+d")
+    expect(l(".draft-passage")).to_have_text("Original passage.")
+    expect(l("#draft-text")).to_be_focused()
+    p.keyboard.insert_text("First rewritten paragraph.")
+    key("Enter")
+    p.keyboard.insert_text("Second rewritten paragraph.")
+    expect(l("#draft-text")).to_have_value("First rewritten paragraph.\nSecond rewritten paragraph.")
+    key("Control+Enter")
+    paragraphs = l(".tiptap > p")
+    expect(paragraphs).to_have_text([
+        "Opening line.", "First rewritten paragraph.",
+        "Second rewritten paragraph.", "Last paragraph."
+    ])
+    # One intentional Enter produces one ordinary paragraph boundary, with the
+    # same visual spacing as the adjacent paragraphs typed in the main editor.
+    gap = paragraphs.evaluate_all("""nodes => {
+        const boxes = nodes.map(n => n.getBoundingClientRect())
+        return boxes.slice(1).map((box, i) => box.top - boxes[i].bottom)
+    }""")
+    assert max(gap) - min(gap) < 1, gap
+    key("Control+z")
+    expect(paragraphs).to_have_text(["Opening line.", "Original passage.", "Last paragraph."])
+    key("Control+y")
+    expect(paragraphs).to_have_text([
+        "Opening line.", "First rewritten paragraph.",
+        "Second rewritten paragraph.", "Last paragraph."
+    ])
+    assert not errors, errors
+    ctx.close()
+    print("Ctrl+D and Enter preserve the exact number of paragraph breaks.", flush=True)
+
+
 def section_test(b):
     ctx = b.new_context(viewport={"width": 1280, "height": 850}, reduced_motion="reduce")
     p, errors = render(ctx)
@@ -2633,6 +2677,7 @@ if __name__ == "__main__":
         highlighted_redraft_test(browser)
         section_selection_test(browser)
         section_layout_test(browser)
+        redraft_line_break_test(browser)
         section_test(browser)
         desktop_test(browser)
         menu_test(browser)
