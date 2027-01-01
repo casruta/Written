@@ -1,3 +1,4 @@
+@import "./draft-view.css";
 /* Local font files keep the desktop editor independent of system fonts. */
 @font-face {
   font-family: 'Fira Code';
@@ -790,7 +791,7 @@ button.primary:hover:not(:disabled) {
     margin: 8px 0;
   }
   #help dl {
-    row-gap: 3px;
+    row-gap: 1px;
   }
   #help .hint {
     margin-top: 10px;
@@ -1185,3 +1186,30 @@ body:has(#pages[open]) :is(#controls, #number) {
     padding-top: 6px;
   }
 }
+
+#draft-commands [data-act='redraftHeading'] {
+  grid-column: 1 / -1;
+}
+#section-list {
+  width: min(490px, 94vw);
+}
+#section-rows {
+  margin: 16px 0;
+  max-height: 55vh;
+  overflow: auto;
+}
+#section-rows button {
+  text-align: left;
+  display: grid;
+  justify-content: stretch;
+  height: auto;
+  padding: 12px 8px;
+  gap: 4px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+#section-rows span {
+  color: var(--muted);
+  font-size: 12px;
+}
+#section-done { float: right }

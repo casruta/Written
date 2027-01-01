@@ -11,6 +11,7 @@ export interface Host {
   InstallUpdate(): Promise<void>
   Restart(): Promise<void>
   Remember(snapshot: string): Promise<void>
+  ChosenLayers?(): Promise<string>
   Choose(fromLaunch: boolean): Promise<Choice>
   Begin(useChosen: boolean, plainText: boolean, snapshot: string): Promise<void>
   Capture(encoded: string): Promise<string>

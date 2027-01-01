@@ -117,7 +117,7 @@ export function dropCapSize(text: string, leading: number) {
   return { size, raise: height - top * size }
 }
 
-export type Draft = { doc: Node; dirty: boolean; cursor: number }
+export type Draft = { layers?: import('./sections.ts').Layers; doc: Node; dirty: boolean; cursor: number }
 export const blank = (dropCap = false): Node => ({
   type: 'doc',
   attrs: { columns: 1, dropCap },

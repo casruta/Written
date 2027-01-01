@@ -19,6 +19,10 @@
 
 Written opens to your last draft and stays out of the way. It doesn't correct your spelling, suggest words or format as you type.
 
+## Rewrite one passage at a time
+
+Select a passage and press **Ctrl + Shift + D**. Write beside the original, fade it behind your words or start with a blank page. Close keeps the alternative. Choose **Use draft** to replace just that passage. **Menu → Sections** brings back earlier versions. The alternatives stay on your PC when you share the Word file.
+
 ## Three ways to set a page
 
 Mono, Essay and Brief change the type for the whole document. Your words stay the same.

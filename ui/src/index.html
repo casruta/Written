@@ -52,6 +52,11 @@
         <button id="two" data-act="two" title="Two columns (Ctrl+Shift+2)" aria-pressed="false">2 columns</button>
         <button id="dropCap" data-act="dropCap" title="Large Gothic first letter" aria-pressed="false">Gothic drop cap</button>
       </div>
+      <div id="draft-commands" role="group" aria-label="Drafts">
+        <button data-act="redraft" title="Rewrite a selection or paragraph (Ctrl+Shift+D)">Redraft</button>
+        <button data-act="sections" title="Section drafts (Ctrl+Alt+D)">Sections</button>
+        <button data-act="redraftHeading" title="Rewrite the text under the current heading">Redraft under heading</button>
+      </div>
       <div id="view" role="group" aria-label="Type and theme">
         <button data-template="mono" title="Fira Sans headings, Fira Code body">Mono</button>
         <button data-template="essay" title="Libre Franklin headings, IBM Plex Serif body">Essay</button>
@@ -77,6 +82,12 @@
   </main>
   <button id="number" data-act="pages" title="Show pages (Ctrl+Shift+5)"></button>
   <div id="toast" role="status" hidden></div>
+  <dialog id="section-list" aria-labelledby="section-title">
+    <h2 id="section-title">Section drafts</h2>
+    <p id="section-tip">Select text or place the cursor in a paragraph and choose Redraft to start.</p>
+    <div id="section-rows"></div>
+    <button id="section-done">Close</button>
+  </dialog>
   <dialog id="pages" aria-label="Pages">
     <button id="close-pages">Close</button>
     <div id="stage" tabindex="0" role="group" aria-label="Printed pages. Use the arrow keys to turn them and Enter to write on one."></div>
@@ -100,6 +111,7 @@
       <dt>Body · Title · Headings</dt><dd>Ctrl + Alt + 0 / 1 / 2 / 3</dd>
       <dt>Gothic title</dt><dd>## and a space</dd>
       <dt>Numbered · Bulleted list</dt><dd>Ctrl + Shift + 7 / 8</dd>
+      <dt>Redraft · Sections</dt><dd>Ctrl+Shift+D / Ctrl+Alt+D</dd>
       <dt>Undo · Redo</dt><dd>Ctrl + Z / Y</dd>
       <dt>Zoom · Reset</dt><dd>Ctrl + − / + / 0</dd>
     </dl>

@@ -1,3 +1,6 @@
+import { drafting, dismissDrafts } from './drafts.ts'
+import { restoreLayers, track, type Layers } from './sections.ts'
+import type { Transaction } from '@tiptap/pm/state'
 import { captureDocument, cancelCapture } from './capture.ts'
 import { toBase64, fromBase64, native, touch, host, runtime } from './host.ts'
 import {
@@ -38,6 +41,14 @@ import {
   toast,
 } from './views.ts'
 
+let book: Layers = { sections: [] }
+function loadDraft(draft: Draft) {
+  mount(draft, changed, (tr: Transaction) => {
+    track(book, tr)
+    pagesChanged(tr)
+  })
+  book = restoreLayers(editor.state.doc, draft.layers)
+}
 let name = ''
 let dirty = false
 let detachBeforeRemember = false
@@ -52,7 +63,8 @@ let work: Promise<void> = Promise.resolve()
 const status = byId('status')
 const help = byId<HTMLDialogElement>('help')
 function snapshot(): Draft {
-  return { doc: editor.getJSON(), cursor: editor.state.selection.from, dirty }
+  return { doc: editor.getJSON(), cursor: editor.state.selection.from, dirty,
+    layers: book.sections.length ? book : undefined }
 }
 function label() {
   const filename = name.replace(/\.docx$/i, '') || 'Untitled'
@@ -78,8 +90,8 @@ function readyStatus() {
   else if (!dirty && !name && !editor.getText().trim()) setStatus('New document', 'blank')
   else setStatus('Draft saved')
 }
-function changed() {
-  if (!dirty) {
+function changed(documentEdit = true) {
+  if (documentEdit && !dirty) {
     dirty = true
     label()
   }
@@ -139,10 +151,15 @@ async function save(saveAs = false) {
   name = written.split(/[\\/]/).at(-1)!
   if (written !== name) toast('Saved ' + written)
   dirty = false
+  revision++
   label()
   try {
     await remember(true)
   } catch {
+    if (book.sections.length) {
+      await ask('Section drafts couldn’t be saved', 'The Word file was saved. Keep this document open and try saving again to keep the alternatives.')
+      return false
+    }
     toast('The Word file was saved. Written couldn’t update its recovery copy.', 6000)
   }
   return true
@@ -151,7 +168,10 @@ async function unsaved() {
   if (!dirty) return true
   const choice = await ask(
     'Save your changes?',
-    'The current draft will be replaced. Save a Word file to keep your work.',
+    book.sections.length
+      ? !native ? 'Save a Word copy of the chosen text. Section alternatives stay in the current browser draft only.'
+      : 'Save Word to keep this document and its local section drafts. Discard loses unsaved alternatives too.'
+      : 'The current draft will be replaced. Save a Word file to keep your work.',
     'Save',
     true,
     true,
@@ -189,13 +209,28 @@ async function replace(action: 'open' | 'launch' | 'new') {
     editor.schema.nodeFromJSON(next.doc).check()
   }
   if (!(await unsaved())) return
+  if (!native && book.sections.length && await ask(
+    'Leave these section drafts?',
+    'Switching documents clears all alternatives in this browser. Word copies contain only the chosen text.',
+    'Leave drafts', false, true) !== 'accept') return
   await drain()
+  // A layer-only change leaves the Word file clean. Finish its pending write
+  // before Begin replaces the single recovery slot.
+  if (book.sections.length && !dirty && revision !== persisted) await remember(true)
+  if (nextName && host.ChosenLayers) {
+    try {
+      const archive = await host.ChosenLayers()
+      if (archive) next.layers = JSON.parse(archive)
+    } catch {
+      notice = 'The document opened but its local section drafts couldn’t be read.'
+    }
+  }
   await host.Begin(Boolean(nextName), plainText, JSON.stringify(next))
   detachBeforeRemember = false
   revision = persisted = 0
   name = nextName
   dirty = next.dirty
-  mount(next, changed, pagesChanged)
+  loadDraft(next)
   pagesChanged()
   label()
   readyStatus()
@@ -247,6 +282,7 @@ async function fileAction(action: string) {
     return
   }
   if (!initialized) return
+  dismissDrafts()
   closeMenu()
   hidePages()
   busy = true
@@ -315,6 +351,11 @@ function activate(action: string) {
   if (!initialized || busy) return
   // Choices that change the page leave the menu open, to try several in a row.
   switch (action) {
+    case 'redraft':
+    case 'redraftHeading':
+    case 'sections':
+      drafting(action, book, () => changed(false))
+      break
     case 'one':
     case 'two':
       setColumns(action === 'one' ? 1 : 2)
@@ -390,11 +431,13 @@ function shortcut(e: KeyboardEvent) {
     return
   }
   if (mod && e.shiftKey && !e.altKey) {
+    if (key === 'd') command = 'redraft'
     if (e.code === 'Digit1' || key === '1') command = 'one'
     if (e.code === 'Digit2' || key === '2') command = 'two'
     if (e.code === 'Digit4' || key === '4') command = 'capture'
     if (e.code === 'Digit5' || key === '5') command = 'pages'
   }
+  if (mod && e.altKey && key === 'd') command = 'sections'
   if (key === 'f1') command = 'help'
   if (mod && !e.altKey && !command) {
     if (key === 's') command = e.shiftKey ? 'saveAs' : 'save'
@@ -465,13 +508,13 @@ async function init() {
     if (start.warning) toast(start.warning, 7800)
     else if (start.updated) toast('Updated to Written ' + start.updated)
     dirty = current.dirty
-    mount(current, changed, pagesChanged)
+    loadDraft(current)
     if (start.hasLaunch) window.setTimeout(() => void fileAction('launch'), 150)
   } catch {
     name = ''
     dirty = false
     dismissIntro()
-    mount(fresh(prefersDropCap()), changed, pagesChanged)
+    loadDraft(fresh(prefersDropCap()))
     toast('The last draft couldn’t be restored. Save your work as a Word file.', 7000)
   }
   initialized = true

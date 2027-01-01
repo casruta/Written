@@ -1,4 +1,4 @@
-# Written 1.2.21
+# Written 1.3.0
 
 Written is a portable Windows writing app built with Go, Wails and a local Tiptap editor. See [Getting started](../Getting%20started.txt) for controls, file formats, compatibility and privacy.
 
@@ -76,3 +76,9 @@ For hardware validation, launch on both Windows architectures, check maximize, r
 - ui/src/word.ts and read.ts handle the text-oriented DOCX subset. From other files, read.ts takes each text box once, as paragraphs after the one it is anchored in, and a tracked move only at its new place. Word inherits left alignment from the Normal style. Word, PDF and print use 1.5-inch top and side margins and a half-inch bottom margin. Two columns have sides of 45 CSS pixels instead, which is 33.75 points or 675 twips. That number is in written.css, paper.ts, layout.go and word.ts, so change all four together. Files from both previous half-inch layouts still open in place when all six package parts match. Two-column text fills the left column of each page before the right in Word, PDF and print. Two-column files from before 1.2.16, with 1.5-inch sides, also still open in place, as do those from before 1.2.11, which balanced the last page with an extra continuous section.
 - ui/src/model.ts handles plain text and Markdown output. It preserves typed Markdown as source. No Markdown, HTML or template code is evaluated.
 - scripts/build.py collects licenses and validates release artifacts.
+
+## Section drafts
+
+The recovery snapshot can include a layers object. Each section has a range in the editor, a copy of the last known words, and versions including immutable editor slices for restoring accepted text. ui/src/sections.ts maps ranges through transactions and blocks overlapping sections. ui/src/drafts.ts coordinates the section list and draft-view.ts. Use draft is one isolated history event. Section data never enters the exported document.
+
+On Windows, Remember also saves a protected history for the current Word path when the document is clean. ChosenLayers reads the pending file’s history only when path and content match. Unsaved text and drafts stay together in recovery. Browsers warn before replacing their single recovery slot.
