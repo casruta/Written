@@ -78,6 +78,39 @@ function Copy-All {
   return ((Get-Clipboard -Raw) -replace "`r", '').Trim()
 }
 
+# Start with the last word, so each new passage is first in Sections.
+function Test-Redraft([string]$start, [string]$select, [string]$word, [string]$shortcut, [string]$replacement) {
+  [System.Windows.Forms.SendKeys]::SendWait($start)
+  Start-Sleep -Milliseconds 300
+  [System.Windows.Forms.SendKeys]::SendWait($select)
+  Start-Sleep -Milliseconds 300
+  [System.Windows.Forms.SendKeys]::SendWait('^c')
+  Start-Sleep -Milliseconds 700
+  $selected = Get-Clipboard -Raw
+  if ($selected -cne $word) { Save-Screen 'failed'; throw "Selected '$selected' instead of '$word'" }
+  [System.Windows.Forms.SendKeys]::SendWait($shortcut)
+  Start-Sleep -Milliseconds 700
+  Set-Clipboard -Value $replacement
+  [System.Windows.Forms.SendKeys]::SendWait('^v')
+  Start-Sleep -Milliseconds 500
+  Save-Screen "redraft-$word"
+  [System.Windows.Forms.SendKeys]::SendWait('{F1}')
+  Start-Sleep -Milliseconds 700
+  $text = Copy-All
+  if ($text -cne $expected.Replace($word, $replacement)) {
+    Save-Screen 'failed'; throw "After Redraft and F1 the article was '$text'"
+  }
+  [System.Windows.Forms.SendKeys]::SendWait('^%d')
+  Start-Sleep -Milliseconds 700
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  Start-Sleep -Milliseconds 700
+  [System.Windows.Forms.SendKeys]::SendWait('{F1}')
+  Start-Sleep -Milliseconds 700
+  $text = Copy-All
+  if ($text -cne $expected) { Save-Screen 'failed'; throw "After restoring '$word' the article was '$text'" }
+  Write-Host "Redrafted '$word' using $shortcut and F1, then restored it through Sections."
+}
+
 function Get-Rect($p) {
   $r = New-Object Native.Win+Rect
   [Native.Win]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
@@ -156,6 +189,8 @@ $p = Open-App
 $text = Copy-All
 Save-Screen 'reopened'
 if ($text -ne $expected) { throw "Recovered text was '$text'" }
+Test-Redraft '^{END}' '+({LEFT 6})' 'pasted' '^+d' 'edited'
+Test-Redraft '^{HOME}' '+({RIGHT 5})' 'Typed' '^d' 'Written'
 
 # The window buttons sit in the top right corner, each 46 pixels wide.
 $h = $p.MainWindowHandle

@@ -2,6 +2,7 @@ import { Editor, Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Slice, Fragment } from '@tiptap/pm/model'
 import {
+  AllSelection,
   Plugin,
   PluginKey,
   TextSelection,
@@ -337,17 +338,18 @@ export function refocus() {
 }
 
 // Paste and Redraft can arrive before the browser's selectionchange event.
-// Use the words the writer can see selected in the article.
+export function visibleRange(view: EditorView) {
+  const selection = view.dom.ownerDocument.getSelection()
+  if (view.composing || selection?.rangeCount !== 1) return
+  const range = selection.getRangeAt(0)
+  if (view.dom.contains(range.commonAncestorContainer)) return range
+}
+
 export function atVisibleSelection(view: EditorView) {
   const { tr } = view.state
-  const selection = view.dom.ownerDocument.getSelection()
-  const range = selection?.rangeCount === 1 && selection.getRangeAt(0)
-  if (
-    range &&
-    !view.composing &&
-    tr.selection instanceof TextSelection &&
-    view.dom.contains(range.commonAncestorContainer)
-  ) {
+  const range = visibleRange(view)
+  // The writer may have narrowed Select All to just a few words.
+  if (range && (tr.selection instanceof TextSelection || tr.selection instanceof AllSelection)) {
     const from = view.posAtDOM(range.startContainer, range.startOffset)
     const to = view.posAtDOM(range.endContainer, range.endOffset)
     if (from !== tr.selection.from || to !== tr.selection.to)

@@ -30,7 +30,9 @@ function measure() {
 // Typing moves the marks with the text at once. The pages are worked out
 // again after a pause, which is longer in a document that takes longer.
 export function pagesChanged(change?: Transaction) {
-  if (change) starts = starts.map((at) => change.mapping.map(at))
+  // A new document can paint before measure runs. Only a transaction
+  // can carry the old page positions into the current text.
+  starts = change ? starts.map((at) => change.mapping.map(at)) : []
   clearTimeout(timer)
   timer = window.setTimeout(measure, change ? Math.max(150, cost * 4) : 0)
   redrawMarks()
