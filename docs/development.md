@@ -1,4 +1,4 @@
-# Written 1.3.0
+# Written 1.3.1
 
 Written is a portable Windows writing app built with Go, Wails and a local Tiptap editor. See [Getting started](../Getting%20started.txt) for controls, file formats, compatibility and privacy.
 
@@ -79,6 +79,10 @@ For hardware validation, launch on both Windows architectures, check maximize, r
 
 ## Section drafts
 
-The recovery snapshot can include a layers object. Each section has a range in the editor, a copy of the last known words, and versions including immutable editor slices for restoring accepted text. ui/src/sections.ts maps ranges through transactions and blocks overlapping sections. ui/src/drafts.ts coordinates the section list and draft-view.ts. Use draft is one isolated history event. Section data never enters the exported document.
+The recovery snapshot can include a layers object. Each section has a range in the editor, a copy of the last known words, and versions including immutable editor slices for restoring accepted text. `ui/src/sections.ts` maps ranges through transactions, converts Select All to a text range and blocks overlapping sections.
 
-On Windows, Remember also saves a protected history for the current Word path when the document is clean. ChosenLayers reads the pending file’s history only when path and content match. Unsaved text and drafts stay together in recovery. Browsers warn before replacing their single recovery slot.
+Ctrl + Shift + D starts Redraft. `ui/src/drafts.ts` temporarily makes the article read-only and adds ProseMirror decorations for the faded words and a writing area between blocks. `ui/src/draft-view.ts` keeps the plain-text alternative in the section history. Switching between Write below and Write above moves the same field. The article is still scrollable. The print layout omits the field, and changes to its height reposition the on-screen page marks without repaginating the article.
+
+F1 or Ctrl + Enter applies the draft as one undoable change. Esc keeps the alternative. Ctrl + Alt + D opens Sections, which shows the most recent alternative for a passage and offers all earlier versions. Outside Redraft, F1 opens Help. The shortcut and section tests in `scripts/check_ui.py` exercise approval, undo, recovery, reopening a Word document and restoring the original. Only accepted words enter the exported document.
+
+Save and Save As leave an open alternative in place. On Windows, Remember also saves a protected history for the current Word path when the document is clean. ChosenLayers reads the pending file’s history only when path and content match. Unsaved text and drafts stay together in recovery. Browsers warn before replacing their single recovery slot.

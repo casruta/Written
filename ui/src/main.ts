@@ -1,4 +1,5 @@
 import { drafting, dismissDrafts } from './drafts.ts'
+import { closeDraft, draftShortcut, focusDraft } from './draft-view.ts'
 import { restoreLayers, track, type Layers } from './sections.ts'
 import type { Transaction } from '@tiptap/pm/state'
 import { captureDocument, cancelCapture } from './capture.ts'
@@ -273,6 +274,11 @@ async function finish(restart = false) {
   if (restart) await host.Restart()
   else await host.Finish()
 }
+function focusWriting() {
+  if (!focusDraft()) refocus()
+}
+
+const fileActions = ['save', 'saveAs', 'open', 'new', 'md', 'pdf', 'capture', 'update', 'close']
 async function fileAction(action: string) {
   if (busy) {
     if (action === 'close') {
@@ -282,7 +288,9 @@ async function fileAction(action: string) {
     return
   }
   if (!initialized) return
-  dismissDrafts()
+  // Save writes only the accepted article. Keep the alternative open so
+  // the writer can carry on, including after a cancelled Save As.
+  if (action !== 'save' && action !== 'saveAs') dismissDrafts()
   closeMenu()
   hidePages()
   busy = true
@@ -340,7 +348,7 @@ async function fileAction(action: string) {
     busy = false
     byId('scroll').inert = byId('controls').inert = byId('number').inert = false
     if (persisted !== revision) void remember().catch(() => {})
-    refocus()
+    focusWriting()
     if (pendingClose && action !== 'close') {
       pendingClose = false
       void fileAction('close')
@@ -349,6 +357,15 @@ async function fileAction(action: string) {
 }
 function activate(action: string) {
   if (!initialized || busy) return
+  if (fileActions.includes(action)) {
+    void fileAction(action)
+    return
+  }
+  if (action === 'redraft' && focusDraft()) {
+    closeMenu()
+    return
+  }
+  if (!['min', 'max', 'smaller', 'larger', 'resetZoom'].includes(action)) closeDraft()
   // Choices that change the page leave the menu open, to try several in a row.
   switch (action) {
     case 'redraft':
@@ -368,10 +385,10 @@ function activate(action: string) {
     case 'larger':
     case 'resetZoom':
       zoom(action === 'resetZoom' ? 0 : action === 'larger' ? 1 : -1)
-      refocus()
+      focusWriting()
       break
     case 'min':
-      refocus()
+      focusWriting()
       // Windows doesn't tell where a minimized window was snapped.
       void host
         .RememberWindow()
@@ -379,7 +396,7 @@ function activate(action: string) {
         .finally(() => runtime?.WindowMinimise())
       break
     case 'max':
-      refocus()
+      focusWriting()
       runtime?.WindowToggleMaximise()
       break
     case 'print':
@@ -395,17 +412,6 @@ function activate(action: string) {
       closeMenu()
       help.showModal()
       break
-    case 'save':
-    case 'saveAs':
-    case 'open':
-    case 'new':
-    case 'md':
-    case 'pdf':
-    case 'capture':
-    case 'update':
-    case 'close':
-      void fileAction(action)
-      break
     default:
       format(action)
   }
@@ -415,6 +421,12 @@ function shortcut(e: KeyboardEvent) {
   if (!initialized || busy || e.isComposing || document.querySelector('dialog[open]')) return
   const key = e.key.toLowerCase()
   const mod = e.ctrlKey || e.metaKey
+  // Holding F1 to use a draft must not then open Help.
+  if (key === 'f1' && e.repeat) {
+    e.preventDefault()
+    return
+  }
+  if (draftShortcut(e)) return
   let command = ''
   if (key === 'escape') {
     refocus()
@@ -477,12 +489,13 @@ async function init() {
     dismissIntro()
   }
   setupWindow()
-  setupMenu(refocus)
+  setupMenu(focusWriting)
   setupPages()
   if (!native) setupPhone()
   buttons('button[data-template]').forEach((button) => {
     button.onclick = () => {
       if (!initialized || busy) return
+      closeDraft()
       setTemplate(button.dataset.template!)
     }
   })
@@ -537,6 +550,7 @@ async function init() {
   byId('closeHelp').onclick = () => help.close()
   help.onclose = refocus
   byId('page').addEventListener('click', (e) => {
+    if (!editor.isEditable) return
     if (e.target === byId('page') || e.target === byId('editor')) {
       const rect = editor.view.dom.getBoundingClientRect()
       if (e.clientY > rect.bottom) editor.commands.focus('end')

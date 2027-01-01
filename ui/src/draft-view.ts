@@ -1,76 +1,99 @@
+import { redrawMarks } from './pages.ts'
+import { byId, menuOpen } from './views.ts'
+
 type DraftOptions = {
-  title: string
-  before: string
-  after: string
   versions: { text: string; name: string; locked: boolean }[]
   active: number
   selected: number
   changed: () => void
+  place: (sheet: HTMLElement, mode: string) => void
   apply: (index: number) => boolean
   close: () => void
   warning?: string
 }
 
-let dismiss: (() => void) | undefined
+let activeDraft: {
+  focus: () => void
+  apply: HTMLButtonElement
+  close: () => void
+} | undefined
 
 export function closeDraft() {
-  dismiss?.()
+  activeDraft?.close()
 }
 
-// Keep alternatives outside the document and its print, layout and undo trees.
+export function focusDraft() {
+  if (!activeDraft) return false
+  activeDraft.focus()
+  return true
+}
+
+// Hand undo and redo to the text field. Only an explicit approval may replace
+// the passage. F1 still opens Help when the menu is open.
+export function draftShortcut(event: KeyboardEvent) {
+  if (!activeDraft) return false
+  const key = event.key.toLowerCase()
+  const mod = event.ctrlKey || event.metaKey
+  if (mod && (key === 'z' || key === 'y')) return true
+  if (menuOpen()) return false
+  if (key === 'escape') closeDraft()
+  else if ((!mod && !event.shiftKey && !event.altKey && key === 'f1') ||
+           (mod && !event.altKey && key === 'enter')) {
+    if (!event.repeat) activeDraft.apply.click()
+  } else return false
+  event.preventDefault()
+  event.stopPropagation()
+  return true
+}
+
 export function showDraft(options: DraftOptions) {
-  closeDraft()
   const { versions, active } = options
-  const previous = document.activeElement
-  const dialog = document.createElement('dialog')
-  dialog.id = 'section-draft'
-  dialog.setAttribute('aria-labelledby', 'draft-title')
+  const sheet = document.createElement('section')
+  sheet.id = 'section-draft'
+  sheet.setAttribute('aria-label', 'Redraft')
   // Document text and names enter through textContent/value only.
-  dialog.innerHTML = `
-    <header>
-      <h2 id="draft-title"></h2>
-      <button id="draft-new">New draft</button>
-      <button id="draft-copy">Duplicate</button>
-      <button id="draft-close" title="Keep alternatives and return to the document (Esc)">Close</button>
-    </header>
+  sheet.innerHTML = `
     <div id="draft-warning" role="alert" hidden></div>
-    <div id="draft-before" class="draft-context"></div>
     <div id="draft-panes">
-      <section id="draft-source">
-        <div class="draft-tools">
-          <label for="draft-reference">Reference</label>
-          <select id="draft-reference"></select>
-        </div>
-        <div id="draft-original" class="draft-prose" role="region" aria-label="Reference text" tabindex="0"></div>
-      </section>
-      <section id="draft-work">
-        <div class="draft-tools">
-          <select id="draft-version" aria-label="Draft version"></select>
-          <input id="draft-name" aria-label="Draft name" maxlength="80" placeholder="Name this draft">
-        </div>
-        <div id="draft-sheet">
-          <div id="draft-trace" class="draft-prose" aria-hidden="true"></div>
-          <div id="draft-measure" class="draft-prose" aria-hidden="true"></div>
-          <textarea id="draft-text" class="draft-prose" aria-label="Draft text" aria-describedby="draft-status"
-            spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" writingsuggestions="false"></textarea>
-        </div>
-      </section>
+      <div id="draft-original" class="draft-prose" role="region" aria-label="Reference text" tabindex="0" hidden></div>
+      <div id="draft-sheet">
+        <div id="draft-trace" class="draft-prose" aria-hidden="true" hidden></div>
+        <div id="draft-measure" class="draft-prose" aria-hidden="true"></div>
+        <textarea id="draft-text" class="draft-prose" aria-label="Draft text" aria-describedby="draft-status"
+          rows="1" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" writingsuggestions="false"></textarea>
+      </div>
     </div>
-    <div id="draft-after" class="draft-context"></div>
-    <footer>
+    <div id="draft-source" class="draft-tools" hidden>
+      <label for="draft-reference">Reference</label>
+      <select id="draft-reference"></select>
+      <label id="draft-shade">Opacity
+        <input id="draft-opacity" type="range" min="5" max="70" value="20" step="5">
+      </label>
+    </div>
+    <div id="draft-status" role="status"></div>
+    <div id="draft-controls" class="draft-tools">
+      <select id="draft-version" aria-label="Draft version"></select>
       <select id="draft-mode" aria-label="Draft view">
+        <option value="below">Write below</option>
+        <option value="above">Write above</option>
         <option value="compare">Compare</option>
         <option value="overlay">Overlay</option>
         <option value="blank">Blank</option>
       </select>
-      <label id="draft-shade" hidden>Opacity
-        <input id="draft-opacity" type="range" min="5" max="70" value="20" step="5">
-      </label>
-      <span id="draft-status" role="status"></span>
-      <button class="primary" id="draft-apply" title="Use this version in the document (Ctrl + Enter)">Use draft</button>
-    </footer>`
+      <button id="draft-options" aria-controls="draft-details" aria-expanded="false">Options</button>
+      <div id="draft-actions">
+        <button id="draft-close" title="Keep this draft and return to the article" aria-keyshortcuts="Escape">Close<kbd>Esc</kbd></button>
+        <button class="primary" id="draft-apply" title="Use this draft (F1 or Ctrl + Enter)"
+          aria-keyshortcuts="F1 Control+Enter">Use draft<kbd>F1</kbd></button>
+      </div>
+    </div>
+    <div id="draft-details" class="draft-tools" hidden>
+      <input id="draft-name" aria-label="Draft name" maxlength="80" placeholder="Name this draft">
+      <button id="draft-new">New draft</button>
+      <button id="draft-copy">Duplicate</button>
+    </div>`
   const get = <T extends HTMLElement = HTMLElement>(id: string) =>
-    dialog.querySelector<T>('#draft-' + id)!
+    sheet.querySelector<T>('#draft-' + id)!
   const mode = get<HTMLSelectElement>('mode')
   const version = get<HTMLSelectElement>('version')
   const reference = get<HTMLSelectElement>('reference')
@@ -82,45 +105,74 @@ export function showDraft(options: DraftOptions) {
   const measure = get('measure')
   const opacity = get<HTMLInputElement>('opacity')
   const warning = get('warning')
-  get('title').textContent = options.title
-  get('before').textContent = options.before
-  get('after').textContent = options.after
+  const details = get('details')
+  const toggle = get('options')
+  const scroll = byId('scroll')
   if (options.warning) {
     warning.textContent = options.warning
     warning.hidden = false
   }
-  document.body.append(dialog)
   let index = options.selected
   let source = active >= 0 && active !== index ? active : Math.max(0, index - 1)
   if (source === index && versions.length > 1) source = 1
 
-  // Measure wrapped lines in the same type and width as the editable sheet.
-  // Mask completed lines instead of letting the two texts overprint each other.
+  // The hidden copy lets the field grow by a line at a time. Overlay also
+  // uses its height to mask the reference as the writer finishes each line.
   function mask() {
     if (mode.value !== 'overlay') return
-    measure.style.width = text.clientWidth + 'px'
-    measure.textContent = text.value + (text.value.endsWith('\n') ? '\u200b' : '')
     trace.style.transform = 'translateY(' + -text.scrollTop + 'px)'
     trace.style.clipPath = 'inset(' + measure.offsetHeight + 'px 0 0)'
   }
-  const observer = new ResizeObserver(mask)
-  observer.observe(text)
+  function size() {
+    measure.textContent = text.value + (text.value.endsWith('\n') ? '\u200b' : '')
+    mask()
+  }
+  // Prefer the entire draft, but keep the typing area in view even when
+  // the controls take up several rows or a phone keyboard covers the page.
+  function reveal() {
+    const area = scroll.getBoundingClientRect()
+    const full = sheet.getBoundingClientRect()
+    const box = full.height < area.height - 16 ? full : text.getBoundingClientRect()
+    const pad = Math.min(area.height * 0.1, Math.max(0, (area.height - box.height) / 2))
+    if (box.top < area.top + pad) scroll.scrollTop += box.top - area.top - pad
+    else if (box.bottom > area.bottom - pad) scroll.scrollTop += box.bottom - area.bottom + pad
+  }
+  const observer = new ResizeObserver(entries => {
+    mask()
+    if (entries.every(entry => entry.target === measure)) return
+    if (document.activeElement === text) reveal()
+    redrawMarks()
+  })
+  observer.observe(scroll)
+  observer.observe(sheet)
   observer.observe(measure)
   text.onscroll = mask
   function showReference() {
-    const single = mode.value === 'blank' || versions.length < 2
-    dialog.dataset.view = single ? 'blank' : mode.value
-    get('source').hidden = single
-    const overlay = dialog.dataset.view === 'overlay'
-    original.hidden = overlay
-    trace.hidden = get('shade').hidden = !overlay
-    const words = single ? '' : versions[source].text
-    original.textContent = words
+    const overlay = mode.value === 'overlay'
+    const compare = mode.value === 'compare'
+    const words = versions[source].text
+    get('source').hidden = !(compare || overlay)
+    get('shade').hidden = !overlay
+    original.hidden = !compare
+    original.textContent = compare ? words : ''
     original.scrollTop = 0
+    trace.hidden = !overlay
     trace.textContent = overlay ? words : ''
+    text.placeholder = overlay || text.readOnly ? '' : 'Write a new version…'
     mask()
   }
-  mode.onchange = showReference
+  function focus() {
+    text.focus({ preventScroll: true })
+    reveal()
+  }
+  function place() {
+    const top = text.scrollTop
+    options.place(sheet, mode.value)
+    showReference()
+    focus()
+    text.scrollTop = text.selectionStart === text.value.length ? text.scrollHeight : top
+  }
+  mode.onchange = place
   opacity.oninput = () => (trace.style.opacity = String(opacity.valueAsNumber / 100))
   reference.onchange = () => {
     source = Number(reference.value)
@@ -128,7 +180,8 @@ export function showDraft(options: DraftOptions) {
   }
   function label(i: number) {
     const custom = versions[i].name.trim()
-    const title = custom ? i + 1 + ' · ' + custom : 'Draft ' + (i + 1)
+    let title = custom || 'Draft ' + (i + 1)
+    if (custom && i > 0) title = i + 1 + ' · ' + custom
     return i === active ? title + ' · In document' : title
   }
   function allowApply() {
@@ -143,6 +196,7 @@ export function showDraft(options: DraftOptions) {
       if (i !== index) reference.add(new Option(title, String(i)))
     })
     version.value = String(index)
+    version.title = label(index)
     reference.value = String(source)
     const draft = versions[index]
     name.value = draft.name
@@ -150,18 +204,21 @@ export function showDraft(options: DraftOptions) {
     name.hidden = name.readOnly
     text.value = draft.text
     text.scrollTop = 0
-    text.setSelectionRange(text.value.length, text.value.length)
+    const at = text.readOnly ? 0 : text.value.length
+    text.setSelectionRange(at, at)
     get('status').textContent = active < 0 ? 'Copy only' :
-      draft.locked ? 'Read only · Duplicate to edit' : 'Close keeps this draft'
+      index === active ? 'In document · Choose Duplicate in Options to edit' :
+      draft.locked ? 'You can restore this version. To edit a copy, choose Duplicate in Options.' : ''
     allowApply()
     showReference()
+    size()
   }
   function select(i: number) {
     if (source === i) source = index
     index = i
-    options.selected = i
     display()
-    text.focus()
+    focus()
+    if (!text.readOnly) text.scrollTop = text.scrollHeight
   }
   version.onchange = () => select(Number(version.value))
   function add(value: string) {
@@ -171,53 +228,44 @@ export function showDraft(options: DraftOptions) {
     select(versions.length - 1)
     options.changed()
   }
-  get<HTMLButtonElement>('new').disabled = get<HTMLButtonElement>('copy').disabled = active < 0
+  toggle.hidden = apply.hidden = mode.hidden = active < 0
+  toggle.onclick = () => {
+    details.hidden = !details.hidden
+    toggle.setAttribute('aria-expanded', String(!details.hidden))
+    if (!details.hidden) details.scrollIntoView({ block: 'nearest' })
+  }
   get('new').onclick = () => add('')
   get('copy').onclick = () => add(text.value)
   text.oninput = () => {
     if (text.readOnly) return
     versions[index].text = text.value
     allowApply()
-    mask()
+    size()
     options.changed()
   }
   name.oninput = () => {
     if (name.readOnly) return
     versions[index].name = name.value
-    version.options[index].text = label(index)
+    version.title = version.options[index].text = label(index)
     options.changed()
   }
-  dismiss = () => {
-    dismiss = undefined
-    observer.disconnect()
-    dialog.close()
-    dialog.remove()
-    if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
-    options.close()
-  }
-  dialog.oncancel = (event) => {
-    event.preventDefault()
-    closeDraft()
+  activeDraft = {
+    focus, apply,
+    close() {
+      activeDraft = undefined
+      observer.disconnect()
+      options.close()
+    },
   }
   get('close').onclick = closeDraft
   apply.onclick = () => {
     if (apply.disabled) return
     if (options.apply(index)) closeDraft()
     else {
-      warning.textContent = 'This draft couldn’t be applied. Copy your text before closing.'
+      warning.textContent = 'This draft couldn’t be applied. Copy its text before closing.'
       warning.hidden = false
     }
   }
-  dialog.onkeydown = (event) => {
-    event.stopPropagation()
-    if (event.isComposing || !(event.ctrlKey || event.metaKey)) return
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      apply.click()
-    } else if (['s', 'p', 'o', 'r', 'n', 'd'].includes(event.key.toLowerCase())) event.preventDefault()
-  }
   display()
-  dialog.showModal()
-  text.focus()
-  mask()
+  place()
 }

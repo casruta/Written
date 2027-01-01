@@ -8,7 +8,7 @@ import {
   type EditorState,
   type Transaction,
 } from '@tiptap/pm/state'
-import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import { closeHistory } from '@tiptap/pm/history'
 import {
   type Columns,
@@ -257,7 +257,7 @@ let layoutFrame = 0
 export function revealAfterReflow() {
   cancelAnimationFrame(layoutFrame)
   layoutFrame = requestAnimationFrame(() => {
-    if (!editor || editor.isDestroyed || editor.view.composing) return
+    if (!editor || editor.isDestroyed || !editor.isEditable || editor.view.composing) return
     const area = byId('scroll')
     const rect = area.getBoundingClientRect()
     if (rect.height < 1) return
@@ -333,7 +333,27 @@ function controls() {
 // keeps its on-screen keyboard as it was.
 export function refocus() {
   if (menuOpen() && (touch || byId('menu').contains(document.activeElement))) return
-  if (!editor.isDestroyed) editor.view.focus()
+  if (!editor.isDestroyed && editor.isEditable) editor.view.focus()
+}
+
+// Paste and Redraft can arrive before the browser's selectionchange event.
+// Use the words the writer can see selected in the article.
+export function atVisibleSelection(view: EditorView) {
+  const { tr } = view.state
+  const selection = view.dom.ownerDocument.getSelection()
+  const range = selection?.rangeCount === 1 && selection.getRangeAt(0)
+  if (
+    range &&
+    !view.composing &&
+    tr.selection instanceof TextSelection &&
+    view.dom.contains(range.commonAncestorContainer)
+  ) {
+    const from = view.posAtDOM(range.startContainer, range.startOffset)
+    const to = view.posAtDOM(range.endContainer, range.endOffset)
+    if (from !== tr.selection.from || to !== tr.selection.to)
+      tr.setSelection(TextSelection.between(tr.doc.resolve(from), tr.doc.resolve(to)))
+  }
+  return tr
 }
 
 export function mount(
@@ -404,27 +424,14 @@ export function mount(
         // Read the plain-text flavor first, before HTML clipboard parsing.
         // A separate paragraph per line preserves leading/trailing blank lines.
         paste: (view, event) => {
+          if (!view.editable) return false
           const data = event.clipboardData
           if (!data) return false
           event.preventDefault()
           const raw = data.getData('text/plain')
           if (!raw) return true
-          const { schema, tr } = view.state
-          // Paste where the browser shows the selection, even if the editor
-          // state has not caught up with it yet.
-          const selection = view.dom.ownerDocument.getSelection()
-          const range = selection?.rangeCount === 1 && selection.getRangeAt(0)
-          if (
-            range &&
-            !view.composing &&
-            tr.selection instanceof TextSelection &&
-            view.dom.contains(range.commonAncestorContainer)
-          ) {
-            const from = view.posAtDOM(range.startContainer, range.startOffset)
-            const to = view.posAtDOM(range.endContainer, range.endOffset)
-            if (from !== tr.selection.from || to !== tr.selection.to)
-              tr.setSelection(TextSelection.between(tr.doc.resolve(from), tr.doc.resolve(to)))
-          }
+          const { schema } = view.state
+          const tr = atVisibleSelection(view)
           const lines = raw.split(/\r\n?|\n/)
           if (lines.length === 1) tr.insertText(raw)
           else {

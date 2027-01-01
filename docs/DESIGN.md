@@ -9,7 +9,7 @@ The values come from [written.css](../ui/src/written.css). If the two differ, th
 1. **The page comes first.** The screen is a sheet of paper with words on it. Controls stay out of the way until someone asks for them.
 2. **Black, white and gray.** Weight, size and space show what matters. Color does not. The one exception is the red Close button in the window corner, which follows Windows.
 3. **One place for controls.** Everything is in a single menu. There are no toolbars, tabs, sidebars or floating buttons. The page number is the one label that stays below the text, and it opens the pages.
-4. **Nothing moves the text.** Menus and messages open over the page and never push it.
+4. **Keep the page steady.** Menus and messages open over the page. Redraft makes room for writing directly above or below the chosen passage.
 5. **Labels are words.** Buttons say what they do. Only the window buttons use icons.
 6. **Leave the writer's words alone.** No spelling marks, suggestions or automatic formatting. The two exceptions are signs the writer types on purpose: `##` for a Gothic title and `--` for an em dash.
 
@@ -74,7 +74,11 @@ The interface is always in Fira Code. A document uses one of three pairs:
 
 ## Section drafts
 
-Open Redraft, Redraft under heading or Sections from the menu. The page stays in place. A temporary dialog shows nearby words in muted type and the passage in the document typeface. Compare puts the read-only source beside the writing area, stacking the two in narrow windows. Overlay masks the reference line by line as the writer types. Only that optional reference may fade below normal text contrast. Blank hides it. Use draft is the single primary action. Close keeps the alternative. The document, page marks and printed copy show only accepted text.
+Redraft opens a writing area within the article. Fade just the chosen words to a mix of 56% document ink and 44% paper. Keep them readable in both themes. Use the document typeface, size and line spacing for the new text. A thin line in the left margin shows the writing area. It grows with the draft, then scrolls. Write below is the starting view. Write above moves the same draft above the passage. In short or narrow two-column windows the draft spans both columns.
+
+Keep version and view choices under the writing area. Options reveals the name, New draft and Duplicate. Compare places the reference beside the writing area, stacking the two in narrow windows. Overlay masks the reference line by line as the writer types. Only this optional reference may fade below normal text contrast. Blank hides it.
+
+Use draft is the single primary action. F1 and Ctrl + Enter apply the change. Close or Esc keeps the alternative. Sections lists passages and opens the chosen one in the article. Page counts, print and exports use only the accepted words.
 
 ## Motion
 

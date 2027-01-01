@@ -33,9 +33,9 @@ export function pagesChanged(change?: Transaction) {
   if (change) starts = starts.map((at) => change.mapping.map(at))
   clearTimeout(timer)
   timer = window.setTimeout(measure, change ? Math.max(150, cost * 4) : 0)
-  redraw()
+  redrawMarks()
 }
-function redraw() {
+export function redrawMarks() {
   cancelAnimationFrame(frame)
   frame = requestAnimationFrame(draw)
 }
@@ -343,10 +343,10 @@ export function setupPages() {
     hidePages()
   })
   window.addEventListener('resize', () => {
-    redraw()
+    redrawMarks()
     arrange()
   })
-  window.addEventListener('written:reflow', redraw)
+  window.addEventListener('written:reflow', redrawMarks)
   document.fonts.addEventListener('loadingdone', () => pagesChanged())
   let scrolled = 0
   const follow = () => {

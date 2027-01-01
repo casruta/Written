@@ -1,6 +1,6 @@
 import { Fragment, Slice, type Node } from '@tiptap/pm/model'
 import { closeHistory, isHistoryTransaction } from '@tiptap/pm/history'
-import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
+import { AllSelection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 
 type Range = { from: number; to: number }
 type Version = { text: string; name: string; locked: boolean; slice?: ReturnType<Slice['toJSON']> }
@@ -70,7 +70,11 @@ function headingBody(state: EditorState) {
 }
 
 export function sectionFor(state: EditorState, book: Layers, heading: boolean) {
-  const { selection: sel, doc } = state
+  const { selection, doc } = state
+  // Ctrl+A includes the document boundaries. Use the same text range as a drag.
+  const sel = selection instanceof AllSelection
+    ? TextSelection.between(selection.$from, selection.$to)
+    : selection
   if (!heading && sel.empty) {
     const found = book.sections.find(s => !s.detached && s.from <= sel.from && sel.from <= s.to)
     if (found) return found
