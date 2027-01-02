@@ -11,7 +11,7 @@ The values come from [written.css](../ui/src/written.css). If the two differ, th
 3. **One place for controls.** Everything is in a single menu. There are no toolbars, tabs, sidebars or floating buttons. The page number is the one label that stays below the text, and it opens the pages.
 4. **Keep the page steady.** Menus and messages open over the page. Redraft makes room for writing directly above or below the chosen passage.
 5. **Labels are words.** Buttons say what they do. Only the window buttons use icons.
-6. **Leave the writer's words alone.** No spelling marks, suggestions or automatic formatting. The two exceptions are signs the writer types on purpose: `##` for a Gothic title and `--` for an em dash.
+6. **Leave the writer's words alone.** Show the first line as the article title without altering the text. No spelling marks or suggestions. Only `##` for a Gothic title and `--` for an em dash replace the writer's signs.
 
 ## Color
 
@@ -49,8 +49,9 @@ The interface is always in Fira Code. A document uses one of three pairs:
 - Headings suit both the body and the Gothic title. Fira Sans belongs to the same family as Fira Code. Libre Franklin and Newsreader come from newspaper type, where a blackletter name often stands above such headlines. Characters they lack, such as Greek in Essay and Cyrillic in Brief, come from the headings of 1.2.18: Fira Code, IBM Plex Sans and IBM Plex Serif. Microsoft Word picks its own font for them.
 - Headings are close to the text in size and tighter in spacing, at weight 700 with a line height of 1.12. Titles are 2.05 times the body size in Mono, 1.95 in Essay and 2.25 in Brief. The next two levels are 1.4 and 1.16 times.
 - Text is aligned left, never justified.
-- A document can open with a Gothic drop cap, off by default. The letter is Manufacturing Consent, the font of the W in the icon, in the color of the text. It reaches from the top of the first line to the third baseline.
-- `##` and a space at the start of a paragraph make it a Gothic title. The signs disappear and the capitals stay as typed. The letters are Written Fraktur, a bolder UnifrakturMaguntia set close. It is 2.5 times the body size with a line height of 1.12, no added tracking, and half its size as space above and below. At the top of a two-column document it spans both columns and is centered over them. Empty lines above it make no difference. It looks the same in every template and on paper. Characters the typeface lacks come from the heading font. The drop cap and this title are the only places the text leaves its template's typefaces.
+- The first nonempty line is the article title, including in older articles. It uses Manufacturing Consent, the blackletter of the W in the icon, at 2.8 times the body size with a line height of 1.1. Enter starts the body. The title aligns left in one column and centers above two columns. Preserve explicit section headings, lists and quotes.
+- The optional Gothic drop cap uses the same typeface and ink as the article title. It reaches from the top of the first body line to the third baseline. It is off by default.
+- `##` and a space at the start of a paragraph make it a Gothic title. The signs disappear and the capitals stay as typed. Below the article title, these headings use Written Fraktur at 2.5 times the body size with a line height of 1.12. Both kinds of title have no added tracking and half their size as space above and below. They look the same in every template and on paper. Characters the typeface lacks come from the heading font.
 - Fira Code shows every character separately. Essay and Brief join letters such as fi.
 
 ## Space and shape

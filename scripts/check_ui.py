@@ -313,13 +313,15 @@ def check_margins(p):
 
 
 def check_left_aligned(p):
-    # Check the rendered text, including bold runs, against its own column.
+    # Check the rendered text against its own column. A spanning title is centered.
     offsets = p.locator(".tiptap > :is(h1, p)").evaluate_all("""blocks => blocks.map(el => {
         const range = document.createRange()
         range.selectNodeContents(el)
         const text = range.getBoundingClientRect()
         const column = el.getBoundingClientRect()
-        return text.left - column.left
+        return el.matches('.article-title.above')
+          ? (text.left + text.right - column.left - column.right) / 2
+          : text.left - column.left
     })""")
     assert offsets and all(abs(x) < 0.5 for x in offsets), offsets
 
@@ -535,6 +537,25 @@ def choose(p, name, data):
     p.keyboard.press("Control+o")
 
 
+def before_article_titles(word, parent):
+    """Recreate the opening line as 1.3.3 wrote it, before adapting older formats."""
+    old = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(old, "w") as dst:
+        for name in src.namelist():
+            data = src.read(name)
+            if name == "word/styles.xml":
+                rule = rb'<w:style w:type="paragraph" w:styleId="ArticleTitle">.*?</w:style>'
+                assert b'<w:basedOn w:val="' + parent + b'"/>' in re.search(rule, data)[0]
+                data = re.sub(rule, b"", data)
+            if name == "word/document.xml":
+                assert data.count(b'w:val="ArticleTitle"') == 1
+                data = data.replace(b'w:val="ArticleTitle"', b'w:val="' + parent + b'"')
+                if parent != b"GothicTitle":
+                    data = data.replace(b'<w:jc w:val="center"/>', b"")
+            dst.writestr(name, data)
+    return old.getvalue()
+
+
 def section_shortcuts_test(b):
     ctx = b.new_context(reduced_motion="reduce")
     p, errors = render(ctx)
@@ -740,6 +761,8 @@ def redraft_line_break_test(b):
     ctx = b.new_context(viewport={"width": 1280, "height": 850}, reduced_motion="reduce")
     p, errors = render(ctx)
     l, key = p.locator, p.keyboard.press
+    p.keyboard.insert_text("The journey")
+    key("Enter")
     p.keyboard.insert_text("Opening line.")
     key("Enter")
     p.keyboard.insert_text("Original passage.")
@@ -756,7 +779,8 @@ def redraft_line_break_test(b):
     p.keyboard.insert_text("Second rewritten paragraph.")
     expect(l("#draft-text")).to_have_value("First rewritten paragraph.\nSecond rewritten paragraph.")
     key("Control+Enter")
-    paragraphs = l(".tiptap > p")
+    expect(l(".tiptap > .article-title")).to_have_text("The journey")
+    paragraphs = l(".tiptap > p:not(.article-title)")
     expect(paragraphs).to_have_text([
         "Opening line.", "First rewritten paragraph.",
         "Second rewritten paragraph.", "Last paragraph."
@@ -939,7 +963,7 @@ def desktop_test(b):
         xml = package.read("word/document.xml").decode()
         assert b'<w:jc w:val="left"/>' in package.read("word/styles.xml")
         for value in [
-            'w:val="Title"',
+            'w:val="ArticleTitle"',
             "<w:b/>",
             'w:top="2160" w:right="675" w:bottom="720" w:left="675"',
             "Montréal &amp; São Paulo",
@@ -956,6 +980,7 @@ def desktop_test(b):
     assert not loc(".tiptap").inner_text().strip()
     # The formats before 1.2.16 and 1.2.11 and both older half-inch formats should
     # open in place with the new view. The last three ended with an extra section.
+    older = before_article_titles(word, b"Title")
     left = b'<w:jc w:val="left"/>'
     for name, alignment, margin in [
         ("Narrow", left, b'="2160"'),
@@ -964,7 +989,7 @@ def desktop_test(b):
         ("Centered", b'<w:jc w:val="center"/>', b'="720"'),
     ]:
         previous = io.BytesIO()
-        with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(previous, "w") as dst:
+        with zipfile.ZipFile(io.BytesIO(older)) as src, zipfile.ZipFile(previous, "w") as dst:
             for path in src.namelist():
                 data = src.read(path)
                 if path == "word/document.xml":
@@ -1362,7 +1387,11 @@ def pages_test(b):
     p.wait_for_timeout(100)
     expect(l("#number")).to_have_text(seen)
     assert p.evaluate("""() => {
-      const caret = getSelection().getRangeAt(0).getBoundingClientRect()
+      // Chromium returns an empty rectangle at a paragraph offset after a hard break.
+      const {view} = document.querySelector('.tiptap').editor
+      const s = getSelection()
+      if (!s.isCollapsed || !view.dom.contains(s.anchorNode)) return false
+      const caret = view.coordsAtPos(view.posAtDOM(s.anchorNode, s.anchorOffset))
       return caret.top > 0 && caret.top < innerHeight
     }""")
     # Moving the cursor back over the mark, without typing, changes the number.
@@ -1843,7 +1872,8 @@ def screenshot_test(b):
         expect(l("html")).to_have_attribute("data-columns", "2")
         # A file from 1.2.18 or earlier, which had another heading font, opens in place.
         file = io.BytesIO()
-        with zipfile.ZipFile(io.BytesIO(base64.b64decode(data))) as z, zipfile.ZipFile(file, "w") as old:
+        previous = before_article_titles(base64.b64decode(data), b"Title")
+        with zipfile.ZipFile(io.BytesIO(previous)) as z, zipfile.ZipFile(file, "w") as old:
             for part in z.namelist():
                 content = z.read(part)
                 if part == "word/styles.xml":
@@ -1889,6 +1919,8 @@ def screenshot_test(b):
 def reading_test(b):
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
     p, errors = render(ctx)
+    p.keyboard.insert_text("The ferry")
+    p.keyboard.press("Enter")
     p.keyboard.press("Control+Alt+1")
     p.keyboard.insert_text("The first office")
     p.keyboard.press("Enter")
@@ -1912,7 +1944,7 @@ def reading_test(b):
 
     def line_length():
         # Characters on each full line of the paragraph, leaving out the last.
-        return p.locator(".tiptap p").evaluate("""el => {
+        return p.locator(".tiptap p:not(.article-title)").evaluate("""el => {
           const text = el.firstChild, range = document.createRange(), lines = []
           let top = null
           for (let i = 0; i < text.length; i++) {
@@ -1975,6 +2007,93 @@ def reading_test(b):
     ctx.close()
 
 
+def article_title_test(b):
+    ctx = b.new_context(viewport={"width": 1120, "height": 790}, reduced_motion="reduce")
+    p, errors = render(ctx)
+    l, key = p.locator, p.keyboard.press
+    first = l(".tiptap > :first-child")
+    cap = l(".tiptap .drop-cap")
+    headline = "The winter ferry"
+    body = "Silver light crept over the water."
+    last = "The bell rang."
+
+    def face(block):
+        return block.evaluate("e => getComputedStyle(e).fontFamily.split(',')[0]")
+
+    # A plain line gets the same face as the cap, even with the cap off.
+    p.keyboard.type(headline)
+    assert face(first) == '"Manufacturing Consent"', face(first)
+    expect(first).to_have_attribute("role", "heading")
+    expect(cap).to_have_count(0)
+    key("Enter")
+    p.keyboard.type(body)
+    assert face(l(".tiptap > :nth-child(2)")) != face(first)
+    key("Enter")
+    p.keyboard.type(last)
+    tool(p, "#dropCap")
+    expect(cap).to_have_text("S")
+    assert face(first) == face(cap)
+    expect(first.locator(".drop-cap")).to_have_count(0)
+    key("Control+Shift+2")
+    expect(first).to_have_css("column-span", "all")
+    expect(first).to_have_css("text-align", "center")
+    settle(p)
+    key("Control+s")
+    expect(l("#status")).to_have_text("Saved")
+    word = base64.b64decode(p.evaluate("window.disk[localStorage.testname]"))
+    p.reload()
+    expect(first).to_have_text(headline)
+    expect(cap).to_have_text("S")
+    assert face(first) == face(cap)
+    choose(p, "Article.docx", word)
+    expect(l("#filename")).to_have_text("Article")
+    expect(l("#status")).to_have_text("Saved")
+    expect(first).to_have_text(headline)
+    expect(cap).to_have_text("S")
+    assert face(first) == face(cap)
+    # Markdown stays literal even with the automatic title and drop cap.
+    settle(p)
+    key("Control+Shift+m")
+    expect(l("#toast")).to_contain_text(".md")
+    md = p.evaluate("Object.entries(window.disk).find(x => x[0].endsWith('.md'))[1]")
+    assert md == "\n".join([headline, body, last]), md
+
+    # Without the opening title and its section, this is a 1.3.3 file whose
+    # first line is plain text with its S saved separately in a drop cap frame.
+    earlier = io.BytesIO()
+    old = before_article_titles(word, b"Normal")
+    with zipfile.ZipFile(io.BytesIO(old)) as src, zipfile.ZipFile(earlier, "w") as dst:
+        for name in src.namelist():
+            data = src.read(name)
+            if name == "word/document.xml":
+                data = re.sub(rb'<w:p>.*?</w:p>', b"", data, count=1)
+                data = data.replace(b'<w:type w:val="continuous"/>', b"")
+                assert headline.encode() not in data and b'w:dropCap="drop"' in data
+            dst.writestr(name, data)
+    choose(p, "Older.docx", earlier.getvalue())
+    expect(l("#filename")).to_have_text("Older")
+    expect(l("#status")).to_have_text("Saved")
+    expect(first).to_have_text(body)
+    expect(cap).to_have_text("T")
+    assert face(first) == face(cap)
+    # Edit the article in place and check that the frame moved just once.
+    settle(p)
+    key("Control+End")
+    p.keyboard.insert_text(" Twice.")
+    key("Control+s")
+    expect(l("#status")).to_have_text("Saved")
+    saved = base64.b64decode(p.evaluate("window.disk['Older.docx']"))
+    choose(p, "Updated.docx", saved)
+    expect(l("#filename")).to_have_text("Updated")
+    expect(l("#status")).to_have_text("Saved")
+    expect(l(".tiptap > p")).to_have_text([body, last + " Twice."])
+    expect(cap).to_have_text("T")
+    assert face(first) == face(cap)
+    assert not errors, errors
+    ctx.close()
+    print("Automatic article title, drop cap, recovery, Word and Markdown passed.", flush=True)
+
+
 def drop_cap_test(b):
     ctx = b.new_context(viewport={"width": 1120, "height": 790}, reduced_motion="reduce")
     p, errors = render(ctx)
@@ -1982,17 +2101,24 @@ def drop_cap_test(b):
     cap = l(".tiptap .drop-cap")
     button = l("#dropCap")
     expect(button).to_have_attribute("aria-pressed", "false")
-    # An empty page takes the setting, then the first letter typed.
+    # An empty page takes the setting. The first letter below the title uses it.
     tool(p, "#dropCap")
     expect(button).to_have_attribute("aria-pressed", "true")
     expect(l("#toast")).to_be_hidden()
     expect(l(".tiptap")).to_be_focused()
+    p.keyboard.type("Ferry")
+    expect(cap).to_have_count(0)
+    p.keyboard.press("Enter")
     text = "I’m told the ferry is late every winter, and nobody minds. " * 8
     p.keyboard.type(text)
     expect(cap).to_have_text("I")
-    assert l(".tiptap").inner_text().replace("\n", "") == text
+    assert l(".tiptap").inner_text().replace("\n", "") == "Ferry" + text
     p.keyboard.press("Enter")
     p.keyboard.type("Next")
+
+    def body_start():
+        p.keyboard.press("Control+Home")
+        p.keyboard.press("Control+ArrowDown")
 
     def lines():
         """Return the sides of the letter, then where each line of its paragraph starts."""
@@ -2014,7 +2140,7 @@ def drop_cap_test(b):
         p.evaluate("document.fonts.ready")
         assert p.evaluate("document.fonts.check('20px \"Manufacturing Consent\"')")
         for letter in ("I", "S"):
-            p.keyboard.press("Control+Home")
+            body_start()
             p.keyboard.press("Delete")
             p.keyboard.type(letter)
             expect(cap).to_have_text(letter)
@@ -2022,18 +2148,18 @@ def drop_cap_test(b):
             left = l(".tiptap").bounding_box()["x"]
             assert all(row >= box[1] - 0.5 for row in rows[:3]), (template, letter, box, rows)
             assert all(abs(row - left) < 0.5 for row in rows[3:]) and len(rows) > 4, rows
-    p.keyboard.press("Control+Home")
+    body_start()
     p.keyboard.press("Delete")
     p.keyboard.type("I")
     # An input method or a dead key replaces the letter.
-    p.keyboard.press("Control+Home")
+    body_start()
     p.keyboard.press("Delete")
     ime = ctx.new_cdp_session(p)
     ime.send("Input.imeSetComposition", {"text": "´", "selectionStart": 1, "selectionEnd": 1})
     ime.send("Input.insertText", {"text": "Š"})
     expect(cap).to_have_text("Š")
     expect(cap).to_have_class("drop-cap tail tall")
-    assert l(".tiptap p").first.text_content().startswith("Š’m told")
+    assert l(".tiptap p:not(.article-title)").first.text_content().startswith("Š’m told")
     p.keyboard.press("Backspace")
     p.keyboard.type("I")
     # The setting is one undo step and is separate from the text.
@@ -2045,13 +2171,13 @@ def drop_cap_test(b):
     tool(p, "#dropCap")
     expect(cap).to_have_text("I")
     # Nothing to enlarge.
-    p.keyboard.press("Control+Home")
+    body_start()
     p.keyboard.type("1")
     expect(cap).to_have_count(0)
     tool(p, "#dropCap")
     tool(p, "#dropCap")
     expect(l("#toast")).to_contain_text("starts with a letter")
-    p.keyboard.press("Control+Home")
+    body_start()
     p.keyboard.press("Delete")
     # Bold covers the letter too, and both survive Word.
     p.keyboard.press("Control+a")
@@ -2076,7 +2202,7 @@ def drop_cap_test(b):
     p.keyboard.press("Control+n")
     expect(l("#status")).to_have_text("New document")
     expect(button).to_have_attribute("aria-pressed", "true")
-    choose(p, "Notes.md", b"Plain notes")
+    choose(p, "Notes.md", b"Notes\nPlain notes")
     expect(cap).to_have_text("P")
     tool(p, "#dropCap")
     settle(p)
@@ -2090,7 +2216,7 @@ def drop_cap_test(b):
         for path in src.namelist():
             dst.writestr(path, re.sub(rb"<w:framePr [^>]*>", b"", src.read(path)))
     choose(p, "Removed.docx", removed.getvalue())
-    expect(l(".tiptap p")).to_have_count(3)
+    expect(l(".tiptap p:not(.article-title)")).to_have_count(3)
     expect(button).to_have_attribute("aria-pressed", "false")
     settle(p)
     p.keyboard.press("Control+n")
@@ -2100,11 +2226,15 @@ def drop_cap_test(b):
     # A short opening paragraph never leaves its letter in the other column.
     tool(p, "#dropCap")
     tool(p, "#two")
+    p.keyboard.type("Ferry")
+    p.keyboard.press("Enter")
     p.keyboard.type("Yes.")
     p.keyboard.press("Enter")
     p.keyboard.type("Another paragraph.")
     for _ in range(18):
+        # Add blank lines below the title, before the whole floated letter.
         p.keyboard.press("Control+Home")
+        p.keyboard.press("End")
         p.keyboard.press("Enter")
         gap = cap.evaluate('''e => {
           const rest = document.createRange()
@@ -2159,7 +2289,7 @@ def drop_cap_test(b):
     for pressed in ("false", "true"):
         choose(p, "Other.docx", other.getvalue())
         l("#discard").click()
-        expect(l(".tiptap p")).to_have_count(3)
+        expect(l(".tiptap p:not(.article-title)")).to_have_count(3)
         expect(button).to_have_attribute("aria-pressed", pressed)
         if pressed == "false":
             tool(p, "#dropCap")
@@ -2215,9 +2345,9 @@ def gothic_title_test(b):
               const css = getComputedStyle(e), text = getComputedStyle(e.parentNode)
               return [css.fontFamily, parseFloat(css.fontSize), parseFloat(text.fontSize), css.letterSpacing]
             }""")
-            assert face.startswith('"Written Fraktur"') and spacing in ("0px", "normal"), (face, spacing)
-            assert p.evaluate("async () => (await document.fonts.load('20px \"Written Fraktur\"')).length > 0")
-            assert abs(size / body - 2.5) < 0.01, (template, media, size, body)
+            assert face.startswith('"Manufacturing Consent"') and spacing in ("0px", "normal"), (face, spacing)
+            assert p.evaluate("async () => (await document.fonts.load('20px \"Manufacturing Consent\"')).length > 0")
+            assert abs(size / body - 2.8) < 0.01, (template, media, size, body)
     # It survives Word, the draft and a restart, and Markdown has the signs back.
     settle(p)
     p.keyboard.press("Control+s")
@@ -2236,6 +2366,12 @@ def gothic_title_test(b):
     expect(l("#filename")).to_have_text("Again")
     expect(l("#status")).to_have_text("Saved")
     expect(title).to_have_count(1)
+    assert p.evaluate(draft) == before
+    word = before_article_titles(word, b"GothicTitle")
+    choose(p, "OneThirtyThree.docx", word)
+    expect(l("#filename")).to_have_text("OneThirtyThree")
+    expect(l("#status")).to_have_text("Saved")
+    assert title.evaluate("e => getComputedStyle(e).fontFamily").startswith('"Manufacturing Consent"')
     assert p.evaluate(draft) == before
     # 1.2.18–1.3.2 Word files with Manufacturing Consent for their title still open in place.
     recent = io.BytesIO()
@@ -2265,11 +2401,11 @@ def gothic_title_test(b):
     expect(l("#filename")).to_have_text("Earlier")
     expect(l("#status")).to_have_text("Saved")
     assert p.evaluate(draft) == before
-    # Title in the menu gives the ordinary one.
+    # Choosing a regular Title still leaves the automatic first-line face.
     p.keyboard.press("Control+Home")
     tool(p, "[data-act=title]")
     expect(title).to_have_count(0)
-    expect(l(".tiptap h1")).to_have_text("THIS IS THE TITLE OF THE ESSAY")
+    expect(l(".tiptap h1.article-title")).to_have_text("THIS IS THE TITLE OF THE ESSAY")
     new()
     # Undo takes back the title first, then the change, and typing on leaves the signs.
     p.keyboard.type("## A title")
@@ -2353,7 +2489,9 @@ def gothic_title_test(b):
     p.keyboard.press("Control+Home")
     p.wait_for_timeout(300)
     p.keyboard.type("x")
-    expect(l(".tiptap > .above")).to_have_count(0)
+    expect(l(".tiptap > .above")).to_have_count(1)
+    expect(l(".tiptap > .article-title")).to_have_text("x")
+    assert title.evaluate("e => getComputedStyle(e).fontFamily").startswith('"Written Fraktur"')
     assert title.bounding_box()["width"] < whole["width"] / 2
     p.keyboard.press("Backspace")
     expect(l(".tiptap > .above")).to_have_count(3)
@@ -2364,7 +2502,8 @@ def gothic_title_test(b):
     word = base64.b64decode(p.evaluate("window.disk[localStorage.testname]"))
     # Until 1.2.19 such a title stayed in the left column. Those files open in place too.
     earlier = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(word)) as new_file, zipfile.ZipFile(earlier, "w") as old_file:
+    previous = before_article_titles(word, b"GothicTitle")
+    with zipfile.ZipFile(io.BytesIO(previous)) as new_file, zipfile.ZipFile(earlier, "w") as old_file:
         for part in new_file.namelist():
             data = new_file.read(part)
             if part == "word/document.xml":
@@ -2710,6 +2849,7 @@ if __name__ == "__main__":
         immediate_paste_test(browser)
         screenshot_test(browser)
         reading_test(browser)
+        article_title_test(browser)
         drop_cap_test(browser)
         gothic_title_test(browser)
         foreign_word_test(browser)

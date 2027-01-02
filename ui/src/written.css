@@ -537,7 +537,7 @@ button > * {
 }
 /* The title already supplies the space above both columns. Match the
    second column, where the browser suppresses a heading's top margin. */
-:root[data-columns='2'] .tiptap > h1.above + :is(h2, h3) {
+:root[data-columns='2'] .tiptap > .article-title + :is(h2, h3) {
   margin-top: 0;
 }
 /* Read down the whole left column before starting the right, as in a paper.
@@ -602,15 +602,15 @@ button > * {
 :root[data-template='essay'] .tiptap h1 {
   font-size: 1.95em;
 }
-/* A title typed with ##, the same in every template and on paper. Characters
-   that its typeface lacks come from the heading font. internal/paper repeats
-   the size and spacing. */
-:root .tiptap h1.gothic {
-  font-family: 'Written Fraktur', var(--heading);
-  font-size: 2.5em;
-  line-height: 1.12;
+/* Both kinds of title keep their type in every template and on paper.
+   Missing characters come from the heading font. */
+:root .tiptap h1.gothic,
+:root .tiptap > .article-title {
   letter-spacing: 0;
   margin: 0.5em 0;
+  text-wrap: pretty;
+  break-inside: avoid;
+  break-after: avoid;
   /* The typeface has one weight. Don't let the browser thicken it. */
   font-synthesis: none;
   /* The PDF and Word don't kern either. */
@@ -620,11 +620,23 @@ button > * {
     'calt' 0,
     'liga' 0;
 }
-:root .tiptap h1.gothic:first-child {
+:root .tiptap h1.gothic {
+  font-family: 'Written Fraktur', var(--heading);
+  font-size: 2.5em;
+  line-height: 1.12;
+}
+/* The first line shares the drop cap's type, even when the cap is off. */
+:root .tiptap > :is(p, h1).article-title {
+  font-family: 'Manufacturing Consent', var(--heading);
+  font-size: 2.8em;
+  font-weight: 400;
+  line-height: 1.1;
+}
+:root .tiptap > .article-title:first-child {
   margin-top: 0;
 }
 /* Above two columns it stands in the middle. */
-:root[data-columns='2'] .tiptap > h1.gothic.above {
+:root[data-columns='2'] .tiptap > .article-title {
   text-align: center;
   text-wrap: balance;
 }
@@ -1131,7 +1143,7 @@ body:has(#pages[open]) :is(#controls, #number) {
   /* Above two columns, browsers don't keep a title with the text below it. This
      room for a drop cap's three lines, which the text then uses, moves both to the
      next page. */
-  :root[data-columns='2'] .tiptap > h1.gothic.above:not(:last-child) {
+  :root[data-columns='2'] .tiptap > .article-title:not(:last-child) {
     padding-bottom: 2.15em;
     margin-bottom: -1.65em;
   }

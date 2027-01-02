@@ -1,6 +1,7 @@
 import { unzipSync, strFromU8 } from 'fflate'
 import {
   dropCap,
+  forPaper,
   looks,
   templates,
   type Node,
@@ -122,6 +123,10 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
   const body = all(main, 'body')[0]
   if (!body) throw Error(invalid)
   const refs = readNumbers(xml(strings['word/numbering.xml']))
+  const styles = all(xml(strings['word/styles.xml']), 'style')
+  const style = (id: string) => styles.find((s) => get(s, 'styleId') === id)
+  const articleStyle = style('ArticleTitle')
+  const base = value(child(articleStyle, 'basedOn')).toLowerCase()
   const blocks: Node[] = []
   const lists: { id: string; list: Node }[] = []
   // Word stores a text box twice, with a fallback for older programs, and once
@@ -132,7 +137,9 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
   let capText = ''
   for (const [i, p] of paras.entries()) {
     const props = child(p, 'pPr')
-    const style = value(child(props, 'pStyle')).toLowerCase()
+    const name = value(child(props, 'pStyle')).toLowerCase()
+    const article = name === 'articletitle'
+    const style = article && (base === 'title' || base === 'gothictitle') ? base : name
     const number = child(props, 'numPr')
     const id = value(child(number, 'numId'))
     const depth = Math.min(8, Math.max(0, Math.trunc(Number(value(child(number, 'ilvl'))) || 0)))
@@ -140,7 +147,7 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
     const level = gothic
       ? 1
       : ({ title: 1, heading1: 2, heading2: 3, heading3: 3 } as Record<string, number>)[style]
-    const content = joined(cap, inline(p, gothic))
+    const content = joined(cap, inline(p, gothic || article))
     cap = []
     // A tracked move of a whole paragraph leaves only its empty shell behind.
     if (!content.length && child(child(props, 'rPr'), 'moveFrom')) continue
@@ -192,8 +199,6 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
   if (!blocks.length) throw Error('This file doesn’t contain editable text.')
   const cols = child(child(body, 'sectPr'), 'cols')
   const columns = Number(get(cols, 'num') || all(cols, 'col').length) === 2 ? 2 : 1
-  const styles = all(xml(strings['word/styles.xml']), 'style')
-  const style = (id: string) => styles.find((s) => get(s, 'styleId') === id)
   const face = (id: string) => get(child(child(style(id), 'rPr'), 'rFonts'), 'ascii')
   const bodyFace = face('Normal'),
     titleFace = face('Title')
@@ -208,10 +213,13 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
     attrs: { columns, template, dropCap: Boolean(capText || style('DropCap')) },
     content: blocks,
   }
-  // Another file may have its drop cap where Written doesn't show one.
-  if (capText && dropCap(doc)?.text !== capText) doc.attrs!.dropCap = false
-  // Alignment selects a candidate format. All six parts must still match
-  // exactly, including the margins on every section.
+  // Before automatic titles, a plain first line could itself carry the cap.
+  const layoutDoc = articleStyle ? forPaper(doc) : doc
+  if (capText && dropCap(layoutDoc)?.text !== capText) doc.attrs!.dropCap = false
+  // Try only formats that could have written this style. Applying the new
+  // layout to an old file could add a frame at the paragraph limit.
+  // With no title, 1.3.4 writes the same parts as 1.3.3.
+  const candidates = looks.filter((look) => Boolean(look.automatic) === Boolean(articleStyle))
   const alignment = value(child(child(style('Normal'), 'pPr'), 'jc'))
   const layouts: WordLayout[] =
     alignment === 'left'
@@ -222,7 +230,7 @@ export function decodeWord(input: Uint8Array): { doc: Node; ours: boolean } {
   const ours =
     entries === keep.size &&
     layouts.some((layout) =>
-      looks.some((look) =>
+      candidates.some((look) =>
         Object.entries(parts(doc, layout, look)).every(([name, text]) => strings[name] === text),
       ),
     )

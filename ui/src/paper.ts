@@ -1,7 +1,7 @@
 // The printed pages, worked out in the browser. A copy of the document is laid
 // out with the print rules, in columns the size of the paper's text area. The
 // browser breaks columns and printed pages in the same way, so the two agree.
-import type { Node as Content } from './model.ts'
+import { forPaper, type Node as Content } from './model.ts'
 import { byId } from './views.ts'
 
 // US Letter in CSS pixels, with the margins of the print rules.
@@ -221,7 +221,7 @@ export function withLines(doc: Content): Content {
       return { ...node, attrs: { ...node.attrs, flow: flows[index++] } }
     return node.content ? { ...node, content: node.content.map(visit) } : node
   }
-  return visit(doc)
+  return visit(forPaper(doc))
 }
 
 // One printed page. The view sets --scale, the size it is shown at.

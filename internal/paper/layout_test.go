@@ -417,6 +417,25 @@ func TestGothicTitle(t *testing.T) {
 			}
 		}
 	}
+	// The automatic title uses the drop cap's type, with the same fallback
+	// as the other headings when a letter is missing.
+	d.Content[0].Attrs.ArticleTitle = true
+	pages, err = layoutDocument(d, w.advance)
+	if err != nil || w.err != nil {
+		t.Fatal(err, w.err)
+	}
+	rows = pages[0][0].rows
+	if rows[0].size != articleSize*bodySize || w.font(rows[0].chars[0], true) != w.gothic {
+		t.Fatal("article title does not use the drop cap face at the title size")
+	}
+	for _, row := range rows {
+		for _, g := range row.chars {
+			if g.ch == 'П' && w.font(g, true) != w.heading {
+				t.Fatal("missing title letter did not fall back to the heading font")
+			}
+		}
+	}
+	d.Content[0].Attrs.ArticleTitle = false
 	// Above two columns it stands in the middle.
 	d.Attrs.Columns = 2
 	pages, err = layoutDocument(d, w.advance)
@@ -448,6 +467,9 @@ func TestGothicTitle(t *testing.T) {
 	}
 	if d.Content[0] = block("paragraph", 0, "\ufeff"); titleAbove(d) != 2 {
 		t.Fatal("the editor treats this mark as empty")
+	}
+	if d.Content[0] = block("heading", 1, ""); titleAbove(d) != 2 {
+		t.Fatal("a blank heading placeholder should not take the title's place")
 	}
 	// Near the end of a page, the title moves on as a whole, or as print does.
 	long := block("heading", 1, strings.Repeat("THE FERRY ", 6))

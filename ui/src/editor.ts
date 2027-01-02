@@ -16,6 +16,7 @@ import {
   type Draft,
   type Node,
   type Template,
+  articleTitleAt,
   dropCapShape,
   openingLetter,
   templateKey,
@@ -23,38 +24,53 @@ import {
 import { touch } from './host.ts'
 import { byId, buttons, closeMenu, menuOpen, pressed, rememberDropCap } from './views.ts'
 
-const composed = new PluginKey<DecorationSet>('dropCap')
-// Style the first letter in place. The text itself never changes.
-function dropCapIn({ doc }: EditorState) {
-  if (!doc.attrs.dropCap) return DecorationSet.empty
+const composed = new PluginKey<DecorationSet>('opening')
+// Both decorations are visual. The first paragraph stays editable as typed,
+// including when we restore an old draft or move the title with Enter.
+function openingIn({ doc }: EditorState) {
+  const title = articleTitleAt(doc.children)
+  const above = doc.attrs.columns === 2
+  const marks: Decoration[] = []
   let pos = 0
-  for (const block of doc.children) {
-    if (block.type.name !== 'heading' && block.textContent.trim()) {
-      const text = openingLetter(block.toJSON())
-      if (!text) break
-      const { tail, tall } = dropCapShape(text)
-      const style = { class: 'drop-cap' + (tail ? ' tail' : '') + (tall ? ' tall' : '') }
-      const marks = [Decoration.inline(pos + 1, pos + 1 + text.length, style)]
-      // Without enough lines beside it, the letter could land in the next column.
-      if (block.textContent.length < 200)
-        marks.push(Decoration.node(pos, pos + block.nodeSize, { class: 'short' }))
-      return DecorationSet.create(doc, marks)
+  for (const [i, block] of doc.children.entries()) {
+    const end = pos + block.nodeSize
+    if (i === title) {
+      marks.push(Decoration.node(pos, end, {
+        class: above ? 'article-title above' : 'article-title',
+        role: 'heading',
+        'aria-level': '1',
+      }))
+    } else if (i < title) {
+      if (above) marks.push(Decoration.node(pos, end, { class: 'above' }))
+    } else {
+      if (!doc.attrs.dropCap) break
+      if (block.type.name !== 'heading' && block.textContent.trim()) {
+        const text = openingLetter(block.toJSON())
+        if (!text) break
+        const { tail, tall } = dropCapShape(text)
+        const style = { class: 'drop-cap' + (tail ? ' tail' : '') + (tall ? ' tall' : '') }
+        marks.push(Decoration.inline(pos + 1, pos + 1 + text.length, style))
+        // Without enough lines beside it, the letter could land in the next column.
+        if (block.textContent.length < 200)
+          marks.push(Decoration.node(pos, end, { class: 'short' }))
+        break
+      }
     }
-    pos += block.nodeSize
+    pos = end
   }
-  return DecorationSet.empty
+  return DecorationSet.create(doc, marks)
 }
-const dropCapPlugin = () =>
+const openingPlugin = () =>
   new Plugin<DecorationSet>({
     key: composed,
     state: {
-      init: (_, state) => dropCapIn(state),
+      init: (_, state) => openingIn(state),
       apply: (tr, shown, _, state) =>
         // Redrawing a letter that an input method is composing would end it.
         tr.getMeta('composition') !== undefined
           ? shown.map(tr.mapping, tr.doc)
           : tr.docChanged || tr.getMeta(composed)
-            ? dropCapIn(state)
+            ? openingIn(state)
             : shown,
     },
     props: {
@@ -70,26 +86,6 @@ const dropCapPlugin = () =>
           }, 60)
           return false
         },
-      },
-    },
-  })
-
-// Mark the title that stands above two columns, and any empty lines before it.
-// This is titleAbove in model.ts, without converting the whole document.
-const titlePlugin = () =>
-  new Plugin({
-    props: {
-      decorations({ doc }) {
-        if (doc.attrs.columns !== 2) return
-        const marks: Decoration[] = []
-        let pos = 0
-        for (const block of doc.children) {
-          marks.push(Decoration.node(pos, pos + block.nodeSize, { class: 'above' }))
-          if (block.type.name === 'heading' && block.attrs.level === 1)
-            return pos && !block.attrs.gothic ? undefined : DecorationSet.create(doc, marks)
-          if (block.type.name !== 'paragraph' || block.textContent.trim()) return
-          pos += block.nodeSize
-        }
       },
     },
   })
@@ -110,7 +106,7 @@ const Layout = Extension.create({
       },
     ]
   },
-  addProseMirrorPlugins: () => [dropCapPlugin(), titlePlugin()],
+  addProseMirrorPlugins: () => [openingPlugin()],
 })
 function setLayout(key: 'columns' | 'template' | 'dropCap', value: Columns | Template | boolean) {
   const { state, view } = editor
@@ -320,7 +316,10 @@ function layout() {
 }
 
 function controls() {
-  const head = editor.getAttributes('heading').level ?? 0
+  const { doc, selection } = editor.state
+  const head = selection.$from.index(0) === articleTitleAt(doc.children)
+    ? 1
+    : editor.getAttributes('heading').level ?? 0
   buttons('#styles button[data-act]').forEach((b) => {
     const cmd = b.dataset.act!
     if (cmd === 'clear') return

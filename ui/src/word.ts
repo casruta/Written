@@ -2,9 +2,12 @@
 // is a standard OOXML package. No editor-specific copy of the prose is hidden in it.
 import { strToU8, zipSync } from 'fflate'
 import {
+  articleTitle,
+  articleTitleAt,
   columnCount,
   dropCap,
   dropCapSize,
+  forPaper,
   hasGothicTitle,
   looks,
   templateKey,
@@ -90,7 +93,7 @@ function escape(s: string) {
 export type WordLayout = 'left' | 'narrow' | 'balanced' | 'center' | 'legacy'
 const fonts = (face: string) =>
   '<w:rFonts w:ascii="' + face + '" w:hAnsi="' + face + '" w:cs="' + face + '"/>'
-function styles(doc: Node, layout: WordLayout, look: Look) {
+function styles(doc: Node, layout: WordLayout, look: Look, opening?: Node) {
   const template = templateKey(doc.attrs?.template)
   const heading = look.headings[template]
   const body = templates[template].body
@@ -144,8 +147,18 @@ function styles(doc: Node, layout: WordLayout, look: Look) {
       fonts(look.title.font) +
       `<w:b w:val="0"/><w:sz w:val="${Math.round(22 * look.title.size)}"/></w:rPr></w:style>`
     : ''
+  // Use the original paragraph style as the base so that opening a Word
+  // file restores the writer's exact choice, including a plain first line.
+  const parent = opening?.type !== 'heading' ? 'Normal' : opening.attrs?.gothic ? 'GothicTitle' : 'Title'
+  const article = opening
+    ? '<w:style w:type="paragraph" w:styleId="ArticleTitle"><w:name w:val="Article Title"/>' +
+      `<w:basedOn w:val="${parent}"/><w:next w:val="Normal"/><w:qFormat/>` +
+      '<w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="80" w:after="160" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>' +
+      fonts(articleTitle.font) +
+      `<w:b w:val="0"/><w:sz w:val="${Math.round(22 * articleTitle.size)}"/></w:rPr></w:style>`
+    : ''
   return (
-    xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + cap + gothic + '</w:styles>'
+    xml + '<w:styles xmlns:w="' + wns + '">' + base + headings + quote + cap + gothic + article + '</w:styles>'
   )
 }
 
@@ -192,7 +205,7 @@ function dropCapFrame(letter: Node, doc: Node) {
     '<w:textAlignment w:val="baseline"/></w:pPr>' +
     run(
       letter,
-      fonts('Manufacturing Consent'),
+      fonts(articleTitle.font),
       `<w:position w:val="${position}"/><w:sz w:val="${Math.round(22 * size)}"/>`,
     ) +
     '</w:p>'
@@ -299,8 +312,9 @@ function documentBody(doc: Node, layout: WordLayout, look: Look) {
       children = text ? [{ ...first, text }, ...rest] : rest
     }
     if (++paragraphCount > wordLimits.paragraphs) throw Error(oversize)
-    const style =
-      n.type === 'heading'
+    const style = n.attrs?.articleTitle
+      ? 'ArticleTitle'
+      : n.type === 'heading'
         ? n.attrs?.gothic
           ? 'GothicTitle'
           : ['Title', 'Heading1', 'Heading2'][Number(n.attrs?.level) - 1]
@@ -342,7 +356,8 @@ export function parts(
   layout: WordLayout = 'left',
   look = looks[0],
 ): Record<string, string> {
-  const { body, nums } = documentBody(doc, layout, look)
+  const at = look.automatic ? articleTitleAt(doc.content ?? []) : -1
+  const { body, nums } = documentBody(forPaper(doc, at), layout, look)
   return {
     '[Content_Types].xml': contentTypes,
     '_rels/.rels': relationships([['officeDocument', 'word/document.xml']]),
@@ -352,7 +367,7 @@ export function parts(
     ]),
     'word/document.xml': body,
     'word/numbering.xml': nums,
-    'word/styles.xml': styles(doc, layout, look),
+    'word/styles.xml': styles(doc, layout, look, doc.content?.[at]),
   }
 }
 export function encodeWord(doc: Node): Uint8Array {
