@@ -540,10 +540,18 @@ button > * {
 :root[data-columns='2'] .tiptap > .article-title + :is(h2, h3) {
   margin-top: 0;
 }
+/* Older WebView2 engines fill a single viewport-height spread first.
+   Longer documents use their natural two-column height rather than overflow
+   horizontally. The fallback height is measured in column-flow.ts. */
+@media screen {
+  #editor[data-column-flow] .tiptap {
+    height: var(--column-flow-height);
+    column-fill: auto;
+  }
+}
 /* Read down the whole left column before starting the right, as in a paper.
    Each pair is as tall as the window, and a longer document continues in
-   another pair below. WebView2 installations without
-   column-wrap split the text evenly between a single pair instead. */
+   another pair below on engines supporting column-wrap. */
 @supports (column-height: 60vh) and (column-wrap: wrap) {
   @media screen {
     :root[data-columns='2'] .tiptap {

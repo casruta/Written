@@ -1,3 +1,4 @@
+import { fitColumnFlow } from './column-flow.ts'
 import { redrawMarks } from './pages.ts'
 import { byId, menuOpen } from './views.ts'
 
@@ -140,6 +141,7 @@ export function showDraft(options: DraftOptions) {
   const observer = new ResizeObserver(entries => {
     mask()
     if (entries.every(entry => entry.target === measure)) return
+    fitColumnFlow()
     if (document.activeElement === text) reveal()
     redrawMarks()
   })
