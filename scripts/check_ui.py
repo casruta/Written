@@ -2215,8 +2215,9 @@ def gothic_title_test(b):
               const css = getComputedStyle(e), text = getComputedStyle(e.parentNode)
               return [css.fontFamily, parseFloat(css.fontSize), parseFloat(text.fontSize), css.letterSpacing]
             }""")
-            assert face.startswith('"Manufacturing Consent"') and spacing in ("0px", "normal"), (face, spacing)
-            assert abs(size / body - 2.8) < 0.01, (template, media, size, body)
+            assert face.startswith('"Written Fraktur"') and spacing in ("0px", "normal"), (face, spacing)
+            assert p.evaluate("async () => (await document.fonts.load('20px \"Written Fraktur\"')).length > 0")
+            assert abs(size / body - 2.5) < 0.01, (template, media, size, body)
     # It survives Word, the draft and a restart, and Markdown has the signs back.
     settle(p)
     p.keyboard.press("Control+s")
@@ -2236,17 +2237,29 @@ def gothic_title_test(b):
     expect(l("#status")).to_have_text("Saved")
     expect(title).to_have_count(1)
     assert p.evaluate(draft) == before
-    # A file from 1.2.17, which had other fonts for this title and the headings, opens in place too.
+    # 1.2.18–1.3.2 Word files with Manufacturing Consent for their title still open in place.
+    recent = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(word)) as src, zipfile.ZipFile(recent, "w") as dst:
+        for part in src.namelist():
+            data = src.read(part)
+            if part == "word/styles.xml":
+                assert data.count(b"Written Fraktur") == 3 and data.count(b'<w:sz w:val="55"/>') == 1
+                data = data.replace(b"Written Fraktur", b"Manufacturing Consent")
+                data = data.replace(b'<w:sz w:val="55"/>', b'<w:sz w:val="62"/>')
+            dst.writestr(part, data)
+    choose(p, "Recent.docx", recent.getvalue())
+    expect(l("#filename")).to_have_text("Recent")
+    expect(l("#status")).to_have_text("Saved")
+    assert p.evaluate(draft) == before
+    # A file from 1.2.17, which had earlier heading fonts, opens in place too.
     earlier = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(word)) as new_file, zipfile.ZipFile(earlier, "w") as old_file:
         for part in new_file.namelist():
             data = new_file.read(part)
             if part == "word/styles.xml":
-                assert data.count(b"Manufacturing Consent") == 3 and data.count(b'<w:sz w:val="62"/>') == 1
+                assert data.count(b"Written Fraktur") == 3 and data.count(b'<w:sz w:val="55"/>') == 1
                 data, found = re.subn(rb'(<w:rFonts w:[^/]*)', lambda m: m[1].replace(b"Newsreader", b"IBM Plex Serif"), data)
                 assert found == 5 and b"Newsreader" not in data
-                data = data.replace(b"Manufacturing Consent", b"Written Fraktur")
-                data = data.replace(b'<w:sz w:val="62"/>', b'<w:sz w:val="55"/>')
             old_file.writestr(part, data)
     choose(p, "Earlier.docx", earlier.getvalue())
     expect(l("#filename")).to_have_text("Earlier")

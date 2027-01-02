@@ -330,6 +330,9 @@ var serifBoldPDF []byte
 //go:embed ui/node_modules/@expo-google-fonts/manufacturing-consent/400Regular/ManufacturingConsent_400Regular.ttf
 var gothicPDF []byte
 
+//go:embed ui/fonts/WrittenFraktur.ttf
+var titlePDF []byte
+
 //go:embed ui/node_modules/@expo-google-fonts/fira-sans/700Bold/FiraSans_700Bold.ttf
 var monoHeadingPDF []byte
 
@@ -339,7 +342,7 @@ var essayHeadingPDF []byte
 //go:embed ui/node_modules/@expo-google-fonts/newsreader/700Bold/Newsreader_700Bold.ttf
 var briefHeadingPDF []byte
 
-var pdfFonts = paper.Fonts{Gothic: gothicPDF, Mono: regularPDF, MonoBold: boldPDF, Sans: sansRegularPDF, SansBold: sansBoldPDF, Serif: serifRegularPDF, SerifBold: serifBoldPDF, MonoHeading: monoHeadingPDF, EssayHeading: essayHeadingPDF, BriefHeading: briefHeadingPDF}
+var pdfFonts = paper.Fonts{Gothic: gothicPDF, Title: titlePDF, Mono: regularPDF, MonoBold: boldPDF, Sans: sansRegularPDF, SansBold: sansBoldPDF, Serif: serifRegularPDF, SerifBold: serifBoldPDF, MonoHeading: monoHeadingPDF, EssayHeading: essayHeadingPDF, BriefHeading: briefHeadingPDF}
 
 func exportBytes(source, kind string) (data []byte, ext, label string, err error) {
 	switch kind {

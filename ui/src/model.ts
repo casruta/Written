@@ -10,12 +10,13 @@ export const templates = {
 } as const
 // The heading typed with ##. Its typeface is also named in written.css and
 // internal/paper/render.go, and its size in written.css and internal/paper.
-export const gothicTitle = { font: 'Manufacturing Consent', size: 2.8 }
+export const gothicTitle = { font: 'Written Fraktur', size: 2.5 }
+const manufacturingTitle = { font: 'Manufacturing Consent', size: 2.8 }
 // The heading fonts of 1.2.18 and earlier. They still show the characters that
 // the new ones lack.
 const earlier = { mono: 'Fira Code', essay: 'IBM Plex Sans', brief: 'IBM Plex Serif' }
 // What each version wrote in its Word files, newest first. All of them open in
-// place. Only 1.2.17 had a typeface of its own for the Gothic title. Until
+// place. 1.2.17 used Written Fraktur; 1.2.18–1.3.2 used Manufacturing Consent. Until
 // 1.2.19, a title below empty lines stayed in the left of two columns.
 export type Look = {
   headings: Record<Template, string>
@@ -29,9 +30,10 @@ const current = {
 }
 export const looks: Look[] = [
   { headings: current, title: gothicTitle, belowEmpty: true },
-  { headings: current, title: gothicTitle, belowEmpty: false },
+  { headings: current, title: manufacturingTitle, belowEmpty: true },
+  { headings: current, title: manufacturingTitle, belowEmpty: false },
+  { headings: earlier, title: manufacturingTitle, belowEmpty: false },
   { headings: earlier, title: gothicTitle, belowEmpty: false },
-  { headings: earlier, title: { font: 'Written Fraktur', size: 2.5 }, belowEmpty: false },
 ]
 export const hasGothicTitle = (n: Node): boolean =>
   Boolean(n.attrs?.gothic || n.content?.some(hasGothicTitle))
