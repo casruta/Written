@@ -2,10 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unzipSync, strFromU8 } from 'fflate'
 import {
+  articleTitle,
+  articleTitleAt,
   dropCap,
+  forPaper,
   fromPlainText,
   fresh,
   gothicTitle,
+  looks,
   serialize,
   suggestedTitle,
   titleAbove,
@@ -126,7 +130,7 @@ test('templates affect only Word styles and leave every typed character intact',
     }
     const styles = pkg['word/styles.xml']
     const fonts = [...styles.matchAll(/w:ascii="([^"]+)"/g)].map(([, face]) => face)
-    assert.deepEqual(fonts, [body, heading, heading, heading])
+    assert.deepEqual(fonts, [body, heading, heading, heading, articleTitle.font])
   }
 })
 test('nested list indentation survives Word and Markdown export', () => {
@@ -188,29 +192,65 @@ test('earlier drafts preserve words, bold and cursor positions without obsolete 
   assert.equal(migrateDraft(old), false)
   assert.doesNotMatch(parts(old)['word/document.xml'], /<w:i\/|<w:u /)
 })
+test('the first line shares the drop cap face and leaves the words and block types alone', () => {
+  const draft = fromPlainText('\n   \nWinter ferry\nSilver water.\nLast paragraph.', true)
+  draft.attrs.columns = 2
+  const before = structuredClone(draft)
+  assert.equal(articleTitleAt(draft.content), 2)
+  const paper = forPaper(draft)
+  assert.equal(titleAbove(paper), 2)
+  assert.equal(paper.content[2].attrs.articleTitle, true)
+  assert.deepEqual(dropCap(paper), { block: 3, text: 'S' })
+  const word = parts(draft)
+  assert.match(word['word/styles.xml'], /w:styleId="ArticleTitle".*w:basedOn w:val="Normal".*w:ascii="Manufacturing Consent".*w:sz w:val="62"/)
+  assert.match(word['word/document.xml'], /w:val="ArticleTitle".*w:jc w:val="center".*Winter ferry.*w:dropCap="drop".*>S<.*>ilver water\.</)
+  assert.deepEqual(draft, before)
+  assert.equal(serialize(draft, true), '\n   \nWinter ferry\nSilver water.\nLast paragraph.')
+  for (const look of looks.slice(1)) {
+    const old = parts(draft, 'left', look)
+    assert.doesNotMatch(old['word/styles.xml'], /ArticleTitle/)
+    assert.match(old['word/document.xml'], /w:dropCap="drop".*>W<.*>inter ferry</)
+  }
+  for (const block of [example.content[2], example.content[3], example.content[4]]) {
+    const structured = doc(block, paragraph(text('Later')))
+    assert.equal(forPaper(structured), structured)
+  }
+  assert.equal(articleTitleAt(fresh().doc.content), -1)
+  assert.equal(dropCap(forPaper(fromPlainText('Title only', true))), undefined)
+  const placeholder = { type: 'heading', attrs: { level: 1 } }
+  const older = { ...draft, content: [placeholder, ...draft.content] }
+  assert.equal(titleAbove(older), 0)
+  assert.equal(titleAbove(forPaper(older)), 3)
+  assert.deepEqual(dropCap(forPaper(older)), { block: 4, text: 'S' })
+})
 test('a Gothic title has its own Word style and keeps the typed signs in Markdown', () => {
   const title = (gothic) => ({ type: 'heading', attrs: { level: 1, gothic }, content: [text('MY ESSAY')] })
   const essay = doc(title(true), paragraph(text('Text')))
   assert.equal(serialize(essay, true), '## MY ESSAY\nText')
   assert.equal(serialize(essay), 'MY ESSAY\nText')
   const word = parts(essay)
-  assert.match(word['word/document.xml'], /<w:pStyle w:val="GothicTitle"\/>.*MY ESSAY/)
+  assert.match(word['word/document.xml'], /<w:pStyle w:val="ArticleTitle"\/>.*MY ESSAY/)
+  assert.match(word['word/styles.xml'], /w:styleId="ArticleTitle".*w:basedOn w:val="GothicTitle"/)
+  const later = parts(doc(paragraph(text('First')), title(true)))
+  assert.match(later['word/document.xml'], /<w:pStyle w:val="GothicTitle"\/>.*MY ESSAY/)
   assert.ok(word['word/styles.xml'].includes('w:ascii="' + gothicTitle.font + '"'))
-  // Without one, files stay byte for byte as earlier versions wrote them.
+  // A regular title retains its original style underneath the article title.
   const ordinary = doc(title(false), paragraph(text('Text')))
   assert.doesNotMatch(parts(ordinary)['word/styles.xml'], /Gothic/)
+  assert.match(parts(ordinary)['word/styles.xml'], /w:styleId="ArticleTitle".*w:basedOn w:val="Title"/)
   assert.equal(serialize(ordinary, true), '# MY ESSAY\nText')
   // Above two columns it is centered.
   const centered = (doc) => parts({ ...doc, attrs: { columns: 2 } })['word/document.xml'].includes('<w:jc w:val="center"/><w:sectPr>')
-  assert.ok(centered(essay) && !centered(ordinary))
+  assert.ok(centered(essay) && centered(ordinary))
   assert.doesNotMatch(parts({ ...doc(title(true)), attrs: { columns: 2 } })['word/document.xml'], /<w:jc /)
   assert.doesNotMatch(word['word/document.xml'], /<w:jc /)
-  // Empty lines may come before it, but not before an ordinary title, and no text may.
+  // Empty lines may come before it. Older files only spanned a Gothic title there.
   const below = (...before) => ({ ...doc(...before, ...essay.content), attrs: { columns: 2 } })
   assert.equal(titleAbove(below(paragraph(), paragraph(text(' ')))), 2)
   assert.ok(centered(below(paragraph())))
   assert.equal(titleAbove(below(paragraph(text('By me')))), -1)
   assert.equal(titleAbove({ ...doc(paragraph(), title(false)), attrs: { columns: 2 } }), -1)
+  assert.ok(centered(doc(paragraph(), title(false), paragraph(text('Text')))))
   assert.equal(titleAbove(doc(title(true))), -1)
   // In a quote, its style is still defined. Bold is kept without thickening it.
   const quoted = doc({ type: 'blockquote', content: [title(true)] })
@@ -224,6 +264,10 @@ test('a Gothic title has its own Word style and keeps the typed signs in Markdow
   assert.ok(rule.includes(`font-family: '${gothicTitle.font}'`))
   assert.ok(rule.includes(`font-size: ${gothicTitle.size}em`))
   assert.ok(source('internal/paper/layout.go').includes(`gothicSize, gothicStep = ${gothicTitle.size}, `))
+  const article = /\.article-title \{([^}]*Manufacturing[^}]*)\}/.exec(source('ui/src/written.css'))[1]
+  assert.ok(article.includes(`font-family: '${articleTitle.font}'`))
+  assert.ok(article.includes(`font-size: ${articleTitle.size}em`))
+  assert.ok(source('internal/paper/layout.go').includes(`articleSize, articleStep = ${articleTitle.size}, `))
 })
 test('the drop cap opens the first text below the headings, if it starts with a letter', () => {
   const find = (...content) => dropCap({ ...doc(...content), attrs: { dropCap: true } })

@@ -380,7 +380,7 @@ function activate(action: string) {
       break
     case 'dropCap':
       if (!toggleDropCap())
-        toast('The drop cap shows when the first paragraph starts with a letter.', 5000)
+        toast('The drop cap shows when the first paragraph below the title starts with a letter.', 5000)
       break
     case 'smaller':
     case 'larger':

@@ -17,7 +17,7 @@
 
 ## Open it and type
 
-Written opens to your last draft and stays out of the way. It doesn't correct your spelling, suggest words or format as you type.
+Written opens to your last draft and stays out of the way. It keeps your spelling, capitals and spacing as you type.
 
 ## Rewrite one passage at a time
 
@@ -38,7 +38,7 @@ Mono, Essay and Brief change the type for the whole document. Your words stay th
 
 ## See it as pages
 
-Turn on the Gothic drop cap for a large first letter. Click the page number to swipe through your pages as they will print.
+The first line automatically becomes the article title in blackletter, even when you reopen an older article. Press Enter to begin the body. Turn on the Gothic drop cap for a large first letter in the same typeface. Click the page number to swipe through your pages as they will print.
 
 <p align="center">
   <picture>

@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
+import type { Node as EditorNode } from '@tiptap/pm/model'
 
 export type Node = JSONContent
 export type Columns = 1 | 2
@@ -11,17 +12,19 @@ export const templates = {
 // The heading typed with ##. Its typeface is also named in written.css and
 // internal/paper/render.go, and its size in written.css and internal/paper.
 export const gothicTitle = { font: 'Written Fraktur', size: 2.5 }
-const manufacturingTitle = { font: 'Manufacturing Consent', size: 2.8 }
+export const articleTitle = { font: 'Manufacturing Consent', size: 2.8 }
 // The heading fonts of 1.2.18 and earlier. They still show the characters that
 // the new ones lack.
 const earlier = { mono: 'Fira Code', essay: 'IBM Plex Sans', brief: 'IBM Plex Serif' }
-// What each version wrote in its Word files, newest first. All of them open in
-// place. 1.2.17 used Written Fraktur; 1.2.18–1.3.2 used Manufacturing Consent. Until
-// 1.2.19, a title below empty lines stayed in the left of two columns.
+// What each version wrote in its Word files, newest first. Before 1.3.4 only
+// explicit titles had a style of their own. 1.2.17 and 1.3.3 used Written
+// Fraktur, 1.2.18–1.3.2 used Manufacturing Consent. Until 1.2.19 a title
+// below empty lines stayed in the left of two columns.
 export type Look = {
   headings: Record<Template, string>
   title: typeof gothicTitle
   belowEmpty: boolean
+  automatic?: boolean
 }
 const current = {
   mono: templates.mono.heading,
@@ -29,10 +32,11 @@ const current = {
   brief: templates.brief.heading,
 }
 export const looks: Look[] = [
+  { headings: current, title: gothicTitle, belowEmpty: true, automatic: true },
   { headings: current, title: gothicTitle, belowEmpty: true },
-  { headings: current, title: manufacturingTitle, belowEmpty: true },
-  { headings: current, title: manufacturingTitle, belowEmpty: false },
-  { headings: earlier, title: manufacturingTitle, belowEmpty: false },
+  { headings: current, title: articleTitle, belowEmpty: true },
+  { headings: current, title: articleTitle, belowEmpty: false },
+  { headings: earlier, title: articleTitle, belowEmpty: false },
   { headings: earlier, title: gothicTitle, belowEmpty: false },
 ]
 export const hasGothicTitle = (n: Node): boolean =>
@@ -74,6 +78,31 @@ export function migrateDraft(doc: Node): boolean {
   return migrated
 }
 
+// Enter ends the title. Wrapping a line doesn't. Leave lists, quotes and
+// section headings alone. Inspect just the opening blocks in the live editor.
+export function articleTitleAt(blocks: readonly (Node | EditorNode)[]): number {
+  for (const [i, block] of blocks.entries()) {
+    const type = typeof block.type === 'string' ? block.type : block.type?.name
+    if (type !== 'paragraph' && type !== 'heading') break
+    const text = 'textContent' in block ? block.textContent : wordsInLine(block, false)
+    if (text.trim()) return type === 'paragraph' || block.attrs?.level === 1 ? i : -1
+  }
+  return -1
+}
+
+// Give Word and PDF the same heading the editor draws. Never change a draft's
+// block types, section ranges, undo history or Markdown to get this layout.
+export function forPaper(doc: Node, at = articleTitleAt(doc.content ?? [])): Node {
+  if (at < 0 || !doc.content) return doc
+  const content = doc.content.slice()
+  content[at] = {
+    ...content[at],
+    type: 'heading',
+    attrs: { ...content[at].attrs, level: 1, gothic: true, articleTitle: true },
+  }
+  return { ...doc, content }
+}
+
 // The letters the drop cap can show: every Latin letter its typeface has.
 const opening = /^["'“‘«]?[A-Za-zÀ-ÖØ-öø-ĥĨ-ňŌ-ťŨ-ſ](?!\p{Mark})/u
 export function openingLetter(block: Node): string {
@@ -95,6 +124,10 @@ export function dropCap(doc: Node): { block: number; text: string } | undefined 
 export function titleAbove(doc: Node, belowEmpty = true): number {
   if (columnCount(doc) !== 2) return -1
   const blocks = doc.content ?? []
+  // An older draft can begin with an empty heading placeholder. Only the
+  // new layout looks past it. Older Word files must still match exactly.
+  const opening = articleTitleAt(blocks)
+  if (blocks[opening]?.attrs?.articleTitle) return opening
   const at = belowEmpty
     ? blocks.findIndex((n) => n.type !== 'paragraph' || wordsInLine(n, false).trim())
     : 0

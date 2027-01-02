@@ -32,9 +32,9 @@ var ErrGlyph = errors.New("A character requires a system font.")
 type node struct {
 	Type  string
 	Attrs struct {
-		Columns, Level, Start int
-		Template              string
-		DropCap, Gothic       bool
+		Columns, Level, Start         int
+		Template                      string
+		DropCap, Gothic, ArticleTitle bool
 		// Where each line of a paragraph starts, counted in UTF-16 units as in
 		// the editor, and the column of the document that it falls in. The editor
 		// adds these so that the PDF breaks lines and pages where print does.
@@ -45,9 +45,9 @@ type node struct {
 	Content []node
 }
 type glyph struct {
-	ch           rune
-	bold, gothic bool
-	tab          bool // the first of the four spaces that stand for a tab
+	ch                         rune
+	bold, gothic, articleTitle bool
+	tab                        bool // the first of the four spaces that stand for a tab
 }
 
 // dropCap is a large Gothic first letter beside the first three lines.
@@ -58,8 +58,9 @@ type dropCap struct {
 
 const capLines = 3
 
-// The Gothic title of written.css, in ems of the body text and of its own size.
+// The titles of written.css, in ems of the body text and of their own size.
 const gothicSize, gothicStep = 2.5, 1.12
+const articleSize, articleStep = 2.8, 1.1
 
 type line struct {
 	chars                             []glyph
@@ -134,6 +135,9 @@ func findCap(doc node) (int, string) {
 // in ui/src/model.ts.
 func titleAbove(doc node) int {
 	for i, n := range doc.Content {
+		if n.Type == "heading" && empty(n) {
+			continue
+		}
 		if n.Type == "heading" && n.Attrs.Level == 1 && (i == 0 || doc.Attrs.Columns == 2 && n.Attrs.Gothic) {
 			return i
 		}
@@ -391,6 +395,9 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 	}
 	if gothic {
 		size, step, before, after = gothicSize*bodySize, gothicStep, .5, .5
+		if n.Attrs.ArticleTitle {
+			size, step = articleSize*bodySize, articleStep
+		}
 	}
 	text, at, err := inline(n, heading)
 	if err != nil {
@@ -398,6 +405,7 @@ func (f *flow) block(n node, indent float64, quote bool, marker string, depth in
 	}
 	for i := range text {
 		text[i].gothic = gothic
+		text[i].articleTitle = gothic && n.Attrs.ArticleTitle
 	}
 	room := (f.width - indent) / size
 	if room < 2 {

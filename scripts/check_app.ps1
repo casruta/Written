@@ -174,12 +174,13 @@ function Test-Place($p, $wanted, [string]$when) {
 
 $version = (Get-Item $App).VersionInfo.ProductVersion
 $p = Open-App
-[System.Windows.Forms.SendKeys]::SendWait('Typed on Windows ')
-Set-Clipboard -Value 'and pasted'
+# The article title and its body must stay separate through restart, Redraft and update.
+[System.Windows.Forms.SendKeys]::SendWait('Typed on Windows{ENTER}')
+Set-Clipboard -Value 'A paragraph typed and pasted'
 [System.Windows.Forms.SendKeys]::SendWait('^v')
 Wait-For 'the saved draft' 30 { Test-Path $draft }
 Start-Sleep -Seconds 3
-$expected = 'Typed on Windows and pasted'
+$expected = "Typed on Windows`nA paragraph typed and pasted"
 $text = Copy-All
 Save-Screen 'typed'
 if ($text -ne $expected) { throw "Typed text was '$text'" }

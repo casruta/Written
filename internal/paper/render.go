@@ -57,11 +57,14 @@ func (w *writer) setup(template string, fonts Fonts) {
 func (w *writer) font(g glyph, heading bool) *face {
 	// As in written.css, a heading takes the characters that its font lacks
 	// from the next one.
-	if g.gothic && !heading {
-		return w.gothic
-	}
-	if g.gothic && w.has(w.title, g.ch) {
-		return w.title
+	if g.gothic {
+		face := w.title
+		if !heading || g.articleTitle {
+			face = w.gothic
+		}
+		if !heading || w.has(face, g.ch) {
+			return face
+		}
 	}
 	if heading {
 		// Libre Franklin has only four Greek letters, and a word gets one font.
