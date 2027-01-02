@@ -149,8 +149,10 @@ async function renderRegion(box: Rect) {
       if (rule instanceof CSSFontFaceRule) {
         const family = rule.style.fontFamily
         const used = family.includes('Manufacturing')
-          ? editor.querySelector('.drop-cap, .gothic')
-          : typefaces.includes(family.replace(/["']/g, ''))
+          ? editor.querySelector('.drop-cap')
+          : family.includes('Fraktur')
+            ? editor.querySelector('.gothic')
+            : typefaces.includes(family.replace(/["']/g, ''))
         if (used) css.push(rule.cssText)
       } else if (
         rule instanceof CSSStyleRule &&

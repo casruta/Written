@@ -9,7 +9,7 @@ import (
 )
 
 type Fonts struct {
-	Mono, MonoBold, Sans, SansBold, Serif, SerifBold, Gothic []byte
+	Mono, MonoBold, Sans, SansBold, Serif, SerifBold, Gothic, Title []byte
 	// The headings of each template.
 	MonoHeading, EssayHeading, BriefHeading []byte
 }
@@ -23,6 +23,7 @@ type face struct {
 type writer struct {
 	pdf                         gopdf.GoPdf
 	body, bold, heading, gothic *face
+	title                       *face // Gothic title, distinct from the drop cap
 	spare                       *face // for characters that the heading font lacks
 	style                       style
 	err                         error
@@ -33,6 +34,7 @@ func (w *writer) setup(template string, fonts Fonts) {
 	makeFace := func(name string, data []byte) *face { return &face{name: name, data: data} }
 	w.style = styleFor(template)
 	w.gothic = makeFace("ManufacturingConsent-Regular", fonts.Gothic)
+	w.title = makeFace("WrittenFraktur-Regular", fonts.Title)
 	switch template {
 	case "essay":
 		w.body = makeFace("IBMPlexSerif-Regular", fonts.Serif)
@@ -55,8 +57,11 @@ func (w *writer) setup(template string, fonts Fonts) {
 func (w *writer) font(g glyph, heading bool) *face {
 	// As in written.css, a heading takes the characters that its font lacks
 	// from the next one.
-	if g.gothic && (!heading || w.has(w.gothic, g.ch)) {
+	if g.gothic && !heading {
 		return w.gothic
+	}
+	if g.gothic && w.has(w.title, g.ch) {
+		return w.title
 	}
 	if heading {
 		// Libre Franklin has only four Greek letters, and a word gets one font.
