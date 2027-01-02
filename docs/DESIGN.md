@@ -57,7 +57,7 @@ The interface is always in Fira Code. A document uses one of three pairs:
 ## Space and shape
 
 - Center the text column and keep its side margins equal. The space above the first line matches the side margins, up to a third of the window height. Two columns have 45px at the sides, or less in a window under 790px wide, and keep the top space of one 700px column.
-- Two columns read like an academic paper. Fill the left column, then continue at the top of the right one. Never split the text evenly, except in engines without `column-wrap`.
+- Two columns read like an academic paper. Fill the left column, then continue at the top of the right one. Short articles fill the available left column before continuing at the top of the right. On engines with `column-wrap` longer articles continue in another pair below; older WebView2 engines use a taller pair when needed so no text spills offscreen.
 - Corners are 13px on the menu and dialogs, 10px on messages, 7px on buttons and 5px on menu items.
 - A hairline in `--line` shows where each printed page starts, with the page number in the margin in 11px `--muted`. It steps around the words when a page starts partway along a line, and never moves them.
 - Panels have a 1px `--line` border and one soft shadow. Nothing else casts a shadow.

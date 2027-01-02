@@ -1131,6 +1131,9 @@ def desktop_test(b):
 def column_flow_test(b):
     ctx = b.new_context(viewport={"width": 1280, "height": 800})
     p, errors = render(ctx)
+    if not p.evaluate("CSS.supports('column-height: 60vh') && CSS.supports('column-wrap: wrap')"):
+        ctx.close()
+        return
 
     def flow():
         # The side of the page that each line of text is on, and its height.
@@ -1172,21 +1175,80 @@ def column_flow_test(b):
         assert before[0] != after[0] or before[1] < after[1], (before, after)
     caret = p.evaluate("getSelection().getRangeAt(0).getBoundingClientRect().top")
     assert 0 < caret < 800, caret
-    # An engine without column-wrap has no column height to fill. It should
-    # still use both columns instead of leaving the right one empty.
-    removed = p.evaluate("""() => {
-      let count = 0
-      for (const sheet of document.styleSheets)
-        for (let i = sheet.cssRules.length - 1; i >= 0; i--)
-          if (sheet.cssRules[i].conditionText?.includes('column-wrap')) { sheet.deleteRule(i); count++ }
-      return count
-    }""")
-    assert removed == 1, removed
-    sides = [side for side, _ in flow()]
-    assert sides == ["left"] * 24 + ["right"] * 24, sides
     assert not errors, errors
     ctx.close()
     print("Two columns fill the left side before the right while typing.", flush=True)
+
+
+def legacy_column_flow_test(b):
+    """An older WebView2 must not rebalance a short article on every keystroke."""
+    ctx = b.new_context(viewport={"width": 1280, "height": 800})
+    p, errors = render(ctx)
+    # Exercise the fallback even in a current Chromium.
+    p.evaluate("""() => {
+      for (const sheet of document.styleSheets)
+        for (let i = sheet.cssRules.length - 1; i >= 0; i--)
+          if (sheet.cssRules[i].conditionText?.includes('column-wrap')) sheet.deleteRule(i)
+    }""")
+
+    def flow():
+        return p.evaluate("""() => {
+          const editor = document.querySelector('.tiptap')
+          const root = editor.getBoundingClientRect()
+          const rows = []
+          for (const paragraph of editor.querySelectorAll('p:not(.article-title)')) {
+            const range = document.createRange()
+            range.selectNodeContents(paragraph)
+            for (const rect of range.getClientRects()) {
+              rows.push([rect.left - root.left < root.width / 2 ? 'left' : 'right',
+                         rect.top - root.top, rect.bottom - root.top])
+            }
+          }
+          return {rows, height: root.height, width: editor.clientWidth, scroll: editor.scrollWidth}
+        }""")
+
+    p.keyboard.insert_text("Newspaper notes")
+    p.keyboard.press("Enter")
+    p.keyboard.press("Control+Shift+2")
+    first_right = None
+    for i in range(48):
+        p.keyboard.insert_text("Line " + str(i + 1))
+        geometry = flow()
+        rows = geometry["rows"]
+        sides = [side for side, _, _ in rows]
+        assert len(rows) == i + 1, rows
+        assert geometry["scroll"] <= geometry["width"] + 2, geometry
+        if i < 5:
+            assert sides == ["left"] * (i + 1), sides
+        if "right" in sides and first_right is None:
+            first_right = sides.index("right")
+            assert first_right >= 5, rows
+            assert abs(rows[first_right][1] - rows[0][1]) < 2, rows
+            step = rows[1][1] - rows[0][1]
+            assert geometry["height"] - 2 * step < rows[first_right - 1][2] <= geometry["height"] + 2, geometry
+        assert sides == sorted(sides), sides
+        if i < 47:
+            p.keyboard.press("Enter")
+    assert first_right is not None
+    assert len([side for side, _, _ in flow()["rows"] if side == "right"]) > 10
+
+    original = p.locator(".tiptap").inner_text()
+    for width, height in [(1480, 1000), (940, 620)]:
+        p.set_viewport_size({"width": width, "height": height})
+        p.wait_for_timeout(150)
+        geometry = flow()
+        assert geometry["scroll"] <= geometry["width"] + 2, geometry
+        assert len(geometry["rows"]) == 48, geometry
+        assert p.locator(".tiptap").inner_text() == original
+
+    # Changing to one column removes the fallback without changing the text.
+    p.keyboard.press("Control+Shift+1")
+    expect(p.locator(".tiptap")).to_have_css("column-count", "auto")
+    assert not p.locator("#editor").evaluate("e => e.hasAttribute('data-column-flow')")
+    assert p.locator(".tiptap").inner_text() == original
+    assert not errors, errors
+    ctx.close()
+    print("Legacy two-column flow, long text, and resizing passed.", flush=True)
 
 
 def pages_test(b):
@@ -2840,6 +2902,7 @@ if __name__ == "__main__":
         desktop_test(browser)
         menu_test(browser)
         column_flow_test(browser)
+        legacy_column_flow_test(browser)
         long_document_test(browser)
         pages_test(browser)
         intro_test(browser)

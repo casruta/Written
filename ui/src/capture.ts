@@ -179,6 +179,7 @@ async function renderRegion(box: Rect) {
   const original = getComputedStyle(editor.querySelector('.tiptap')!)
   const content = copy.querySelector<HTMLElement>('.tiptap')!
   content.removeAttribute('contenteditable')
+  if (editor.hasAttribute('data-column-flow')) content.style.height = original.height
   for (const prop of ['column-height', 'column-wrap', 'column-fill', 'row-gap', 'column-gap']) {
     const value = original.getPropertyValue(prop)
     if (value) content.style.setProperty(prop, value)

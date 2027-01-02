@@ -22,6 +22,7 @@ import {
   templateKey,
 } from './model.ts'
 import { touch } from './host.ts'
+import { fitColumnFlow } from './column-flow.ts'
 import { byId, buttons, closeMenu, menuOpen, pressed, rememberDropCap } from './views.ts'
 
 const composed = new PluginKey<DecorationSet>('opening')
@@ -254,7 +255,9 @@ let layoutFrame = 0
 export function revealAfterReflow() {
   cancelAnimationFrame(layoutFrame)
   layoutFrame = requestAnimationFrame(() => {
-    if (!editor || editor.isDestroyed || !editor.isEditable || editor.view.composing) return
+    if (!editor || editor.isDestroyed || editor.view.composing) return
+    fitColumnFlow()
+    if (!editor.isEditable) return
     const area = byId('scroll')
     const rect = area.getBoundingClientRect()
     if (rect.height < 1) return
@@ -467,7 +470,9 @@ export function mount(
       changed()
       edited(transaction)
       controls()
-      if (!layout()) {
+      const reflowed = layout()
+      fitColumnFlow()
+      if (!reflowed) {
         // Typing puts the menu away. Formatting chosen from it does not.
         if (!formatting) closeMenu()
         centreCaret()
@@ -480,6 +485,7 @@ export function mount(
   const end = editor.state.doc.content.size - 1
   editor.commands.setTextSelection(Math.max(1, Math.min(end, snapshot.cursor || 1)))
   layout()
+  fitColumnFlow()
   controls()
   renderCount()
   byId('scroll').scrollTop = 0
