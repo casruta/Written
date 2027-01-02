@@ -2371,6 +2371,12 @@ def gothic_title_test(b):
                 data, found = re.subn(rb'<w:jc w:val="center"/><w:sectPr>.*?</w:sectPr>', b"", data)
                 assert found == 1 and data.count(b'<w:type w:val="continuous"/>') == 1
                 data = data.replace(b'<w:type w:val="continuous"/>', b"")
+            elif part == "word/styles.xml":
+                # 1.2.19 and earlier used the previous title font with
+                # this layout; do not synthesize a format no release wrote.
+                assert data.count(b"Written Fraktur") == 3 and data.count(b'<w:sz w:val="55"/>') == 1
+                data = data.replace(b"Written Fraktur", b"Manufacturing Consent")
+                data = data.replace(b'<w:sz w:val="55"/>', b'<w:sz w:val="62"/>')
             old_file.writestr(part, data)
     for name, data in (("Below.docx", word), ("Left.docx", earlier.getvalue())):
         choose(p, name, data)
